@@ -74,7 +74,8 @@ actions.upgrade = function(player, data, name)
 end
 
 actions.unlockZone = function(player, data, index)
-	local zone = Config.Zones[tonumber(index) or 0]
+	index = tonumber(index) or 0
+	local zone = Config.Zones[index]
 	if not zone then
 		return false, "Unknown zone"
 	end

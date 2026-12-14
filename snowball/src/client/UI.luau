@@ -22,7 +22,7 @@ local Action = remotes:WaitForChild("Action") :: RemoteFunction
 
 local state: any = nil
 local timeOffset = 0 -- server os.time() - local os.time()
-local giftElapsedAt = 0 -- os.clock() when join-elapsed was fetched
+local giftElapsedAt = os.clock() -- os.clock() when join-elapsed was fetched (approx. join until the server answers)
 local giftElapsed = 0
 local giftsClaimed: { [number]: boolean } = {}
 
@@ -636,6 +636,9 @@ local function setBeam(show: boolean)
 		if beam then
 			beam:Destroy()
 		end
+		if beamTarget then
+			beamTarget:Destroy()
+		end
 		local a0 = new("Attachment", { Parent = root })
 		beamTarget = new("Attachment", { Parent = Workspace.Terrain })
 		beam = new("Beam", {
@@ -660,6 +663,7 @@ end
 local lastCoins = -1
 local function onState(s: any)
 	local first = state == nil
+	local prev = state
 	state = s
 	timeOffset = s.ServerTime - os.time()
 	Balls.zones = s.Zones
@@ -672,8 +676,13 @@ local function onState(s: any)
 	lastCoins = s.Coins
 	if first then
 		UI.toast("❄️ Welcome to " .. Config.GameName .. "! Walk to roll your snowball!", "event")
+		task.spawn(refreshGiftTimes) -- the call in init may have hit the server before our data loaded
 	end
-	rerender()
+	-- Snow-only updates arrive several times a second while rolling; rebuilding the open
+	-- window then eats button clicks, and the Codes window would wipe what you're typing.
+	if openName ~= "Codes" and (first or s.Coins ~= prev.Coins or s.Rebirths ~= prev.Rebirths or s.Skin ~= prev.Skin or s.LastDaily ~= prev.LastDaily or s.BoostEnds ~= prev.BoostEnds or s.Tutorial ~= prev.Tutorial) then
+		rerender()
+	end
 end
 
 local function zoneIndex(): number
@@ -688,7 +697,7 @@ local function frame()
 	local bEnd = ReplicatedStorage:GetAttribute("BlizzardEnd") or 0
 	if bEnd > now then
 		spiritTitle.Text = "🌨️ BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW"
-		spiritFill.Size = UDim2.fromScale((bEnd - now) / Config.Snowman.BlizzardDuration, 1)
+		spiritFill.Size = UDim2.fromScale(math.clamp((bEnd - now) / Config.Snowman.BlizzardDuration, 0, 1), 1)
 		spiritFill.BackgroundColor3 = C.purple
 		spiritText.Text = Format.time(bEnd - now)
 	else
@@ -810,13 +819,23 @@ function UI.init()
 	-- Gate prompts open the Zones window.
 	local map = Workspace:WaitForChild("Map")
 	local gates = map:WaitForChild("Gates")
-	for _, d in gates:GetDescendants() do
+	local function hookPrompt(d: Instance)
 		if d:IsA("ProximityPrompt") then
 			d.Triggered:Connect(function()
 				openWindow("Zones", "🗺️ Zones")
 			end)
 		end
 	end
+	for _, d in gates:GetDescendants() do
+		hookPrompt(d)
+	end
+	-- With instance streaming, gate parts can arrive later: hook them and re-apply open/closed.
+	gates.DescendantAdded:Connect(function(d)
+		hookPrompt(d)
+		if d:IsA("BasePart") or d:IsA("ProximityPrompt") then
+			Balls.refreshGates()
+		end
+	end)
 
 	refreshGiftTimes()
 	RunService.RenderStepped:Connect(frame)

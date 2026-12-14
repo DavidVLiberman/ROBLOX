@@ -143,9 +143,11 @@ local function makeBall(player: Player, char: Model)
 	removeBall(player)
 	local hrp = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
-	if not hrp or not hum or not Data.get(player) then
+	if not hrp or not hum or not Data.get(player) or player.Character ~= char then
 		return
 	end
+	removeBall(player) -- another makeBall may have finished while we waited
+
 	local part = Instance.new("Part")
 	part.Name = player.Name
 	part.Shape = Enum.PartType.Ball
@@ -197,13 +199,16 @@ function Gameplay.sell(player: Player): boolean
 		return false
 	end
 	lastSell[player] = now
+	local fullish = data.Snow >= Gameplay.capacity(data) * 0.5
 	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"))
 	data.Coins += coins
 	data.BestSell = math.max(data.BestSell, coins)
 	data.Snow = 0
 	updateBall(player)
 	Gameplay.markDirty(player)
-	Event.add(Config.Snowman.SellPoints)
+	if fullish then -- only real sells (half a ball or more) feed the Giant Snowman
+		Event.add(Config.Snowman.SellPoints)
+	end
 	local _, hrp = character(player)
 	Remotes.Effect:FireAllClients("sell", player, coins, hrp and hrp.Position)
 	if data.Tutorial < 2 then
@@ -261,7 +266,7 @@ local function checkProps(player: Player, data: any, zone: number)
 	local r = b.diameter / 2
 	local now = os.clock()
 	for _, prop in props do
-		if not prop.crushed and math.abs(prop.zone - zone) <= 1 then
+		if not prop.crushed and math.abs(prop.zone - zone) <= 1 and (prop.zone <= 0 or data.Zones[tostring(prop.zone)]) then
 			local dx = prop.pos.X - center.X
 			local dz = prop.pos.Z - center.Z
 			local reach = r + prop.radius * 0.55

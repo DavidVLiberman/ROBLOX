@@ -48,7 +48,7 @@ local function grantProduct(player: Player, data: any, name: string, product: an
 	if product.Once then
 		if data.BoughtOnce[name] then
 			-- Already owned: still honour the payment with coins so nobody loses Robux.
-			product = { CapacityCoins = product.CapacityCoins }
+			product = { Name = product.Name, CapacityCoins = product.CapacityCoins }
 		end
 		data.BoughtOnce[name] = true
 	end
@@ -91,7 +91,8 @@ function Monetization.init()
 		end
 		for _, id in data.Purchases do
 			if id == receipt.PurchaseId then
-				return Enum.ProductPurchaseDecision.PurchaseGranted
+				-- Already granted in memory; only confirm once it is actually saved.
+				return if Data.save(player) then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 			end
 		end
 		for name, product in Config.Products do
@@ -104,7 +105,10 @@ function Monetization.init()
 				while #data.Purchases > 50 do
 					table.remove(data.Purchases, 1)
 				end
-				Data.save(player)
+				if not Data.save(player) then
+					-- Not persisted yet: Roblox retries later; the PurchaseId above stops a double grant this session.
+					return Enum.ProductPurchaseDecision.NotProcessedYet
+				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 		end

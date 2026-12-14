@@ -89,10 +89,16 @@ function Data.get(player: Player): any
 	return profiles[player]
 end
 
-function Data.save(player: Player)
+function Data.save(player: Player): boolean
 	local profile = profiles[player]
-	if not profile or not store or not canSave[player] then
-		return
+	if not profile then
+		return false
+	end
+	if not store then
+		return true -- Studio offline: nothing to persist to
+	end
+	if not canSave[player] then
+		return false
 	end
 	for attempt = 1, 3 do
 		local success, e = pcall(function()
@@ -101,11 +107,12 @@ function Data.save(player: Player)
 			end)
 		end)
 		if success then
-			return
+			return true
 		end
 		warn("[Data] save attempt", attempt, "failed:", e)
 		task.wait(attempt)
 	end
+	return false
 end
 
 function Data.release(player: Player)
