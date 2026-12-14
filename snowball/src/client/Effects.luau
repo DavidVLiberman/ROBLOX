@@ -230,7 +230,7 @@ function Effects.init()
 		if kind == "sell" then
 			local r = root(who)
 			if r and (mine or (Workspace.CurrentCamera.CFrame.Position - r.Position).Magnitude < 120) then
-				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 🪙", Color3.fromRGB(255, 215, 70), if mine then 1.3 else 0.7)
+				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 💰", Color3.fromRGB(255, 215, 70), if mine then 1.3 else 0.7)
 			end
 			if mine then
 				Effects.sound("Sell", 1, 1)

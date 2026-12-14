@@ -49,7 +49,7 @@ Event.onStart = function(duration: number)
 			local gift = math.floor(Formulas.capacity(data.Levels.Capacity) * Config.Snowman.GiftCapacityFraction)
 			data.Coins += gift
 			Gameplay.markDirty(player)
-			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " 🪙 gift!", "event")
+			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " 💰 gift!", "event")
 		end
 	end
 end

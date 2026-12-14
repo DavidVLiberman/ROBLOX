@@ -595,7 +595,7 @@ do
 	part(f, "Chimney", Vector3.new(4, 10, 4), o * CFrame.new(8, 24, 4), rgb(120, 120, 130), M.Brick)
 	part(f, "Door", Vector3.new(10, 10, 0.4), o * CFrame.new(0, 5, -9.1), rgb(30, 50, 90), M.SmoothPlastic)
 	local signP = part(f, "Sign", Vector3.new(22, 5, 0.6), o * CFrame.new(0, 15, -9.4), rgb(255, 200, 50), M.SmoothPlastic)
-	sign(signP, Enum.NormalId.Front, "❄️ SNOW FACTORY 🪙", rgb(255, 200, 50), rgb(40, 30, 10))
+	sign(signP, Enum.NormalId.Front, "❄️ SNOW FACTORY 💰", rgb(255, 200, 50), rgb(40, 30, 10))
 	sellPad(Vector3.new(55, 0, -94), 18)
 end
 
@@ -649,12 +649,12 @@ for k = 1, NZONES do
 	if k >= 2 then
 		local wall = part(g, "Wall", Vector3.new(HALF_W * 2 - 16, 42, 2), CFrame.new(0, 21, z0), rgb(150, 210, 255), M.Ice)
 		wall.Transparency = 0.35
-		sign(wall, Enum.NormalId.Front, "🔒 " .. zinfo.name .. "\n🪙 " .. zinfo.cost .. " to unlock\n" .. zinfo.mult .. " SNOW" .. (if k >= 4 then "\n⚠️ AVALANCHE ZONE" else ""), nil, rgb(255, 255, 255), 6)
+		sign(wall, Enum.NormalId.Front, "🔒 " .. zinfo.name .. "\n💰 " .. zinfo.cost .. " to unlock\n" .. zinfo.mult .. " SNOW" .. (if k >= 4 then "\n⚠️ AVALANCHE ZONE" else ""), nil, rgb(255, 255, 255), 6)
 		local pp = part(g, "PromptPart", Vector3.new(4, 4, 4), CFrame.new(0, 4, z0 - 4), rgb(255, 255, 255), M.SmoothPlastic)
 		pp.Transparency = 1
 		pp.CanCollide = false
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Unlock (" .. zinfo.cost .. " 🪙)"
+		prompt.ActionText = "Unlock (" .. zinfo.cost .. " 💰)"
 		prompt.ObjectText = zinfo.name
 		prompt.MaxActivationDistance = 40
 		prompt.RequiresLineOfSight = false

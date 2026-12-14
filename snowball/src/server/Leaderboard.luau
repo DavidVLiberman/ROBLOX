@@ -95,7 +95,7 @@ local function refresh()
 		if e then
 			local v = e.value
 			local shown = if v > 1e15 then 10 ^ ((v - 1e15) / 1e6) else v
-			rows[i].Text = "  " .. i .. ".  " .. nameOf(tonumber(e.key) or 0) .. "  —  🪙 " .. Format.short(shown)
+			rows[i].Text = "  " .. i .. ".  " .. nameOf(tonumber(e.key) or 0) .. "  —  💰 " .. Format.short(shown)
 		else
 			rows[i].Text = "  " .. i .. ".  ---"
 		end

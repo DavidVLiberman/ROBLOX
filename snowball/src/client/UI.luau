@@ -239,7 +239,7 @@ local coinIcon = new("Frame", {
 	BackgroundColor3 = Color3.fromRGB(255, 220, 80),
 	ZIndex = 3,
 }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(255, 245, 170), Color3.fromRGB(240, 170, 30)) })
-label({ Parent = coinIcon, Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = "🪙", ZIndex = 4 })
+label({ Parent = coinIcon, Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = "💰", ZIndex = 4 })
 local coinsLabel = label({ Parent = coinPill, Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -86, 1, -12), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 local function smallPill(y: number, color: Color3): (Frame, TextLabel)
 	local f = new("Frame", {
@@ -302,9 +302,8 @@ local menu = new("Frame", {
 	Position = UDim2.new(0, 12, 0.5, 20),
 	Size = UDim2.fromOffset(172, 350),
 	BackgroundTransparency = 1,
-}, {
-	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 2 }),
 })
+local menuGrid = new("UIGridLayout", { Parent = menu, CellSize = UDim2.fromOffset(78, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 2 })
 
 -- Window ---------------------------------------------------------------------
 local window = new("Frame", {
@@ -340,7 +339,7 @@ local function closeWindow()
 	window.Visible = false
 	openName = nil
 end
-local closeBtn = button({ Parent = window, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(56, 56), Text = "✕", ZIndex = 5 }, C.red, closeWindow)
+local closeBtn = button({ Parent = window, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(56, 56), Text = "X", ZIndex = 5 }, C.red, closeWindow)
 closeBtn:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 
 local function clear()
@@ -411,7 +410,7 @@ renderers.Upgrades = function()
 			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 40), Text = "MAX ⭐", TextColor3 = C.gold })
 		else
 			local cost = Formulas.upgradeCost(key, level)
-			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 52), Text = "🪙 " .. Format.short(cost) }, if state.Coins >= cost then C.green else C.grey, function()
+			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 52), Text = "💰 " .. Format.short(cost) }, if state.Coins >= cost then C.green else C.grey, function()
 				act("upgrade", key)
 			end)
 		end
@@ -441,7 +440,7 @@ renderers.Zones = function()
 				closeWindow()
 			end)
 		elseif state.Zones[tostring(i - 1)] then
-			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 50), Text = "🪙 " .. Format.short(zone.Cost) }, if state.Coins >= zone.Cost then C.green else C.grey, function()
+			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 50), Text = "💰 " .. Format.short(zone.Cost) }, if state.Coins >= zone.Cost then C.green else C.grey, function()
 				local ok = act("unlockZone", i)
 				if ok then
 					closeWindow()
@@ -466,7 +465,7 @@ renderers.Rebirth = function()
 	label({ Parent = f, Position = UDim2.fromOffset(16, 104), Size = UDim2.new(1, -32, 0, 52), Text = "Resets coins, upgrades and zones 3+. Keeps skins, codes and the first two zones. Rebirths unlock new ball skins!", TextColor3 = C.sub, TextWrapped = true })
 	local pbg = new("Frame", { Parent = f, Position = UDim2.fromOffset(16, 168), Size = UDim2.new(1, -32, 0, 34), BackgroundColor3 = Color3.fromRGB(12, 22, 44) }, { corner(10) })
 	new("Frame", { Parent = pbg, Size = UDim2.fromScale(math.clamp(state.Coins / cost, 0, 1), 1), BackgroundColor3 = C.purple }, { corner(10) })
-	label({ Parent = pbg, Size = UDim2.fromScale(1, 1), Text = "🪙 " .. Format.short(state.Coins) .. " / " .. Format.short(cost), ZIndex = 3 })
+	label({ Parent = pbg, Size = UDim2.fromScale(1, 1), Text = "💰 " .. Format.short(state.Coins) .. " / " .. Format.short(cost), ZIndex = 3 })
 	button({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 220), Size = UDim2.fromOffset(240, 60), Text = "REBIRTH!" }, if state.Coins >= cost then C.purple else C.grey, function()
 		local ok = act("rebirth")
 		if ok then
@@ -537,7 +536,7 @@ renderers.Rewards = function()
 		local done = i <= state.DailyDay
 		local tile = new("Frame", { Parent = row, LayoutOrder = i, Size = UDim2.new(1 / 7, -6, 1, 0), BackgroundColor3 = if done then C.green else C.panel }, { corner(8), stroke(Color3.fromRGB(10, 20, 40), 2) })
 		label({ Parent = tile, Size = UDim2.new(1, -6, 0.5, 0), Position = UDim2.fromOffset(3, 2), Text = "Day " .. i })
-		label({ Parent = tile, Size = UDim2.new(1, -6, 0.45, 0), Position = UDim2.new(0, 3, 0.5, 0), Text = if r.Skin then "🎨" elseif r.BoostMinutes then "⚡" else "🪙", TextColor3 = C.gold })
+		label({ Parent = tile, Size = UDim2.new(1, -6, 0.45, 0), Position = UDim2.new(0, 3, 0.5, 0), Text = if r.Skin then "🎨" elseif r.BoostMinutes then "⚡" else "💰", TextColor3 = C.gold })
 	end
 	local w = dailyWait()
 	button({ Parent = daily, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112), Size = UDim2.fromOffset(260, 48), Text = if w > 0 then "⏳ " .. Format.time(w) else "🎁 CLAIM DAY " .. (state.DailyDay % 7 + 1) }, if w > 0 then C.grey else C.green, function()
@@ -550,7 +549,7 @@ renderers.Rewards = function()
 		local f = card(2 + i, 60)
 		local what = {}
 		if g.Coins then
-			table.insert(what, "🪙 " .. g.Coins .. "x capacity")
+			table.insert(what, "💰 " .. g.Coins .. "x capacity")
 		end
 		if g.BoostMinutes then
 			table.insert(what, "⚡ " .. g.BoostMinutes .. " min 2x snow")
@@ -689,7 +688,7 @@ local function coinFly(amount: number)
 		local start = Vector2.new(vp.X / 2 + math.random(-120, 120), vp.Y * 0.62 + math.random(-60, 60))
 		local coin = new("TextLabel", {
 			Parent = gui,
-			Text = "🪙",
+			Text = "💰",
 			TextScaled = true,
 			BackgroundTransparency = 1,
 			Size = UDim2.fromOffset(34, 34),
@@ -999,14 +998,25 @@ end
 local UserInputService = game:GetService("UserInputService")
 local function rescale()
 	local vp = Workspace.CurrentCamera.ViewportSize
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	if touch then
 		-- Phones/tablets: bigger tap targets, and the snow bar sits above the thumbstick/jump button.
 		uiScale.Scale = math.clamp(math.min(vp.X / 1050, vp.Y / 620), 0.62, 1.05)
 		bottom.Position = UDim2.new(0.5, 0, 1, -105)
 		bottom.Size = UDim2.fromOffset(400, 120)
 		sellBtn.Position = UDim2.new(1, 14, 0, 54)
+		-- Menu goes to a 4x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
+		menu.AnchorPoint = Vector2.new(0, 0)
+		menu.Position = UDim2.fromOffset(12, 146)
+		menu.Size = UDim2.fromOffset(318, 154)
+		menuGrid.CellSize = UDim2.fromOffset(72, 72)
+		menuGrid.FillDirectionMaxCells = 4
 	else
+		menu.AnchorPoint = Vector2.new(0, 0.5)
+		menu.Position = UDim2.new(0, 12, 0.5, 20)
+		menu.Size = UDim2.fromOffset(172, 350)
+		menuGrid.CellSize = UDim2.fromOffset(78, 78)
+		menuGrid.FillDirectionMaxCells = 2
 		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)
 		bottom.Position = UDim2.new(0.5, 0, 1, -18)
 		bottom.Size = UDim2.fromOffset(480, 120)
@@ -1018,6 +1028,7 @@ function UI.init()
 	indexSellPads()
 	rescale()
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(rescale)
 
 	local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 	stateEvent.OnClientEvent:Connect(onState)

@@ -26,7 +26,13 @@ function Format.short(n: number): string
 	else
 		s = string.format("%.2f", math.floor(n * 100) / 100)
 	end
-	s = s:gsub("%.?0+$", "") .. SUFFIXES[i]
+	-- Trim trailing zeros only after a decimal point ("1.50" -> "1.5", "2.00" -> "2"),
+	-- never from whole numbers ("180" must stay "180", not "18").
+	if s:find(".", 1, true) then
+		s = (s:gsub("0+$", ""))
+		s = (s:gsub("%.$", ""))
+	end
+	s ..= SUFFIXES[i]
 	return if neg then "-" .. s else s
 end
 

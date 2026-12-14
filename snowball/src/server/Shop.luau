@@ -21,7 +21,7 @@ local function grantCoinsAndBoost(player: Player, data: any, reward: any): strin
 	if reward.Coins then
 		local coins = math.floor(Gameplay.capacity(data) * reward.Coins * Formulas.rebirthMult(data.Rebirths))
 		data.Coins += coins
-		table.insert(parts, "+" .. Format.short(coins) .. " 🪙")
+		table.insert(parts, "+" .. Format.short(coins) .. " 💰")
 	end
 	if reward.BoostMinutes then
 		Gameplay.addBoost(data, reward.BoostMinutes)
@@ -59,7 +59,7 @@ actions.upgrade = function(player, data, name)
 	end
 	local cost = Formulas.upgradeCost(name, level)
 	if data.Coins < cost then
-		return false, "Need " .. Format.short(cost - data.Coins) .. " more 🪙"
+		return false, "Need " .. Format.short(cost - data.Coins) .. " more 💰"
 	end
 	data.Coins -= cost
 	data.Levels[name] = level + 1
@@ -87,7 +87,7 @@ actions.unlockZone = function(player, data, index)
 		return false, "Unlock the previous zone first"
 	end
 	if data.Coins < zone.Cost then
-		return false, "Need " .. Format.short(zone.Cost - data.Coins) .. " more 🪙"
+		return false, "Need " .. Format.short(zone.Cost - data.Coins) .. " more 💰"
 	end
 	data.Coins -= zone.Cost
 	data.Zones[key] = true
@@ -109,7 +109,7 @@ end
 actions.rebirth = function(player, data)
 	local cost = Formulas.rebirthCost(data.Rebirths)
 	if data.Coins < cost then
-		return false, "Need " .. Format.short(cost - data.Coins) .. " more 🪙"
+		return false, "Need " .. Format.short(cost - data.Coins) .. " more 💰"
 	end
 	data.Rebirths += 1
 	data.Coins = 0
