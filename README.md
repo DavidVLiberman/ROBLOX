@@ -1,5 +1,8 @@
 # Natural Disaster Survival — web remake
 
+> **New:** ❄️ **[Snowball Smash Simulator](snowball/)** is a real Roblox Studio game (Rojo project and a ready-to-open `.rbxl`) with its launch plan and social media kit. See [`snowball/README.md`](snowball/README.md).
+
+
 A browser recreation of the classic round-based Roblox survival game, playable as a static website. Made by David.
 
 **Play it: https://davidvliberman.github.io/ROBLOX/** — share the link and everyone who opens it lands in the same server.

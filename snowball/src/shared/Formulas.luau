@@ -1,0 +1,88 @@
+--!nonstrict
+-- Pure game math shared by server and client (also unit-tested with Lune).
+local Config = require(script.Parent.Config)
+
+local Formulas = {}
+
+export type Data = {
+	Coins: number,
+	Snow: number,
+	Levels: { [string]: number },
+	Zones: { [string]: boolean },
+	Rebirths: number,
+	Passes: { [string]: boolean }?,
+	BoostEnds: number,
+}
+
+function Formulas.upgradeCost(name: string, level: number): number
+	local u = Config.Upgrades[name]
+	return math.floor(u.BaseCost * u.Growth ^ level)
+end
+
+function Formulas.capacity(level: number): number
+	return math.floor(Config.BaseCapacity * Config.CapacityGrowth ^ level)
+end
+
+function Formulas.walkSpeed(level: number, speedPass: boolean): number
+	local s = Config.BaseWalkSpeed + Config.SpeedPerLevel * level
+	return if speedPass then s * 1.3 else s
+end
+
+function Formulas.powerMult(level: number): number
+	return Config.PowerGrowth ^ level
+end
+
+function Formulas.rebirthCost(rebirths: number): number
+	return math.floor(Config.Rebirth.BaseCost * Config.Rebirth.Growth ^ rebirths)
+end
+
+function Formulas.rebirthMult(rebirths: number): number
+	return 1 + Config.Rebirth.MultPerRebirth * rebirths
+end
+
+-- Snow gathered per second while rolling.
+function Formulas.rollRate(powerLevel: number, zoneIndex: number, rebirths: number, doubleSnow: boolean, boosted: boolean, blizzard: boolean): number
+	local zone = Config.Zones[zoneIndex]
+	if not zone then
+		return 0
+	end
+	local r = Config.BaseRollRate * Formulas.powerMult(powerLevel) * zone.Mult * Formulas.rebirthMult(rebirths)
+	if doubleSnow then
+		r *= 2
+	end
+	if boosted then
+		r *= 2
+	end
+	if blizzard then
+		r *= Config.Snowman.BlizzardMult
+	end
+	return r
+end
+
+function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean): number
+	local v = snow
+	if doubleCoins then
+		v *= 2
+	end
+	if vip then
+		v *= 1.25
+	end
+	return math.floor(v)
+end
+
+-- Snowball diameter in studs for a given amount of snow.
+function Formulas.diameter(snow: number): number
+	local b = Config.Ball
+	local l = math.log10(1 + math.max(0, snow))
+	return math.min(b.MinDiameter + b.Scale * l ^ b.Exponent, b.MaxDiameter)
+end
+
+-- Which zone (1..n) a Z coordinate is in, 0 for the hub.
+function Formulas.zoneAt(z: number): number
+	if z < 0 then
+		return 0
+	end
+	return math.clamp(math.floor(z / Config.ZoneLength) + 1, 1, #Config.Zones)
+end
+
+return Formulas

@@ -1,0 +1,146 @@
+--!nonstrict
+-- Snowball Smash Simulator: every tunable number lives here.
+-- Monetization IDs are 0 until you create the passes/products on the Creator Hub
+-- (Creator Hub > your experience > Monetization) and paste the IDs in.
+
+local Config = {}
+
+Config.GameName = "Snowball Smash Simulator"
+Config.DataStoreName = "SnowballSmash_v1"
+Config.LeaderboardStoreName = "SnowballSmash_BestSell_v1"
+
+-- Rolling --------------------------------------------------------------------
+Config.BaseRollRate = 2 -- snow per second while moving, before multipliers
+Config.MinRollSpeed = 3 -- studs/sec of horizontal movement needed to gather snow
+Config.TickRate = 0.2 -- seconds between server gameplay ticks
+
+-- Upgrades: cost(level) = base * growth^level -----------------------------------
+Config.Upgrades = {
+	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 60 },
+	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 60 },
+	Speed = { Name = "Fast Boots", Icon = "👟", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
+}
+Config.UpgradeOrder = { "Capacity", "Power", "Speed" }
+Config.BaseCapacity = 40
+Config.CapacityGrowth = 1.55
+Config.PowerGrowth = 1.3 -- each Roll Power level multiplies snow/sec by this
+Config.BaseWalkSpeed = 16
+Config.SpeedPerLevel = 1.6
+
+-- Zones (laid out along +Z, ZoneLength studs each) --------------------------
+Config.ZoneLength = 240
+Config.ZoneWidth = 220
+Config.Zones = {
+	{ Name = "Snowy Meadow", Mult = 1, Cost = 0, Color = Color3.fromRGB(240, 248, 255), PvP = false },
+	{ Name = "Pine Forest", Mult = 5, Cost = 500, Color = Color3.fromRGB(120, 200, 140), PvP = false },
+	{ Name = "Frozen Lake", Mult = 25, Cost = 8000, Color = Color3.fromRGB(120, 190, 255), PvP = false },
+	{ Name = "Glacier Peaks", Mult = 120, Cost = 120000, Color = Color3.fromRGB(150, 230, 255), PvP = true },
+	{ Name = "Blizzard Summit", Mult = 600, Cost = 2500000, Color = Color3.fromRGB(200, 160, 255), PvP = true },
+}
+Config.ZonesKeptOnRebirth = 2
+
+-- Avalanche (PvP) rules, only inside zones with PvP = true -------------------
+Config.PvP = {
+	SizeRatio = 1.5, -- your snow must be at least this many times theirs
+	StealFraction = 0.3, -- you take 30%, they keep 70%
+	VictimCooldown = 4, -- seconds a squashed player is protected
+}
+
+-- Rebirth ----------------------------------------------------------------
+Config.Rebirth = { BaseCost = 30000000, Growth = 6, MultPerRebirth = 0.5 }
+
+-- Snowball visuals --------------------------------------------------------------
+Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160 }
+
+-- Props: respawn time after being smashed -------------------------------
+Config.PropRespawn = 25
+Config.PropRewardFraction = 0.5 -- reward = requirement * this * multipliers
+
+-- Giant Snowman server event --------------------------------------------
+Config.Snowman = {
+	BaseGoal = 30,
+	GoalPerPlayer = 8,
+	SellPoints = 1,
+	SmashPoints = 0.2,
+	BlizzardDuration = 90,
+	BlizzardMult = 3,
+	GiftCapacityFraction = 2, -- coins gift = capacity * this
+}
+
+-- Daily streak (missed days pause, never reset). Coins = capacity * factor ----
+Config.Daily = {
+	CooldownHours = 20,
+	Rewards = {
+		{ Coins = 2 },
+		{ Coins = 3 },
+		{ Coins = 4, BoostMinutes = 10 },
+		{ Coins = 5 },
+		{ Coins = 6, Skin = "Frost" },
+		{ Coins = 8 },
+		{ Coins = 12, BoostMinutes = 30, Skin = "Candy" },
+	},
+}
+
+-- Playtime gifts (minutes in this session) ---------------------------------
+Config.PlaytimeGifts = {
+	{ Minutes = 5, Coins = 3 },
+	{ Minutes = 10, BoostMinutes = 5 },
+	{ Minutes = 15, Coins = 6 },
+	{ Minutes = 25, Coins = 10 },
+	{ Minutes = 40, BoostMinutes = 15, Coins = 15 },
+}
+
+-- Codes (case-insensitive). Coins are multiplied by capacity so they stay useful.
+Config.Codes = {
+	RELEASE = { Coins = 5 },
+	SNOWDAY = { BoostMinutes = 15 },
+	MERRYSMASH = { Coins = 8, BoostMinutes = 10 },
+	["1KLIKES"] = { BoostMinutes = 30 },
+	["500FAVS"] = { Coins = 10 },
+	["10KVISITS"] = { Coins = 15, BoostMinutes = 15 },
+	SNOWMANAWAKE = { BoostMinutes = 20 },
+	NEWYEAR2027 = { Coins = 25, BoostMinutes = 30 },
+}
+
+-- Ball skins -------------------------------------------------------------
+Config.Skins = {
+	{ Id = "Classic", Name = "Classic Snow", Color = Color3.fromRGB(248, 252, 255), Material = Enum.Material.Snow, Rebirths = 0 },
+	{ Id = "Frost", Name = "Frost Ice", Color = Color3.fromRGB(150, 220, 255), Material = Enum.Material.Ice, Daily = true },
+	{ Id = "Gold", Name = "Golden", Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Foil, Rebirths = 1 },
+	{ Id = "Candy", Name = "Candy Cane", Color = Color3.fromRGB(255, 80, 90), Material = Enum.Material.SmoothPlastic, Daily = true },
+	{ Id = "Lava", Name = "Lava Core", Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, Rebirths = 3 },
+	{ Id = "Rainbow", Name = "Rainbow", Color = Color3.fromRGB(255, 0, 255), Material = Enum.Material.SmoothPlastic, Rebirths = 5 },
+	{ Id = "Galaxy", Name = "Galaxy (VIP)", Color = Color3.fromRGB(110, 60, 220), Material = Enum.Material.Neon, Pass = "VIP" },
+}
+
+-- Monetization: paste your real IDs here. 0 = not set up yet. ---------------
+Config.GamePasses = {
+	DoubleSnow = { Id = 0, Price = 199, Name = "2x Snow", Desc = "Gather twice the snow forever" },
+	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins" },
+	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full" },
+	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed" },
+	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, VIP tag" },
+}
+Config.PassOrder = { "DoubleSnow", "DoubleCoins", "AutoSell", "Speed", "VIP" }
+
+-- Developer products. Coins packs scale with your capacity.
+Config.Products = {
+	StarterPack = { Id = 0, Price = 49, Name = "Starter Pack", Desc = "50x capacity coins + 30 min 2x boost (once)", CapacityCoins = 50, BoostMinutes = 30, Once = true },
+	CoinsSmall = { Id = 0, Price = 25, Name = "Coin Pouch", Desc = "15x capacity in coins", CapacityCoins = 15 },
+	CoinsMedium = { Id = 0, Price = 75, Name = "Coin Sack", Desc = "50x capacity in coins", CapacityCoins = 50 },
+	CoinsLarge = { Id = 0, Price = 199, Name = "Coin Chest", Desc = "150x capacity in coins", CapacityCoins = 150 },
+	CoinsHuge = { Id = 0, Price = 499, Name = "Coin Vault (Best Value)", Desc = "450x capacity in coins", CapacityCoins = 450 },
+	InstantFill = { Id = 0, Price = 19, Name = "Instant Fill", Desc = "Fill your snowball to max right now", Fill = true },
+	ServerBlizzard = { Id = 0, Price = 59, Name = "Server Blizzard", Desc = "Start a x3 blizzard for the whole server", Blizzard = true },
+}
+Config.ProductOrder = { "StarterPack", "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge", "InstantFill", "ServerBlizzard" }
+
+-- Optional sound IDs (rbxasset:// built-ins work everywhere) -----------------
+Config.Sounds = {
+	Click = "rbxasset://sounds/clickfast.wav",
+	Sell = "rbxasset://sounds/electronicpingshort.wav",
+	Smash = "rbxasset://sounds/swoosh.wav",
+	Error = "rbxasset://sounds/button.wav",
+}
+
+return Config

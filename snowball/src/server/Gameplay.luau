@@ -1,0 +1,498 @@
+--!nonstrict
+-- Core loop: snowballs, rolling, selling, smashing props, avalanche (PvP) and zone gates.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
+local Format = require(Shared.Format)
+local Data = require(script.Parent.Data)
+local Remotes = require(script.Parent.Remotes)
+local Event = require(script.Parent.Event)
+
+local Gameplay = {}
+
+type Ball = { part: Part, weld: Weld, diameter: number, rootToGround: number }
+type Prop = {
+	model: Model,
+	pos: Vector3,
+	radius: number,
+	req: number,
+	zone: number,
+	crushed: boolean,
+	parts: { { part: BasePart, transparency: number, collide: boolean } },
+}
+
+local balls: { [Player]: Ball } = {}
+local dirty: { [Player]: boolean } = {}
+local lastSell: { [Player]: number } = {}
+local protectedUntil: { [Player]: number } = {}
+local warned: { [Player]: { [any]: number } } = {}
+local gateWarned: { [Player]: number } = {}
+local props: { Prop } = {}
+local sellPads: { { pos: Vector3, radius: number } } = {}
+
+local ballFolder = Instance.new("Folder")
+ballFolder.Name = "Snowballs"
+ballFolder.Parent = workspace
+
+local function map(): Instance
+	return workspace:WaitForChild("Map")
+end
+
+local function hasPass(player: Player, name: string): boolean
+	return player:GetAttribute("Pass_" .. name) == true
+end
+Gameplay.hasPass = hasPass
+
+function Gameplay.markDirty(player: Player)
+	dirty[player] = true
+end
+
+function Gameplay.notify(player: Player, text: string, kind: string?)
+	Remotes.Notify:FireClient(player, text, kind or "info")
+end
+
+function Gameplay.capacity(data: any): number
+	return Formulas.capacity(data.Levels.Capacity)
+end
+
+function Gameplay.isBoosted(data: any): boolean
+	return (data.BoostEnds or 0) > os.time()
+end
+
+function Gameplay.addBoost(data: any, minutes: number)
+	data.BoostEnds = math.max(data.BoostEnds or 0, os.time()) + math.floor(minutes * 60)
+end
+
+function Gameplay.rate(player: Player, data: any, zone: number): number
+	return Formulas.rollRate(
+		data.Levels.Power,
+		zone,
+		data.Rebirths,
+		hasPass(player, "DoubleSnow"),
+		Gameplay.isBoosted(data),
+		Event.active()
+	)
+end
+
+local function character(player: Player): (Model?, BasePart?, Humanoid?)
+	local char = player.Character
+	if not char then
+		return nil, nil, nil
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return char, hrp, hum
+end
+
+function Gameplay.applyWalkSpeed(player: Player)
+	local data = Data.get(player)
+	local _, _, hum = character(player)
+	if data and hum then
+		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed"))
+	end
+end
+
+local function skinById(id: string): any
+	for _, s in Config.Skins do
+		if s.Id == id then
+			return s
+		end
+	end
+	return Config.Skins[1]
+end
+
+function Gameplay.applySkin(player: Player)
+	local data = Data.get(player)
+	local b = balls[player]
+	if not data or not b then
+		return
+	end
+	local skin = skinById(data.Skin)
+	b.part.Color = skin.Color
+	b.part.Material = skin.Material
+	b.part.Transparency = if skin.Id == "Frost" then 0.15 else 0
+	b.part:SetAttribute("Skin", skin.Id)
+end
+
+local function updateBall(player: Player, force: boolean?)
+	local b = balls[player]
+	local data = Data.get(player)
+	if not b or not data then
+		return
+	end
+	local d = Formulas.diameter(data.Snow)
+	if force or math.abs(d - b.diameter) > 0.08 then
+		b.diameter = d
+		b.part.Size = Vector3.new(d, d, d)
+		b.weld.C0 = CFrame.new(0, d / 2 - b.rootToGround, -(d / 2 + 1.2))
+		b.part:SetAttribute("Diameter", d)
+	end
+end
+
+local function removeBall(player: Player)
+	local b = balls[player]
+	if b then
+		b.part:Destroy()
+		balls[player] = nil
+	end
+end
+
+local function makeBall(player: Player, char: Model)
+	removeBall(player)
+	local hrp = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
+	if not hrp or not hum or not Data.get(player) then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = player.Name
+	part.Shape = Enum.PartType.Ball
+	part.Massless = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Size = Vector3.new(3, 3, 3)
+	part.CFrame = hrp.CFrame
+	part:SetAttribute("Owner", player.UserId)
+	local weld = Instance.new("Weld")
+	weld.Name = "BallWeld"
+	weld.Part0 = hrp
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = ballFolder
+	balls[player] = { part = part, weld = weld, diameter = 0, rootToGround = hum.HipHeight + hrp.Size.Y / 2 }
+	Gameplay.applySkin(player)
+	updateBall(player, true)
+	Gameplay.applyWalkSpeed(player)
+end
+
+function Gameplay.spawnCFrame(zone: number): CFrame
+	local spawns = map():FindFirstChild("Spawns")
+	local name = if zone <= 0 then "Hub" else "Zone" .. zone
+	local p = spawns and spawns:FindFirstChild(name) :: BasePart?
+	if p then
+		return p.CFrame + Vector3.new(0, 4, 0)
+	end
+	return CFrame.new(0, 6, -90)
+end
+
+function Gameplay.teleport(player: Player, zone: number)
+	local char = player.Character
+	if char then
+		char:PivotTo(Gameplay.spawnCFrame(zone))
+	end
+end
+
+function Gameplay.sell(player: Player): boolean
+	local data = Data.get(player)
+	if not data or data.Snow < 1 then
+		return false
+	end
+	local now = os.clock()
+	if now - (lastSell[player] or 0) < 0.6 then
+		return false
+	end
+	lastSell[player] = now
+	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"))
+	data.Coins += coins
+	data.BestSell = math.max(data.BestSell, coins)
+	data.Snow = 0
+	updateBall(player)
+	Gameplay.markDirty(player)
+	Event.add(Config.Snowman.SellPoints)
+	local _, hrp = character(player)
+	Remotes.Effect:FireAllClients("sell", player, coins, hrp and hrp.Position)
+	if data.Tutorial < 2 then
+		data.Tutorial = 2
+	end
+	return true
+end
+
+local function addSnow(player: Player, data: any, amount: number): number
+	local cap = Gameplay.capacity(data)
+	local before = data.Snow
+	data.Snow = math.min(cap, data.Snow + amount)
+	local added = data.Snow - before
+	if added > 0 then
+		data.TotalSnow += added
+		Gameplay.markDirty(player)
+	end
+	return added
+end
+Gameplay.addSnow = addSnow
+
+local function setPropVisible(prop: Prop, visible: boolean)
+	for _, entry in prop.parts do
+		entry.part.Transparency = if visible then entry.transparency else 1
+		entry.part.CanCollide = if visible then entry.collide else false
+		entry.part.CanQuery = visible
+	end
+	prop.model:SetAttribute("Crushed", not visible)
+end
+
+local function smash(player: Player, data: any, prop: Prop)
+	prop.crushed = true
+	setPropVisible(prop, false)
+	local reward = prop.req * Config.PropRewardFraction * Formulas.rebirthMult(data.Rebirths)
+	if hasPass(player, "DoubleSnow") then
+		reward *= 2
+	end
+	addSnow(player, data, reward)
+	data.Smashed += 1
+	Event.add(Config.Snowman.SmashPoints)
+	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(reward))
+	task.delay(Config.PropRespawn, function()
+		prop.crushed = false
+		setPropVisible(prop, true)
+		Remotes.Effect:FireAllClients("respawn", nil, prop.pos, prop.radius)
+	end)
+end
+
+local function checkProps(player: Player, data: any, zone: number)
+	local b = balls[player]
+	if not b then
+		return
+	end
+	local center = b.part.Position
+	local r = b.diameter / 2
+	local now = os.clock()
+	for _, prop in props do
+		if not prop.crushed and math.abs(prop.zone - zone) <= 1 then
+			local dx = prop.pos.X - center.X
+			local dz = prop.pos.Z - center.Z
+			local reach = r + prop.radius * 0.55
+			if dx * dx + dz * dz < reach * reach then
+				if data.Snow >= prop.req then
+					smash(player, data, prop)
+				else
+					local w = warned[player]
+					if w and now - (w[prop] or 0) > 4 then
+						w[prop] = now
+						Gameplay.notify(player, "Need ❄️ " .. Format.short(prop.req) .. " snow in your ball to smash that!", "warn")
+					end
+				end
+			end
+		end
+	end
+end
+
+local function checkAvalanche(attacker: Player, data: any, zone: number)
+	if not Config.Zones[zone] or not Config.Zones[zone].PvP or data.Snow <= 0 then
+		return
+	end
+	local b = balls[attacker]
+	if not b then
+		return
+	end
+	local center = b.part.Position
+	local r = b.diameter / 2
+	local now = os.clock()
+	for victim, vb in balls do
+		if victim ~= attacker and (protectedUntil[victim] or 0) < now then
+			local vdata = Data.get(victim)
+			local _, vhrp = character(victim)
+			if vdata and vhrp and vdata.Snow > 0 and data.Snow >= vdata.Snow * Config.PvP.SizeRatio then
+				local vzone = Formulas.zoneAt(vhrp.Position.Z)
+				if Config.Zones[vzone] and Config.Zones[vzone].PvP and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
+					local steal = vdata.Snow * Config.PvP.StealFraction
+					vdata.Snow -= steal
+					addSnow(attacker, data, steal)
+					protectedUntil[victim] = now + Config.PvP.VictimCooldown
+					updateBall(victim)
+					Gameplay.markDirty(victim)
+					local push = (vhrp.Position - center) * Vector3.new(1, 0, 1)
+					push = if push.Magnitude > 0.1 then push.Unit else Vector3.new(0, 0, 1)
+					Remotes.Knockback:FireClient(victim, push * 90 + Vector3.new(0, 60, 0))
+					Remotes.Effect:FireAllClients("smash", attacker, vhrp.Position, 6, math.floor(steal))
+					Gameplay.notify(attacker, "🌨️ AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(steal) .. " ❄️)", "good")
+					Gameplay.notify(victim, "💥 " .. attacker.DisplayName .. "'s snowball flattened you! (-" .. Format.short(steal) .. " ❄️)", "warn")
+				end
+			end
+		end
+	end
+end
+
+local function tick(dt: number)
+	for player, _ in balls do
+		local data = Data.get(player)
+		local _, hrp, hum = character(player)
+		if data and hrp and hum and hum.Health > 0 then
+			local pos = hrp.Position
+			local zone = Formulas.zoneAt(pos.Z)
+
+			-- Gate enforcement: a locked zone sends you back.
+			if zone >= 1 and not data.Zones[tostring(zone)] then
+				local back = zone - 1
+				while back >= 1 and not data.Zones[tostring(back)] do
+					back -= 1
+				end
+				Gameplay.teleport(player, back)
+				if os.clock() - (gateWarned[player] or 0) > 3 then
+					gateWarned[player] = os.clock()
+					Gameplay.notify(player, "🔒 " .. Config.Zones[zone].Name .. " is locked. Open 🗺️ Zones to unlock it!", "warn")
+				end
+				continue
+			end
+
+			-- Rolling gathers snow.
+			local v = hrp.AssemblyLinearVelocity
+			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+			if zone >= 1 and speed > Config.MinRollSpeed and hum.FloorMaterial ~= Enum.Material.Air then
+				addSnow(player, data, Gameplay.rate(player, data, zone) * dt)
+				if data.Tutorial < 1 and data.Snow >= 10 then
+					data.Tutorial = 1
+				end
+			end
+
+			if data.Snow >= Gameplay.capacity(data) and hasPass(player, "AutoSell") then
+				Gameplay.sell(player)
+			end
+
+			-- Sell pads.
+			for _, pad in sellPads do
+				local dx, dz = pad.pos.X - pos.X, pad.pos.Z - pos.Z
+				if dx * dx + dz * dz < pad.radius * pad.radius and math.abs(pad.pos.Y - pos.Y) < 12 then
+					Gameplay.sell(player)
+					break
+				end
+			end
+
+			checkProps(player, data, zone)
+			checkAvalanche(player, data, zone)
+			updateBall(player)
+		end
+	end
+end
+
+local function leaderstats(player: Player)
+	local data = Data.get(player)
+	local ls = player:FindFirstChild("leaderstats")
+	if not data or not ls then
+		return
+	end
+	local coins = ls:FindFirstChild("Coins") :: StringValue?
+	local reb = ls:FindFirstChild("Rebirths") :: IntValue?
+	if coins then
+		coins.Value = Format.short(data.Coins)
+	end
+	if reb then
+		reb.Value = data.Rebirths
+	end
+end
+
+local function snapshot(player: Player, data: any)
+	return {
+		Coins = data.Coins,
+		Snow = data.Snow,
+		Levels = data.Levels,
+		Zones = data.Zones,
+		Rebirths = data.Rebirths,
+		TotalSnow = data.TotalSnow,
+		BestSell = data.BestSell,
+		Smashed = data.Smashed,
+		Skin = data.Skin,
+		Skins = data.Skins,
+		DailyDay = data.DailyDay,
+		LastDaily = data.LastDaily,
+		BoostEnds = data.BoostEnds,
+		Tutorial = data.Tutorial,
+		BoughtOnce = data.BoughtOnce,
+		ServerTime = os.time(),
+	}
+end
+
+function Gameplay.onPlayer(player: Player)
+	warned[player] = {}
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+	local coins = Instance.new("StringValue")
+	coins.Name = "Coins"
+	coins.Parent = ls
+	local reb = Instance.new("IntValue")
+	reb.Name = "Rebirths"
+	reb.Parent = ls
+	ls.Parent = player
+
+	player.CharacterAdded:Connect(function(char)
+		makeBall(player, char)
+	end)
+	player.CharacterRemoving:Connect(function()
+		removeBall(player)
+	end)
+	if player.Character then
+		task.spawn(makeBall, player, player.Character)
+	end
+	Gameplay.markDirty(player)
+end
+
+function Gameplay.onLeave(player: Player)
+	removeBall(player)
+	dirty[player] = nil
+	lastSell[player] = nil
+	protectedUntil[player] = nil
+	warned[player] = nil
+	gateWarned[player] = nil
+end
+
+local function indexMap()
+	local m = map()
+	local propsFolder = m:WaitForChild("Props")
+	for _, model in propsFolder:GetDescendants() do
+		if model:IsA("Model") and model:GetAttribute("Req") then
+			local parts = {}
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					table.insert(parts, { part = d, transparency = d.Transparency, collide = d.CanCollide })
+				end
+			end
+			local pivot = model:GetPivot().Position
+			table.insert(props, {
+				model = model,
+				pos = pivot,
+				radius = (model:GetAttribute("Radius") :: number?) or 4,
+				req = model:GetAttribute("Req") :: number,
+				zone = Formulas.zoneAt(pivot.Z),
+				crushed = false,
+				parts = parts,
+			})
+		end
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "SellPad" then
+			table.insert(sellPads, { pos = d.Position, radius = math.max(d.Size.Y, d.Size.Z) / 2 + 1 })
+		end
+	end
+	print(("[Gameplay] %d props, %d sell pads"):format(#props, #sellPads))
+end
+
+function Gameplay.init()
+	indexMap()
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(Config.TickRate)
+			local now = os.clock()
+			tick(math.min(now - last, 1))
+			last = now
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.15)
+			for player in dirty do
+				dirty[player] = nil
+				local data = Data.get(player)
+				if data and player.Parent then
+					Remotes.State:FireClient(player, snapshot(player, data))
+					leaderstats(player)
+				end
+			end
+		end
+	end)
+end
+
+return Gameplay
