@@ -12,6 +12,7 @@ The team is set up as a Ruflo swarm called `snowball-agency`, with shared memory
 | Content producer | `content-producer` | Writes each clip: hook, shot list, caption, hashtags | [post-queue.md](post-queue.md), [shot-list.md](shot-list.md) |
 | Studio camera crew | `studio-capture` | The Claude on your Mac, using the Roblox_Studio tools: sets up shots, giant-ball footage, in-engine thumbnails | [studio-prompts.md](studio-prompts.md) |
 | Community manager | `community-manager` | Discord, comment replies, code announcements, moderation | [community.md](community.md) |
+| Video format and hashtags | `content-producer` | The Capy Crew-style mascot video format, plus the hashtag rules | [capy-format.md](capy-format.md) |
 | Growth and outreach | `growth-outreach` | Share Links, creator DMs, the $5/day ad test | [outreach.md](outreach.md) |
 | Analyst | `analyst` | Logs numbers every day and flags what's working | [tracker.csv](tracker.csv) |
 
