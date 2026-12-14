@@ -139,7 +139,7 @@ Config.ProductOrder = { "StarterPack", "CoinsSmall", "CoinsMedium", "CoinsLarge"
 -- Every sound lives in ONE file: assets/SnowballSmashAudio.ogg (made by tools/sfx/make_sfx.py).
 -- Upload it once (Creator Hub > Development Items > Audio, or tools/upload_audio.py)
 -- and paste its number here, e.g. "rbxassetid://1234567890". Empty = no sound.
-Config.SoundSpriteId = ""
+Config.SoundSpriteId = "rbxassetid://123337968264188"
 Config.SoundVolumes = {
 	Click = 0.35,
 	Pop = 0.35,
