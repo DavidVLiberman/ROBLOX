@@ -19,6 +19,33 @@ local function ownerRoot(ball: BasePart): BasePart?
 	return weld and weld.Part0
 end
 
+-- Each ball kicks up a little snow behind it while it rolls (client-only, cheap).
+local trails: { [BasePart]: ParticleEmitter } = {}
+local lowGfxTrails = false
+local function trailFor(ball: BasePart): ParticleEmitter
+	local e = trails[ball]
+	if e and e.Parent then
+		return e
+	end
+	local att = Instance.new("Attachment")
+	att.Name = "TrailAttachment"
+	att.Parent = ball
+	e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(250, 253, 255))
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.5, 0.9)
+	e.Speed = NumberRange.new(2, 6)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Acceleration = Vector3.new(0, -6, 0)
+	e.LightInfluence = 0.8
+	e.Rate = 0
+	e.Parent = att
+	trails[ball] = e
+	return e
+end
+
 local function rollAll(dt: number)
 	local folder = Workspace:FindFirstChild("Snowballs")
 	if not folder then
@@ -36,6 +63,12 @@ local function rollAll(dt: number)
 				local a = (angles[ball] or 0) - forward * dt / r
 				angles[ball] = a
 				weld.C1 = CFrame.Angles(a, 0, 0)
+				local trail = trailFor(ball)
+				local att = trail.Parent :: Attachment
+				local speed = math.abs(forward)
+				att.WorldPosition = ball.Position - Vector3.new(0, ball.Size.Y / 2 - 0.3, 0)
+				trail.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.clamp(r * 0.35, 0.6, 8)), NumberSequenceKeypoint.new(1, math.clamp(r * 0.8, 1.2, 16)) })
+				trail.Rate = if speed > 3 then math.clamp(speed * 0.8, 4, 22) * (if lowGfxTrails then 0.3 else 1) else 0
 				if ball:GetAttribute("Skin") == "Rainbow" then
 					ball.Color = Color3.fromHSV((t * 0.25 + ball.Size.X * 0.01) % 1, 0.75, 1)
 				end
@@ -45,6 +78,7 @@ local function rollAll(dt: number)
 	for ball in angles do
 		if not ball.Parent then
 			angles[ball] = nil
+			trails[ball] = nil
 		end
 	end
 end
@@ -76,6 +110,7 @@ end
 
 function Balls.setLowGraphics(on: boolean)
 	lowGraphics = on
+	lowGfxTrails = on
 	if snowEmitter then
 		snowEmitter.Rate = snowRate()
 	end

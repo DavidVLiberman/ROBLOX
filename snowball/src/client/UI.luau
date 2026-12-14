@@ -29,10 +29,11 @@ local giftsClaimed: { [number]: boolean } = {}
 
 -- Palette ------------------------------------------------------------------
 local C = {
-	panel = Color3.fromRGB(22, 38, 72),
-	panel2 = Color3.fromRGB(34, 56, 102),
+	panel = Color3.fromRGB(46, 112, 214),
+	panel2 = Color3.fromRGB(78, 150, 240),
+	dark = Color3.fromRGB(14, 30, 64),
 	text = Color3.fromRGB(255, 255, 255),
-	sub = Color3.fromRGB(190, 210, 245),
+	sub = Color3.fromRGB(225, 240, 255),
 	ice = Color3.fromRGB(120, 210, 255),
 	gold = Color3.fromRGB(255, 205, 60),
 	green = Color3.fromRGB(70, 210, 110),
@@ -66,10 +67,23 @@ local function corner(r: number?): UICorner
 	return new("UICorner", { CornerRadius = UDim.new(0, r or 12) })
 end
 local function stroke(color: Color3?, t: number?): UIStroke
-	return new("UIStroke", { Color = color or Color3.fromRGB(10, 20, 40), Thickness = t or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	return new("UIStroke", { Color = color or Color3.fromRGB(14, 30, 64), Thickness = t or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 end
 local function textStroke(): UIStroke
-	return new("UIStroke", { Color = Color3.fromRGB(10, 20, 40), Thickness = 2 })
+	return new("UIStroke", { Color = Color3.fromRGB(14, 30, 64), Thickness = 2.4 })
+end
+-- Glossy highlight across the top half of a button/panel.
+local function shine(parent: Instance, radius: number?)
+	local f = new("Frame", {
+		Parent = parent,
+		Name = "Shine",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.78,
+		Size = UDim2.new(1, -8, 0.42, 0),
+		Position = UDim2.fromOffset(4, 3),
+		ZIndex = (parent :: any).ZIndex + 1,
+	}, { new("UICorner", { CornerRadius = UDim.new(0, radius or 8) }) })
+	return f
 end
 local function gradient(a: Color3, b: Color3): UIGradient
 	return new("UIGradient", { Color = ColorSequence.new(a, b), Rotation = 90 })
@@ -99,6 +113,7 @@ local function button(props: { [string]: any }, color: Color3, onClick: () -> ()
 		scale,
 		new("UIPadding", { PaddingTop = UDim.new(0.12, 0), PaddingBottom = UDim.new(0.12, 0), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 	})
+	shine(b)
 	b.MouseEnter:Connect(function()
 		TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1.06 }):Play()
 	end)
@@ -203,17 +218,42 @@ local function act(action: string, arg: any?): (boolean, any, any)
 	return a, b, c
 end
 
--- Top-left stats ------------------------------------------------------------
+-- Top-left stats: big gold coin pill + rebirth/boost pills -------------------
 local stats = new("Frame", {
 	Parent = gui,
-	BackgroundColor3 = C.panel,
-	BackgroundTransparency = 0.15,
+	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(12, 12),
-	Size = UDim2.fromOffset(250, 112),
-}, { corner(14), stroke() })
-local coinsLabel = label({ Parent = stats, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 42), Text = "🪙 0", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
-local rebirthLabel = label({ Parent = stats, Position = UDim2.fromOffset(12, 50), Size = UDim2.new(1, -24, 0, 26), Text = "♻️ Rebirths: 0  (x1 snow)", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
-local boostLabel = label({ Parent = stats, Position = UDim2.fromOffset(12, 78), Size = UDim2.new(1, -24, 0, 26), Text = "", TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Left })
+	Size = UDim2.fromOffset(270, 130),
+})
+local coinPill = new("Frame", {
+	Parent = stats,
+	Size = UDim2.new(1, 0, 0, 58),
+	BackgroundColor3 = Color3.fromRGB(255, 196, 40),
+}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(255, 230, 110), Color3.fromRGB(245, 160, 20)) })
+shine(coinPill, 20)
+local coinIcon = new("Frame", {
+	Parent = coinPill,
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, -6, 0.5, 0),
+	Size = UDim2.fromOffset(66, 66),
+	BackgroundColor3 = Color3.fromRGB(255, 220, 80),
+	ZIndex = 3,
+}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(255, 245, 170), Color3.fromRGB(240, 170, 30)) })
+label({ Parent = coinIcon, Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = "🪙", ZIndex = 4 })
+local coinsLabel = label({ Parent = coinPill, Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -86, 1, -12), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+local function smallPill(y: number, color: Color3): (Frame, TextLabel)
+	local f = new("Frame", {
+		Parent = stats,
+		Position = UDim2.fromOffset(18, y),
+		Size = UDim2.fromOffset(230, 30),
+		BackgroundColor3 = color,
+	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 2.5) })
+	return f, label({ Parent = f, Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -24, 1, -6), Text = "", TextXAlignment = Enum.TextXAlignment.Left })
+end
+local _, rebirthLabel = smallPill(64, Color3.fromRGB(150, 95, 235))
+local boostPill, boostLabel = smallPill(98, Color3.fromRGB(60, 190, 100))
+boostPill.Visible = false
+local displayCoins = 0
 
 -- Snowman spirit bar (top centre) ------------------------------------------
 local spirit = new("Frame", {
@@ -222,10 +262,9 @@ local spirit = new("Frame", {
 	Position = UDim2.new(0.5, 0, 0, 12),
 	Size = UDim2.fromOffset(420, 70),
 	BackgroundColor3 = C.panel,
-	BackgroundTransparency = 0.15,
-}, { corner(14), stroke() })
+}, { corner(14), stroke(nil, 3.5), gradient(Color3.fromRGB(120, 190, 255), Color3.fromRGB(46, 112, 214)) })
 local spiritTitle = label({ Parent = spirit, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 26), Text = "⛄ Giant Snowman Spirit" })
-local spiritBg = new("Frame", { Parent = spirit, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 24), BackgroundColor3 = Color3.fromRGB(12, 22, 44) }, { corner(10) })
+local spiritBg = new("Frame", { Parent = spirit, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 24), BackgroundColor3 = C.dark }, { corner(10) })
 local spiritFill = new("Frame", { Parent = spiritBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(10), gradient(Color3.fromRGB(170, 235, 255), Color3.fromRGB(70, 160, 255)) })
 local spiritText = label({ Parent = spiritBg, Size = UDim2.fromScale(1, 1), Text = "0 / 30", ZIndex = 3 })
 
@@ -239,10 +278,20 @@ local bottom = new("Frame", {
 })
 local hintLabel = label({ Parent = bottom, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 0), Text = "", TextColor3 = Color3.fromRGB(255, 245, 180) })
 local zoneLabel = label({ Parent = bottom, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 32), Text = "", TextColor3 = C.sub })
-local barBg = new("Frame", { Parent = bottom, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.panel }, { corner(14), stroke() })
-local barFill = new("Frame", { Parent = barBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(14), gradient(Color3.fromRGB(230, 248, 255), Color3.fromRGB(110, 190, 255)) })
-local barText = label({ Parent = barBg, Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5), Text = "❄️ 0 / 40", ZIndex = 3 })
-local sellBtn = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 10, 0, 62), Size = UDim2.fromOffset(110, 50), Text = "💰 SELL", Visible = false }, C.gold, function()
+local barBg = new("Frame", { Parent = bottom, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.dark }, { corner(14), stroke(nil, 3.5) })
+local barFill = new("Frame", { Parent = barBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(14), gradient(Color3.fromRGB(240, 252, 255), Color3.fromRGB(100, 185, 255)) })
+shine(barFill, 12)
+local barIcon = new("Frame", {
+	Parent = barBg,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0, 4, 0.5, 0),
+	Size = UDim2.fromOffset(64, 64),
+	BackgroundColor3 = Color3.fromRGB(150, 220, 255),
+	ZIndex = 4,
+}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 190, 255)) })
+label({ Parent = barIcon, Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), Text = "❄️", ZIndex = 5 })
+local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Position = UDim2.fromOffset(40, 6), Text = "0 / 40", ZIndex = 3 })
+local sellBtn = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 64), Text = "💰 SELL", Visible = false }, C.gold, function()
 	act("sell")
 end)
 
@@ -251,9 +300,11 @@ local menu = new("Frame", {
 	Parent = gui,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 12, 0.5, 20),
-	Size = UDim2.fromOffset(96, 520),
+	Size = UDim2.fromOffset(172, 350),
 	BackgroundTransparency = 1,
-}, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, {
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 2 }),
+})
 
 -- Window ---------------------------------------------------------------------
 local window = new("Frame", {
@@ -263,13 +314,19 @@ local window = new("Frame", {
 	Size = UDim2.fromOffset(620, 460),
 	BackgroundColor3 = C.panel,
 	Visible = false,
-}, { corner(18), stroke(Color3.fromRGB(10, 20, 40), 4), gradient(Color3.fromRGB(40, 66, 120), Color3.fromRGB(22, 38, 72)) })
+}, { corner(18), stroke(nil, 4.5), gradient(Color3.fromRGB(110, 180, 255), Color3.fromRGB(40, 100, 205)) })
 local windowScale = new("UIScale", { Parent = window })
-local windowTitle = label({ Parent = window, Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -90, 0, 44), Text = "", TextXAlignment = Enum.TextXAlignment.Left })
+local header = new("Frame", {
+	Parent = window,
+	Size = UDim2.new(1, 0, 0, 60),
+	BackgroundColor3 = Color3.fromRGB(255, 200, 60),
+}, { corner(18), gradient(Color3.fromRGB(255, 230, 120), Color3.fromRGB(250, 165, 30)) })
+new("Frame", { Parent = header, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(250, 170, 35), BorderSizePixel = 0 })
+local windowTitle = label({ Parent = window, Position = UDim2.fromOffset(20, 8), Size = UDim2.new(1, -100, 0, 44), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 local content = new("ScrollingFrame", {
 	Parent = window,
-	Position = UDim2.fromOffset(16, 64),
-	Size = UDim2.new(1, -32, 1, -80),
+	Position = UDim2.fromOffset(16, 72),
+	Size = UDim2.new(1, -32, 1, -88),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 8,
@@ -283,7 +340,8 @@ local function closeWindow()
 	window.Visible = false
 	openName = nil
 end
-button({ Parent = window, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(48, 44), Text = "X" }, C.red, closeWindow)
+local closeBtn = button({ Parent = window, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(56, 56), Text = "✕", ZIndex = 5 }, C.red, closeWindow)
+closeBtn:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 
 local function clear()
 	for _, c in content:GetChildren() do
@@ -302,7 +360,7 @@ local function card(order: number, height: number?): Frame
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, height or 86),
 		BackgroundColor3 = C.panel2,
-	}, { corner(12), stroke(Color3.fromRGB(10, 20, 40), 2) })
+	}, { corner(12), stroke(nil, 2.5), gradient(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 215, 235)) })
 end
 
 local function openWindow(name: string, title: string)
@@ -624,7 +682,7 @@ end
 -- Coins fly from the middle of the screen into the counter when you sell.
 local function coinFly(amount: number)
 	local count = math.clamp(math.floor(math.log10(amount + 1) * 2) + 3, 4, 12)
-	local target = coinsLabel.AbsolutePosition + Vector2.new(30, coinsLabel.AbsoluteSize.Y / 2)
+	local target = coinIcon.AbsolutePosition + coinIcon.AbsoluteSize / 2
 	local vp = Workspace.CurrentCamera.ViewportSize
 	local scale = uiScale.Scale
 	for i = 1, count do
@@ -668,18 +726,20 @@ local MENU = {
 }
 for i, m in MENU do
 	local key, icon, title, color = m[1], m[2], m[3], m[4]
-	local b = button({ Parent = menu, LayoutOrder = i, Size = UDim2.fromOffset(92, 56), Text = icon .. "\n" .. key, TextWrapped = true }, color, function()
+	local b = button({ Parent = menu, LayoutOrder = i, Size = UDim2.fromOffset(78, 78), Text = "" }, color, function()
 		if key == "Rewards" then
 			refreshGiftTimes()
 		end
 		openWindow(key, icon .. " " .. title)
 	end)
+	label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+	label({ Parent = b, Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
 	menuButtons[key] = b
 	badges[key] = new("Frame", {
 		Parent = b,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -4, 0, 4),
-		Size = UDim2.fromOffset(22, 22),
+		Size = UDim2.fromOffset(26, 26),
 		BackgroundColor3 = C.red,
 		Visible = false,
 		ZIndex = 5,
@@ -778,8 +838,8 @@ local function onState(s: any)
 		UI.applySettings(s.Settings)
 	end
 	if lastCoins >= 0 and s.Coins > lastCoins then
-		local scale = coinsLabel:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = coinsLabel })
-		scale.Scale = 1.25
+		local scale = coinPill:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = coinPill })
+		scale.Scale = 1.12
 		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 	lastCoins = s.Coins
@@ -802,8 +862,21 @@ end
 
 local wasFull = false
 local pulseHint, pulseUpgrade = false, false
-local function animate()
+local function animate(dt: number)
 	local pulse = (math.sin(os.clock() * 6) + 1) / 2
+	if state then
+		-- Coin counter rolls up toward the real value.
+		local target = state.Coins
+		if math.abs(target - displayCoins) < 1 then
+			displayCoins = target
+		else
+			displayCoins += (target - displayCoins) * math.min(1, dt * 9)
+		end
+		local text = Format.short(displayCoins)
+		if coinsLabel.Text ~= text then
+			coinsLabel.Text = text
+		end
+	end
 	if pulseHint then
 		hintLabel.TextTransparency = pulse * 0.4
 	end
@@ -835,10 +908,11 @@ local function frame()
 	if not state then
 		return
 	end
-	coinsLabel.Text = "🪙 " .. Format.short(state.Coins)
+
 	rebirthLabel.Text = "♻️ Rebirths: " .. state.Rebirths .. "  (x" .. Formulas.rebirthMult(state.Rebirths) .. " snow)"
 	local boostLeft = state.BoostEnds - serverNow()
 	boostLabel.Text = if boostLeft > 0 then "⚡ 2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "👑 VIP" else "")
+	boostLabel.Parent.Visible = boostLabel.Text ~= ""
 
 	local cap = Formulas.capacity(state.Levels.Capacity)
 	local frac = math.clamp(state.Snow / cap, 0, 1)
@@ -851,7 +925,7 @@ local function frame()
 		TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
 	end
 	wasFull = full
-	barText.Text = (if full then "FULL! " else "❄️ ") .. Format.short(state.Snow) .. " / " .. Format.short(cap)
+	barText.Text = (if full then "FULL!  " else "") .. Format.short(state.Snow) .. " / " .. Format.short(cap)
 	barFill.BackgroundColor3 = if full then C.orange else C.ice
 	sellBtn.Visible = hasPass("AutoSell") or hasPass("VIP")
 
@@ -922,9 +996,21 @@ local function frame()
 	badges.Zones.Visible = nextZone ~= nil and state.Coins >= nextZone.Cost
 end
 
+local UserInputService = game:GetService("UserInputService")
 local function rescale()
 	local vp = Workspace.CurrentCamera.ViewportSize
-	uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	if touch then
+		-- Phones/tablets: bigger tap targets, and the snow bar sits above the thumbstick/jump button.
+		uiScale.Scale = math.clamp(math.min(vp.X / 1050, vp.Y / 620), 0.62, 1.05)
+		bottom.Position = UDim2.new(0.5, 0, 1, -105)
+		bottom.Size = UDim2.fromOffset(400, 120)
+		sellBtn.Position = UDim2.new(1, 14, 0, 54)
+	else
+		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)
+		bottom.Position = UDim2.new(0.5, 0, 1, -18)
+		bottom.Size = UDim2.fromOffset(480, 120)
+	end
 end
 
 function UI.init()
@@ -978,7 +1064,7 @@ function UI.init()
 	-- HUD text/badges refresh 10x a second; only the cheap pulse animation runs every frame.
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)
-		animate()
+		animate(dt)
 		acc += dt
 		if acc >= 0.1 then
 			acc = 0

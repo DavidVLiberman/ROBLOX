@@ -1,6 +1,5 @@
 --!nonstrict
 -- Juice: snow bursts, flying chunks, floating numbers, sounds, camera shake, knockback.
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,11 +18,39 @@ function Effects.sound(name: string, volume: number?, pitch: number?)
 end
 
 local shake = 0
+local shakeSeed = math.random() * 100
 function Effects.shake(amount: number)
-	shake = math.max(shake, amount)
+	shake = math.max(shake, math.min(amount, 3))
 end
 
-local function floatText(pos: Vector3, text: string, color: Color3, size: number?)
+local fovPunch = 0
+function Effects.punchFov(amount: number)
+	fovPunch = math.max(fovPunch, amount)
+end
+
+-- Your own snowball swells for a moment when it eats something.
+function Effects.punchBall()
+	local folder = Workspace:FindFirstChild("Snowballs")
+	local ball = folder and folder:FindFirstChild(player.Name)
+	if not ball or not ball:IsA("BasePart") then
+		return
+	end
+	local d = ball:GetAttribute("Diameter") or ball.Size.X
+	ball.Size = Vector3.one * d * 1.14
+	TweenService:Create(ball, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Size = Vector3.one * (ball:GetAttribute("Diameter") or d) }):Play()
+end
+
+-- Pooled number popups: pop in with a bounce, drift up, fade.
+local popPool: { { anchor: Part, label: TextLabel, scale: UIScale, busy: boolean } } = {}
+local function getPop()
+	for _, p in popPool do
+		if not p.busy then
+			return p
+		end
+	end
+	if #popPool >= 10 then
+		return nil
+	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -31,27 +58,57 @@ local function floatText(pos: Vector3, text: string, color: Color3, size: number
 	anchor.CanTouch = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-	anchor.Position = pos
-	anchor.Parent = Workspace
+	anchor.Parent = Workspace.CurrentCamera
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(260, 70)
+	bb.Size = UDim2.fromOffset(280, 76)
 	bb.AlwaysOnTop = true
 	bb.LightInfluence = 0
-	bb.MaxDistance = 400
+	bb.MaxDistance = 250
 	bb.Parent = anchor
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.Text = text
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.2
 	label.Parent = bb
-	bb.Size = UDim2.fromOffset(260 * (size or 1), 70 * (size or 1))
-	TweenService:Create(anchor, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pos + Vector3.new(0, 10, 0) }):Play()
-	TweenService:Create(label, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	Debris:AddItem(anchor, 1.5)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(14, 30, 64)
+	stroke.Parent = label
+	local scale = Instance.new("UIScale")
+	scale.Parent = label
+	local p = { anchor = anchor, label = label, scale = scale, busy = false }
+	table.insert(popPool, p)
+	return p
+end
+
+local function floatText(pos: Vector3, text: string, color: Color3, size: number?)
+	local p = getPop()
+	if not p then
+		return
+	end
+	p.busy = true
+	p.anchor.Position = pos
+	p.label.Text = text
+	p.label.TextColor3 = color
+	p.label.TextTransparency = 0
+	local stroke = p.label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
+	local s = size or 1
+	p.scale.Scale = 0.2
+	TweenService:Create(p.scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = s }):Play()
+	TweenService:Create(p.anchor, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pos + Vector3.new(0, 9, 0) }):Play()
+	task.delay(0.8, function()
+		TweenService:Create(p.label, TweenInfo.new(0.45), { TextTransparency = 1 }):Play()
+		if stroke then
+			TweenService:Create(stroke, TweenInfo.new(0.45), { Transparency = 1 }):Play()
+		end
+	end)
+	task.delay(1.35, function()
+		p.busy = false
+	end)
 end
 Effects.floatText = floatText
 
@@ -172,8 +229,8 @@ function Effects.init()
 		local mine = who == player
 		if kind == "sell" then
 			local r = root(who)
-			if r then
-				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 🪙", Color3.fromRGB(255, 215, 70), if mine then 1.4 else 0.8)
+			if r and (mine or (Workspace.CurrentCamera.CFrame.Position - r.Position).Magnitude < 120) then
+				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 🪙", Color3.fromRGB(255, 215, 70), if mine then 1.3 else 0.7)
 			end
 			if mine then
 				Effects.sound("Sell", 1, 1)
@@ -184,11 +241,16 @@ function Effects.init()
 		elseif kind == "smash" then
 			local pos: Vector3, radius: number, reward: number = a, b, c
 			local cam = Workspace.CurrentCamera
-			if (cam.CFrame.Position - pos).Magnitude < 500 then
-				burst(pos, radius)
+			local dist = (cam.CFrame.Position - pos).Magnitude
+			if mine or dist < 300 then
+				burst(pos, if mine then radius else radius * 0.6)
 				if mine then
+					Effects.punchBall()
+					if radius >= 6 then
+						Effects.punchFov(math.clamp(radius * 0.8, 5, 12))
+					end
 					Effects.sound(if radius >= 6 then "BigSmash" else "Smash", 1, 0.85 + math.random() * 0.3)
-					Effects.shake(math.clamp(radius / 6, 0.3, 2.5))
+					Effects.shake(math.clamp(radius / 5, 0.5, 3))
 					if reward and reward > 0 then
 						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " ❄️", Color3.fromRGB(150, 225, 255), 1.2)
 					end
@@ -220,11 +282,22 @@ function Effects.init()
 		end
 	end)
 
-	RunService.RenderStepped:Connect(function(dt)
+	local baseFov = Workspace.CurrentCamera.FieldOfView
+	local fovNow = 0
+	-- Runs right after the default camera so the shake isn't overwritten.
+	RunService:BindToRenderStep("SnowballCameraFx", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local cam = Workspace.CurrentCamera
 		if shake > 0.01 then
-			local cam = Workspace.CurrentCamera
-			cam.CFrame = cam.CFrame * CFrame.Angles((math.random() - 0.5) * 0.02 * shake, (math.random() - 0.5) * 0.02 * shake, 0)
-			shake = math.max(0, shake - dt * 4)
+			-- Smooth positional shake (noise, not random jitter), fades out fast.
+			local t = os.clock() * 28
+			local off = Vector3.new(math.noise(t, shakeSeed), math.noise(shakeSeed, t), 0) * shake * 0.6
+			cam.CFrame = cam.CFrame * CFrame.new(off) * CFrame.Angles(0, 0, math.noise(t, t) * 0.01 * shake)
+			shake = math.max(0, shake - dt * 6)
+		end
+		if fovPunch > 0.05 or fovNow > 0.05 then
+			fovNow += (fovPunch - fovNow) * math.min(1, dt * 25)
+			fovPunch = math.max(0, fovPunch - dt * 30)
+			cam.FieldOfView = baseFov + fovNow
 		end
 	end)
 end

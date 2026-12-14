@@ -182,3 +182,26 @@ QW = quick win (under 1 hour, low risk).
 - Sportskeeda, *Why Grow a Garden is popular*: https://www.sportskeeda.com/roblox-news/why-grow-garden-popular
 - allroblox, *Grow Snowball Race*: https://allroblox.com/en/game/grow-snowball-race/ ; Destructoid, *Snowball Roll Race codes*: https://www.destructoid.com/snowball-roll-race-codes/
 - itch.io blog, *Making a game feel juicy with simple effects*: https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects ; Astana Hub, *Roblox "juice"* (hitstop 0.04–0.06 s, CameraOffset shake): https://astanahub.com/en/blog/sekret-khitov-v-roblox-chto-takoe-sok-skriptera
+
+
+---
+
+## Status (implemented)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Pooled particle bursts & confetti (no physics debris), reduced detail for other players' smashes | ✅ |
+| 2 | Shadows only on large parts (691 of 1,858), PointLight range capped, CanTouch off map-wide | ✅ |
+| 3 | HUD at 10 Hz, text only when changed, gates only on zone change, window rebuild only on real changes | ✅ |
+| 4 | New sound set: 14 synthesized sounds in one sprite, pitch variation, separate small and big smash sounds | ✅ (needs one upload, see README) |
+| 5 | Music + wind ambience + SFX in sound groups, with a mute toggle in ⚙️ Settings | ✅ |
+| 6 | Coins fly into the counter, counter rolls up, tick sounds | ✅ |
+| 7 | Pooled number popups with bounce, other players' popups only nearby | ✅ |
+| 8 | ShadowMap lighting baked into the place | ✅ |
+| 9 | Snowfall 30 normally, 120 in a blizzard, rate changed only on blizzard start/end, ×0.35 on low graphics | ✅ |
+| 10 | StreamingEnabled | ⏸ Left off on purpose: the map is small (~1,900 parts), and streaming would cause pop-in of props and gates without measurable gain. The client code is streaming-safe if you turn it on later. |
+| 11 | Simulator HUD look: glossy bright buttons, 2-column icon tile menu with badges, gold coin pill, snow bar with icon, window header and round ✕ | ✅ |
+| 12 | Heavier smashes: smooth positional camera shake, FOV punch on big smashes, ball swell, bass boom | ✅ |
+| 13 | Clients hide smashed props from one attribute | ✅ |
+| 14 | Rolling-snow loop that follows speed and ball size, snow trail behind every ball, FULL sound + bar bounce | ✅ |
+| 15 | Mobile: bigger scale on touch devices, snow bar raised above the thumbstick/jump button, low-graphics mode | ✅ (profile on a real phone after publishing) |
