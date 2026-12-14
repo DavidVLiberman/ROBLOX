@@ -484,7 +484,7 @@ local function sellPad(pos, d)
 end
 
 -- Ground: one big under-plate plus a tile per zone.
-part(env, "Horizon", Vector3.new(3000, 2, 3400), CFrame.new(0, -3, 500), rgb(238, 244, 255), M.Snow)
+part(env, "Horizon", Vector3.new(2048, 2, 2048), CFrame.new(0, -3, 500), rgb(238, 244, 255), M.Snow)
 part(env, "HubGround", Vector3.new(HALF_W * 2 + 40, 4, 180), CFrame.new(0, -2, -90), rgb(242, 247, 255), M.Snow)
 for k = 1, NZONES do
 	local z0 = (k - 1) * ZONE_LEN
@@ -730,6 +730,27 @@ for k = 1, NZONES do
 		end
 	end
 end
+
+-- Performance pass: nothing in this map uses Touched, only big parts cast shadows,
+-- and tiny decorations are skipped by raycasts (camera occlusion, etc.).
+local shadows = 0
+for _, d in map:GetDescendants() do
+	if d:IsA("BasePart") then
+		d.CanTouch = false
+		local big = math.max(d.Size.X, d.Size.Y, d.Size.Z)
+		d.CastShadow = big >= 14 and d.Transparency < 0.5 and d.Material ~= M.Neon
+		if d.CastShadow then
+			shadows += 1
+		end
+		if big < 4 then
+			d.CanQuery = false
+		end
+	elseif d:IsA("PointLight") then
+		d.Shadows = false
+		d.Range = math.min(d.Range, 24)
+	end
+end
+print("shadow casters:", shadows)
 
 local bytes = roblox.serializeModel({ map })
 fs.writeFile("map/Map.rbxm", bytes)

@@ -204,6 +204,18 @@ actions.tutorial = function(player, data, step)
 	return true
 end
 
+actions.settings = function(player, data, s)
+	if type(s) ~= "table" then
+		return false
+	end
+	for _, k in { "Music", "Sfx", "LowGfx" } do
+		if type(s[k]) == "boolean" then
+			data.Settings[k] = s[k]
+		end
+	end
+	return true
+end
+
 actions.giftTimes = function(player, data)
 	local claimed = {}
 	for i in claimedGifts[player] do

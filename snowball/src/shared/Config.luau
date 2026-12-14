@@ -135,12 +135,26 @@ Config.Products = {
 }
 Config.ProductOrder = { "StarterPack", "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge", "InstantFill", "ServerBlizzard" }
 
--- Optional sound IDs (rbxasset:// built-ins work everywhere) -----------------
-Config.Sounds = {
-	Click = "rbxasset://sounds/clickfast.wav",
-	Sell = "rbxasset://sounds/electronicpingshort.wav",
-	Smash = "rbxasset://sounds/swoosh.wav",
-	Error = "rbxasset://sounds/button.wav",
+-- Audio ------------------------------------------------------------------------
+-- Every sound lives in ONE file: assets/SnowballSmashAudio.ogg (made by tools/sfx/make_sfx.py).
+-- Upload it once (Creator Hub > Development Items > Audio, or tools/upload_audio.py)
+-- and paste its number here, e.g. "rbxassetid://1234567890". Empty = no sound.
+Config.SoundSpriteId = ""
+Config.SoundVolumes = {
+	Click = 0.35,
+	Pop = 0.35,
+	Sell = 0.6,
+	Smash = 0.55,
+	BigSmash = 0.7,
+	Upgrade = 0.55,
+	Fanfare = 0.6,
+	Error = 0.35,
+	Whoosh = 0.5,
+	Gift = 0.55,
+	Blizzard = 0.6,
+	RollLoop = 0.45, -- scaled by how fast you roll
+	WindLoop = 0.22,
+	Music = 0.2,
 }
 
 return Config

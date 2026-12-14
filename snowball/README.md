@@ -18,6 +18,22 @@ also works together to wake the **Giant Snowman**, which triggers a ×3 Blizzard
 4. To save player data while testing in Studio, go to **File → Game Settings → Security** and turn on
    **Enable Studio Access to API Services**. Without it, the game still runs; it just won't save.
 
+## Turn on the sound (one upload)
+
+Every sound (coin chimes, snow crunches, smash booms, fanfares, the rolling-snow loop, wind and a cozy
+music-box track) is synthesized by `tools/sfx/make_sfx.py` into **one file**: `assets/SnowballSmashAudio.ogg`.
+The game plays each sound from its slice of that file, so you only upload once. You can preview each sound in `assets/preview/`.
+
+**Option A, Creator Hub (no code):** open [create.roblox.com](https://create.roblox.com) → **Creations → Development
+Items → Audio → Upload Asset**, then pick `SnowballSmashAudio.ogg`. Copy the new asset ID. In Studio, open
+`ReplicatedStorage → Shared → Config` and set `Config.SoundSpriteId = "rbxassetid://YOUR_ID"`.
+
+**Option B, script:** `python3 tools/upload_audio.py --api-key YOUR_OPEN_CLOUD_KEY --user-id YOUR_USER_ID`
+uploads it and writes the ID into `Config.luau` for you. The key needs the **Assets** API with Read and Write.
+
+Until the ID is set, the game runs silently and prints a reminder in the output window. Players can turn
+music and sound effects on or off, and switch to low graphics, in the ⚙️ Settings menu (saved per player).
+
 ## Publish it
 
 1. **File → Publish to Roblox**, create a new experience, and name it `Snowball Smash Simulator`.
@@ -43,8 +59,15 @@ All game code lives in `src/` as plain `.luau` files, so you (or Claude) can edi
 2. Install Rojo 7.6 on your computer (`brew install rojo`, or download it from github.com/rojo-rbx/rojo/releases).
 3. In this folder, run `rojo serve`, then in Studio click **Rojo → Connect**.
 
-To rebuild the place file yourself: `lune run tools/buildmap.luau` (regenerates the map) and then
-`rojo build default.project.json -o SnowballSmash.rbxl`.
+To rebuild everything yourself (sounds → map → place file → baked lighting → checks): `tools/build.sh`.
+
+## Performance notes
+
+- Smash effects, confetti and snowfall are pooled particle emitters, not physics parts.
+- Lighting is baked into the place: **ShadowMap**, with shadows only on parts 14 studs or bigger. Touch events are off on every map part.
+- The HUD refreshes 10 times a second; only small pulse animations run every frame.
+- Smashed props replicate as one attribute, and each client hides the parts itself.
+- Snowfall drops to about 30% on 🥔 Low graphics, and particle bursts to 40%.
 
 ## How the game works
 

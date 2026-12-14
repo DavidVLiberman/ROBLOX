@@ -230,12 +230,9 @@ local function addSnow(player: Player, data: any, amount: number): number
 end
 Gameplay.addSnow = addSnow
 
+-- Only the attribute replicates; every client hides/shows the parts itself (src/client/Balls.luau).
+-- That is one property change per smash instead of dozens.
 local function setPropVisible(prop: Prop, visible: boolean)
-	for _, entry in prop.parts do
-		entry.part.Transparency = if visible then entry.transparency else 1
-		entry.part.CanCollide = if visible then entry.collide else false
-		entry.part.CanQuery = visible
-	end
 	prop.model:SetAttribute("Crushed", not visible)
 end
 
@@ -406,6 +403,7 @@ local function snapshot(player: Player, data: any)
 		BoostEnds = data.BoostEnds,
 		Tutorial = data.Tutorial,
 		BoughtOnce = data.BoughtOnce,
+		Settings = data.Settings,
 		ServerTime = os.time(),
 	}
 end

@@ -13,6 +13,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
 local Balls = require(script.Parent.Balls)
 local Effects = require(script.Parent.Effects)
+local Audio = require(script.Parent.Audio)
 
 local player = Players.LocalPlayer
 local UI = {}
@@ -107,7 +108,7 @@ local function button(props: { [string]: any }, color: Color3, onClick: () -> ()
 	b.Activated:Connect(function()
 		scale.Scale = 0.92
 		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		Effects.sound("Click", 0.5)
+		Effects.sound("Click")
 		onClick()
 	end)
 	return b
@@ -135,7 +136,7 @@ local toastHolder = new("Frame", {
 }, { new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 local toastOrder = 0
-function UI.toast(text: string, kind: string?)
+function UI.toast(text: string, kind: string?, silent: boolean?)
 	local color = ({ good = C.green, warn = C.orange, event = C.purple, error = C.red } :: any)[kind or ""] or C.ice
 	toastOrder += 1
 	local t = new("Frame", {
@@ -164,8 +165,12 @@ function UI.toast(text: string, kind: string?)
 			end
 		end
 	end
-	if kind == "warn" or kind == "error" then
-		Effects.sound("Error", 0.4)
+	if not silent then
+		if kind == "warn" or kind == "error" then
+			Effects.sound("Error")
+		else
+			Effects.sound("Pop")
+		end
 	end
 	task.delay(3.5, function()
 		if t.Parent then
@@ -182,7 +187,18 @@ local function act(action: string, arg: any?): (boolean, any, any)
 		return false, "Connection hiccup, try again", nil
 	end
 	if type(b) == "string" and b ~= "" then
-		UI.toast(b, if a then "good" else "warn")
+		UI.toast(b, if a then "good" else "warn", true)
+	end
+	if a then
+		if action == "upgrade" or action == "equipSkin" then
+			Effects.sound("Upgrade", 1, 0.95 + math.random() * 0.1)
+		elseif action == "redeem" or action == "daily" or action == "playtime" then
+			Effects.sound("Gift")
+		elseif action == "teleport" then
+			Effects.sound("Whoosh")
+		end
+	elseif b ~= nil then
+		Effects.sound("Error")
 	end
 	return a, b, c
 end
@@ -235,7 +251,7 @@ local menu = new("Frame", {
 	Parent = gui,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 12, 0.5, 20),
-	Size = UDim2.fromOffset(96, 440),
+	Size = UDim2.fromOffset(96, 520),
 	BackgroundTransparency = 1,
 }, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
@@ -567,6 +583,76 @@ renderers.Store = function()
 	end
 end
 
+-- Settings ----------------------------------------------------------------------
+local settings = { Music = true, Sfx = true, LowGfx = false }
+function UI.applySettings(s: any)
+	for k, v in s do
+		if settings[k] ~= nil and type(v) == "boolean" then
+			settings[k] = v
+		end
+	end
+	Audio.setMusic(settings.Music)
+	Audio.setSfx(settings.Sfx)
+	Effects.quality = if settings.LowGfx then 0.4 else 1
+	Balls.setLowGraphics(settings.LowGfx)
+end
+
+renderers.Settings = function()
+	clear()
+	listLayout()
+	local rows = {
+		{ "Music", "🎵 Music" },
+		{ "Sfx", "🔊 Sound effects" },
+		{ "LowGfx", "🥔 Low graphics (less snow & particles)" },
+	}
+	for i, r in rows do
+		local key, text = r[1], r[2]
+		local f = card(i, 70)
+		label({ Parent = f, Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -200, 0, 42), Text = text, TextXAlignment = Enum.TextXAlignment.Left })
+		local on = settings[key]
+		button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 48), Text = if on then "ON" else "OFF" }, if on then C.green else C.grey, function()
+			settings[key] = not settings[key]
+			UI.applySettings(settings)
+			task.spawn(function()
+				pcall(Action.InvokeServer, Action, "settings", settings)
+			end)
+			rerender()
+		end)
+	end
+end
+
+-- Coins fly from the middle of the screen into the counter when you sell.
+local function coinFly(amount: number)
+	local count = math.clamp(math.floor(math.log10(amount + 1) * 2) + 3, 4, 12)
+	local target = coinsLabel.AbsolutePosition + Vector2.new(30, coinsLabel.AbsoluteSize.Y / 2)
+	local vp = Workspace.CurrentCamera.ViewportSize
+	local scale = uiScale.Scale
+	for i = 1, count do
+		local start = Vector2.new(vp.X / 2 + math.random(-120, 120), vp.Y * 0.62 + math.random(-60, 60))
+		local coin = new("TextLabel", {
+			Parent = gui,
+			Text = "🪙",
+			TextScaled = true,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(34, 34),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(start.X / scale, start.Y / scale),
+			ZIndex = 20,
+		})
+		task.delay(i * 0.04, function()
+			local tw = TweenService:Create(coin, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.fromOffset(target.X / scale, target.Y / scale),
+				Size = UDim2.fromOffset(22, 22),
+			})
+			tw:Play()
+			tw.Completed:Connect(function()
+				coin:Destroy()
+				Effects.sound("Click", 0.6, 1.2 + i * 0.04)
+			end)
+		end)
+	end
+end
+
 -- Menu buttons -----------------------------------------------------------------
 local badges: { [string]: Frame } = {}
 local menuButtons: { [string]: TextButton } = {}
@@ -578,6 +664,7 @@ local MENU = {
 	{ "Rewards", "🎁", "Rewards", C.gold },
 	{ "Codes", "🎟️", "Codes", Color3.fromRGB(255, 110, 170) },
 	{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
+	{ "Settings", "⚙️", "Settings", C.grey },
 }
 for i, m in MENU do
 	local key, icon, title, color = m[1], m[2], m[3], m[4]
@@ -602,18 +689,25 @@ end
 -- Tutorial arrow ----------------------------------------------------------------
 local beam: Beam? = nil
 local beamTarget: Attachment? = nil
-local function nearestSellPad(from: Vector3): BasePart?
+local sellPads: { BasePart } = {}
+local function indexSellPads()
 	local map = Workspace:FindFirstChild("Map")
 	if not map then
-		return nil
+		return
 	end
-	local best, bestD = nil, math.huge
+	table.clear(sellPads)
 	for _, d in map:GetDescendants() do
 		if d:IsA("BasePart") and d.Name == "SellPad" then
-			local dist = (d.Position - from).Magnitude
-			if dist < bestD then
-				best, bestD = d, dist
-			end
+			table.insert(sellPads, d)
+		end
+	end
+end
+local function nearestSellPad(from: Vector3): BasePart?
+	local best, bestD = nil, math.huge
+	for _, d in sellPads do
+		local dist = (d.Position - from).Magnitude
+		if dist < bestD then
+			best, bestD = d, dist
 		end
 	end
 	return best
@@ -661,13 +755,28 @@ end
 
 -- State updates -----------------------------------------------------------------
 local lastCoins = -1
+local lastZoneKey = ""
 local function onState(s: any)
 	local first = state == nil
 	local prev = state
 	state = s
 	timeOffset = s.ServerTime - os.time()
-	Balls.zones = s.Zones
-	Balls.refreshGates()
+	local zoneKey = table.concat((function()
+		local k = {}
+		for z in s.Zones do
+			table.insert(k, z)
+		end
+		table.sort(k)
+		return k
+	end)(), ",")
+	if zoneKey ~= lastZoneKey then
+		lastZoneKey = zoneKey
+		Balls.zones = s.Zones
+		Balls.refreshGates()
+	end
+	if first and s.Settings then
+		UI.applySettings(s.Settings)
+	end
 	if lastCoins >= 0 and s.Coins > lastCoins then
 		local scale = coinsLabel:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = coinsLabel })
 		scale.Scale = 1.25
@@ -691,6 +800,20 @@ local function zoneIndex(): number
 	return if root then Formulas.zoneAt(root.Position.Z) else 0
 end
 
+local wasFull = false
+local pulseHint, pulseUpgrade = false, false
+local function animate()
+	local pulse = (math.sin(os.clock() * 6) + 1) / 2
+	if pulseHint then
+		hintLabel.TextTransparency = pulse * 0.4
+	end
+	if pulseUpgrade then
+		local upScale = menuButtons.Upgrades:FindFirstChildOfClass("UIScale")
+		if upScale then
+			upScale.Scale = 1 + pulse * 0.12
+		end
+	end
+end
 local function frame()
 	-- Spirit bar / blizzard
 	local now = Workspace:GetServerTimeNow()
@@ -706,6 +829,7 @@ local function frame()
 		spiritTitle.Text = "⛄ Fill the Giant Snowman → x" .. Config.Snowman.BlizzardMult .. " Blizzard"
 		spiritFill.Size = UDim2.fromScale(math.clamp(p / g, 0, 1), 1)
 		spiritText.Text = "Sells " .. p .. " / " .. g
+		spiritFill.BackgroundColor3 = C.ice
 	end
 
 	if not state then
@@ -720,6 +844,13 @@ local function frame()
 	local frac = math.clamp(state.Snow / cap, 0, 1)
 	barFill.Size = UDim2.fromScale(math.max(frac, 0.02), 1)
 	local full = state.Snow >= cap
+	if full and not wasFull then
+		Effects.sound("Pop", 1.2, 0.7)
+		local sc = barBg:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = barBg })
+		sc.Scale = 1.12
+		TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+	end
+	wasFull = full
 	barText.Text = (if full then "FULL! " else "❄️ ") .. Format.short(state.Snow) .. " / " .. Format.short(cap)
 	barFill.BackgroundColor3 = if full then C.orange else C.ice
 	sellBtn.Visible = hasPass("AutoSell") or hasPass("VIP")
@@ -733,13 +864,13 @@ local function frame()
 	end
 
 	-- Hints / tutorial
-	local pulse = (math.sin(os.clock() * 6) + 1) / 2
 	if full and not hasPass("AutoSell") then
 		hintLabel.Text = "⭐ Your ball is FULL! Follow the arrow to a SELL pad ⭐"
-		hintLabel.TextTransparency = pulse * 0.4
+		pulseHint = true
 		setBeam(true)
 	else
 		setBeam(false)
+		pulseHint = false
 		hintLabel.TextTransparency = 0
 		if state.Tutorial == 0 then
 			hintLabel.Text = if z == 0 then "👉 Walk forward into the Meadow to start rolling!" else "❄️ Keep walking to roll up snow!"
@@ -753,10 +884,14 @@ local function frame()
 			hintLabel.Text = ""
 		end
 	end
-	local upScale = menuButtons.Upgrades:FindFirstChildOfClass("UIScale") :: UIScale
-	if state.Tutorial == 2 and upScale then
-		upScale.Scale = 1 + pulse * 0.12
+	local wantPulse = state.Tutorial == 2
+	if pulseUpgrade and not wantPulse then
+		local upScale = menuButtons.Upgrades:FindFirstChildOfClass("UIScale")
+		if upScale then
+			upScale.Scale = 1
+		end
 	end
+	pulseUpgrade = wantPulse
 
 	-- Badges
 	badges.Rewards.Visible = dailyWait() <= 0 or (function()
@@ -794,6 +929,7 @@ end
 
 function UI.init()
 	gui.Parent = player:WaitForChild("PlayerGui")
+	indexSellPads()
 	rescale()
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
@@ -808,7 +944,8 @@ function UI.init()
 			rerender()
 		end
 	end)
-	Effects.onSell = function()
+	Effects.onSell = function(coins: number)
+		coinFly(coins)
 		if state and state.Tutorial == 3 then
 			task.delay(20, function()
 				act("tutorial", 4)
@@ -838,7 +975,16 @@ function UI.init()
 	end)
 
 	refreshGiftTimes()
-	RunService.RenderStepped:Connect(frame)
+	-- HUD text/badges refresh 10x a second; only the cheap pulse animation runs every frame.
+	local acc = 0
+	RunService.RenderStepped:Connect(function(dt)
+		animate()
+		acc += dt
+		if acc >= 0.1 then
+			acc = 0
+			frame()
+		end
+	end)
 	-- Re-render the open window every second for timers.
 	task.spawn(function()
 		while true do

@@ -4,34 +4,18 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local Audio = require(script.Parent.Audio)
 local Format = require(ReplicatedStorage.Shared.Format)
 
 local player = Players.LocalPlayer
 local Effects = {}
 Effects.onSell = nil :: ((coins: number) -> ())?
 
-local sounds: { [string]: Sound } = {}
 function Effects.sound(name: string, volume: number?, pitch: number?)
-	local id = (Config.Sounds :: any)[name]
-	if not id or id == "" then
-		return
-	end
-	local s = sounds[name]
-	if not s then
-		s = Instance.new("Sound")
-		s.SoundId = id
-		s.Parent = SoundService
-		sounds[name] = s
-	end
-	local snd = s :: Sound
-	snd.Volume = volume or 0.6
-	snd.PlaybackSpeed = pitch or 1
-	SoundService:PlayLocalSound(snd)
+	Audio.play(name, volume, pitch)
 end
 
 local shake = 0
@@ -71,61 +55,107 @@ local function floatText(pos: Vector3, text: string, color: Color3, size: number
 end
 Effects.floatText = floatText
 
-local function burst(pos: Vector3, radius: number, color: Color3?)
-	local count = math.clamp(math.floor(radius * 1.5), 8, 26)
-	for _ = 1, count do
-		local chunk = Instance.new("Part")
-		chunk.Shape = Enum.PartType.Ball
-		local s = math.clamp(radius * (0.12 + math.random() * 0.18), 0.6, 9)
-		chunk.Size = Vector3.new(s, s, s)
-		chunk.Material = Enum.Material.Snow
-		chunk.Color = color or Color3.fromRGB(245, 250, 255)
-		chunk.CanCollide = false
-		chunk.CanQuery = false
-		chunk.CanTouch = false
-		chunk.Position = pos + Vector3.new((math.random() - 0.5) * radius, math.random() * radius * 0.6 + 1, (math.random() - 0.5) * radius)
-		chunk.Parent = Workspace
-		chunk.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 70, 40 + math.random() * 50, (math.random() - 0.5) * 70)
-		TweenService:Create(chunk, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = Vector3.new(0.1, 0.1, 0.1), Transparency = 0.6 }):Play()
-		Debris:AddItem(chunk, 1.7)
+-- One emitter host, reused for every burst: zero physics parts, very cheap.
+Effects.quality = 1 -- 0.4 on low graphics
+local host: Part? = nil
+local chunks: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, confettiE: ParticleEmitter
+local function emitters()
+	if host and host.Parent then
+		return
 	end
-	local a = Instance.new("Part")
-	a.Anchored = true
-	a.CanCollide = false
-	a.CanQuery = false
-	a.Transparency = 1
-	a.Size = Vector3.new(1, 1, 1)
-	a.Position = pos + Vector3.new(0, 2, 0)
-	a.Parent = Workspace
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(Color3.new(1, 1, 1))
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.6), NumberSequenceKeypoint.new(1, radius * 1.4) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	e.Lifetime = NumberRange.new(0.8, 1.4)
-	e.Speed = NumberRange.new(radius, radius * 2)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Rate = 0
-	e.Parent = a
-	e:Emit(math.clamp(math.floor(radius), 6, 30))
-	Debris:AddItem(a, 2)
+	local h = Instance.new("Part")
+	h.Name = "FxHost"
+	h.Anchored = true
+	h.CanCollide = false
+	h.CanQuery = false
+	h.CanTouch = false
+	h.Transparency = 1
+	h.Size = Vector3.new(1, 1, 1)
+	h.Parent = Workspace.CurrentCamera
+	host = h
+	local function e(props): ParticleEmitter
+		local pe = Instance.new("ParticleEmitter")
+		pe.Rate = 0
+		pe.LockedToPart = false
+		for k, v in props do
+			(pe :: any)[k] = v
+		end
+		pe.Parent = h
+		return pe
+	end
+	chunks = e({
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(250, 253, 255)),
+		Lifetime = NumberRange.new(0.7, 1.3),
+		Speed = NumberRange.new(25, 55),
+		SpreadAngle = Vector2.new(80, 80),
+		Acceleration = Vector3.new(0, -90, 0),
+		Drag = 1.5,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-200, 200),
+		EmissionDirection = Enum.NormalId.Top,
+		LightInfluence = 0.6,
+	})
+	puff = e({
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.new(1, 1, 1)),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		Speed = NumberRange.new(4, 14),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 2,
+		LightInfluence = 0.8,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+	})
+	sparks = e({
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(170, 230, 255)),
+		LightEmission = 1,
+		Lifetime = NumberRange.new(0.4, 0.8),
+		Speed = NumberRange.new(20, 40),
+		SpreadAngle = Vector2.new(180, 180),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) }),
+	})
+	confettiE = e({
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 120)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 220, 80)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(90, 220, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 110, 255)),
+		}),
+		LightEmission = 0.8,
+		Lifetime = NumberRange.new(1.2, 2),
+		Speed = NumberRange.new(30, 60),
+		SpreadAngle = Vector2.new(60, 60),
+		Acceleration = Vector3.new(0, -40, 0),
+		Drag = 1,
+		Size = NumberSequence.new(0.7),
+		RotSpeed = NumberRange.new(-300, 300),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+end
+
+local function emitAt(pe: ParticleEmitter, pos: Vector3, count: number)
+	emitters();
+	(host :: Part).Position = pos
+	pe:Emit(math.max(1, math.floor(count * Effects.quality)))
+end
+
+local function burst(pos: Vector3, radius: number, color: Color3?)
+	emitters()
+	local r = math.clamp(radius, 1, 40)
+	chunks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.clamp(r * 0.35, 0.6, 7)), NumberSequenceKeypoint.new(1, 0) })
+	chunks.Speed = NumberRange.new(20 + r, 45 + r * 2)
+	chunks.Color = ColorSequence.new(color or Color3.fromRGB(250, 253, 255))
+	puff.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, r * 0.7), NumberSequenceKeypoint.new(1, r * 1.6) })
+	emitAt(chunks, pos + Vector3.new(0, r * 0.3, 0), math.clamp(r * 2, 10, 36))
+	emitAt(puff, pos + Vector3.new(0, r * 0.3, 0), math.clamp(r, 5, 14))
+	emitAt(sparks, pos + Vector3.new(0, r * 0.5, 0), 10)
 end
 Effects.burst = burst
 
 local function confetti(pos: Vector3)
-	for _ = 1, 30 do
-		local c = Instance.new("Part")
-		c.Size = Vector3.new(0.6, 0.1, 0.6)
-		c.Material = Enum.Material.Neon
-		c.Color = Color3.fromHSV(math.random(), 0.8, 1)
-		c.CanCollide = false
-		c.CanQuery = false
-		c.Position = pos + Vector3.new(0, 4, 0)
-		c.Parent = Workspace
-		c.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 60, 50 + math.random() * 40, (math.random() - 0.5) * 60)
-		c.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
-		Debris:AddItem(c, 2.5)
-	end
+	emitAt(confettiE, pos + Vector3.new(0, 4, 0), 60)
 end
 
 local function root(p: Player?): BasePart?
@@ -146,7 +176,7 @@ function Effects.init()
 				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 🪙", Color3.fromRGB(255, 215, 70), if mine then 1.4 else 0.8)
 			end
 			if mine then
-				Effects.sound("Sell", 0.7, 1.1)
+				Effects.sound("Sell", 1, 1)
 				if Effects.onSell then
 					Effects.onSell(a)
 				end
@@ -157,7 +187,7 @@ function Effects.init()
 			if (cam.CFrame.Position - pos).Magnitude < 500 then
 				burst(pos, radius)
 				if mine then
-					Effects.sound("Smash", 0.8, 0.9 + math.random() * 0.3)
+					Effects.sound(if radius >= 6 then "BigSmash" else "Smash", 1, 0.85 + math.random() * 0.3)
 					Effects.shake(math.clamp(radius / 6, 0.3, 2.5))
 					if reward and reward > 0 then
 						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " ❄️", Color3.fromRGB(150, 225, 255), 1.2)
@@ -174,6 +204,9 @@ function Effects.init()
 			if r then
 				confetti(r.Position)
 			end
+			if mine then
+				Effects.sound("Fanfare")
+			end
 		end
 	end)
 
@@ -182,6 +215,8 @@ function Effects.init()
 		if r then
 			r.AssemblyLinearVelocity = velocity
 			Effects.shake(2)
+			Effects.sound("Whoosh")
+			Effects.sound("BigSmash", 0.8, 0.8)
 		end
 	end)
 

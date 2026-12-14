@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Rebuilds everything: sounds -> map -> place file -> baked lighting -> checks.
+# Needs: python3 + numpy + ffmpeg (sounds), lune, rojo.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+LUNE=${LUNE:-lune}; ROJO=${ROJO:-rojo}
+[ "${SKIP_SFX:-0}" = 1 ] || python3 tools/sfx/make_sfx.py
+$LUNE run tools/buildmap.luau
+$ROJO build default.project.json -o SnowballSmash.rbxl
+$LUNE run tools/postbuild.luau
+$LUNE run tools/test/inspect.luau

@@ -66,6 +66,21 @@ local function updateCamera()
 	end
 end
 
+local lowGraphics = false
+local snowEmitter: ParticleEmitter? = nil
+local function snowRate(): number
+	local blizzard = (ReplicatedStorage:GetAttribute("BlizzardEnd") or 0) > Workspace:GetServerTimeNow()
+	local rate = if blizzard then 120 else 30
+	return if lowGraphics then rate * 0.35 else rate
+end
+
+function Balls.setLowGraphics(on: boolean)
+	lowGraphics = on
+	if snowEmitter then
+		snowEmitter.Rate = snowRate()
+	end
+end
+
 local function snowfall()
 	local part = Instance.new("Part")
 	part.Name = "Snowfall"
@@ -74,27 +89,66 @@ local function snowfall()
 	part.CanQuery = false
 	part.CanTouch = false
 	part.Transparency = 1
-	part.Size = Vector3.new(160, 1, 160)
+	part.Size = Vector3.new(140, 1, 140)
 	part.Parent = Workspace.CurrentCamera
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	e.EmissionDirection = Enum.NormalId.Bottom
-	e.Rate = 70
-	e.Lifetime = NumberRange.new(5, 7)
+	e.Rate = snowRate()
+	e.Lifetime = NumberRange.new(4, 5)
 	e.Speed = NumberRange.new(10, 16)
 	e.SpreadAngle = Vector2.new(25, 25)
-	e.Size = NumberSequence.new(0.35)
+	e.Size = NumberSequence.new(0.4)
 	e.Color = ColorSequence.new(Color3.new(1, 1, 1))
 	e.LightEmission = 0.4
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-60, 60)
 	e.Parent = part
+	snowEmitter = e
 	RunService.RenderStepped:Connect(function()
-		local cam = Workspace.CurrentCamera
-		part.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 45, 0))
-		local blizzard = (ReplicatedStorage:GetAttribute("BlizzardEnd") or 0) > Workspace:GetServerTimeNow()
-		e.Rate = if blizzard then 400 else 70
+		part.CFrame = CFrame.new(Workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 45, 0))
 	end)
+	-- Only touch the rate when a blizzard starts or ends.
+	ReplicatedStorage:GetAttributeChangedSignal("BlizzardEnd"):Connect(function()
+		e.Rate = snowRate()
+		local left = (ReplicatedStorage:GetAttribute("BlizzardEnd") or 0) - Workspace:GetServerTimeNow()
+		if left > 0 then
+			task.delay(left + 0.2, function()
+				e.Rate = snowRate()
+			end)
+		end
+	end)
+end
+
+-- Smashed props: the server only flips the model's "Crushed" attribute; we hide it here.
+local function watchProp(model: Model)
+	local parts = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, { d, d.Transparency, d.CanCollide })
+		end
+	end
+	local function apply()
+		local crushed = model:GetAttribute("Crushed") == true
+		for _, p in parts do
+			p[1].Transparency = if crushed then 1 else p[2]
+			p[1].CanCollide = if crushed then false else p[3]
+		end
+	end
+	model:GetAttributeChangedSignal("Crushed"):Connect(apply)
+	if model:GetAttribute("Crushed") then
+		apply()
+	end
+end
+
+local function watchProps()
+	local map = Workspace:WaitForChild("Map")
+	local props = map:WaitForChild("Props")
+	for _, d in props:GetDescendants() do
+		if d:IsA("Model") and d:GetAttribute("Req") then
+			watchProp(d)
+		end
+	end
 end
 
 -- Unlocked gates become see-through and walkable for you only.
@@ -129,6 +183,7 @@ function Balls.init()
 		updateCamera()
 	end)
 	snowfall()
+	task.spawn(watchProps)
 	local _ = Config
 end
 
