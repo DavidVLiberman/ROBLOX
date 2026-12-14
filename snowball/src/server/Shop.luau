@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
+local Codes = require(script.Parent.Codes)
 local Remotes = require(script.Parent.Remotes)
 local Gameplay = require(script.Parent.Gameplay)
 
@@ -147,7 +148,7 @@ actions.redeem = function(player, data, code)
 		return false, "Invalid code"
 	end
 	code = string.upper((code:gsub("%s", "")))
-	local reward = Config.Codes[code]
+	local reward = Codes[code]
 	if not reward then
 		return false, "That code doesn't exist (yet 👀)"
 	end

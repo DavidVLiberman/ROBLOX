@@ -81,7 +81,7 @@ Use the display name **"Snowball Smash ❄️ (Roblox)"** so it shows up when pe
 | New Year | `NEWYEAR2027` | Coins (25× capacity) + 2× snow for 30 min |
 | Bonus / holiday | `MERRYSMASH` | Coins (8× capacity) + 2× snow for 10 min |
 
-Rules: codes expire after 7–10 days so there's always a "new code" reason to come back. Never require a like/favorite to redeem a code. Codes are announced publicly and work for everyone [S8]. All of these codes are already built into the game (`src/shared/Config.luau` → `Config.Codes`). Coin rewards scale with each player's ball capacity, so they stay useful at every stage. Codes don't expire on their own: to retire one, delete it from `Config.Codes` and republish.
+Rules: codes expire after 7–10 days so there's always a "new code" reason to come back. Never require a like/favorite to redeem a code. Codes are announced publicly and work for everyone [S8]. All of these codes are already built into the game (`src/shared/Config.luau` → `src/server/Codes.luau`). Coin rewards scale with each player's ball capacity, so they stay useful at every stage. Codes don't expire on their own: to retire one, delete it from `src/server/Codes.luau` and republish.
 
 ---
 
@@ -183,7 +183,7 @@ Times are in US Eastern. Over break, kids are online late morning to evening. Po
 ### Clip 7: "Codes you NEED" (code clip; refresh on every new code)
 - **Hook:** Text **"NEW Snowball Smash codes 🎁"** on frame 1, with the code-redeem UI visible.
 - **Shots:** (1) open the codes menu; (2) type the code; (3) reward pops, counter jumps; (4) quick flash of what the reward buys.
-- **Text:** "RELEASE = 500 coins" "SNOWDAY = 2× snow" → "next code at 1K likes 👀"
+- **Text:** "RELEASE = free coins" "SNOWDAY = 2× snow" → "next code at 1K likes 👀"
 - **Caption:** All working codes 👇 RELEASE • SNOWDAY • next code at 1K likes!
 - **Hashtags:** #robloxcodes #roblox #snowballsmash #codes
 - **Note:** Code clips are evergreen search content. Re-cut this one each time a code drops.
@@ -233,7 +233,7 @@ Times are in US Eastern. Over break, kids are online late morning to evening. Po
 1. **Announce (Dec 15):** Something big is rolling in. ❄️ Snowball Smash: roll a snowball, grow it to the size of a mountain, flatten EVERYTHING. Launching Dec 19 on Roblox. [teaser video]
 2. **Zone reveal (Dec 17):** 5 zones. Each one needs a bigger snowball to enter 🏔️ Meadow → Pine Forest → Frozen Lake → Glacier → Summit. Which one are you reaching first? [zone-map image]
 3. **Countdown (Dec 18):** 24 hours. ❄️ Launch codes drop in our Discord first 👉 [Discord Share Link]
-4. **Launch (Dec 19):** ❄️ SNOWBALL SMASH IS LIVE ❄️ Roll it. Grow it. SMASH it. 🎁 Code: RELEASE (500 coins) 👉 [Roblox Share Link] [Clip 1]
+4. **Launch (Dec 19):** ❄️ SNOWBALL SMASH IS LIVE ❄️ Roll it. Grow it. SMASH it. 🎁 Code: RELEASE (free coins) 👉 [Roblox Share Link] [Clip 1]
 5. **Like goal (Dec 21):** We're at 612 / 1,000 likes 👀 When we hit 1K the whole community gets code 1KLIKES. [progress bar image]
 6. **Poll (Dec 23):** What should your snowball smash next? 🏠 Bigger cabins / 🎄 Giant Christmas trees / 🏰 An ice castle / ☃️ Other snowmen (rude)
 7. **Holiday code (Dec 24):** ☃️ The Snowman is waking up… Holiday update is LIVE + new code SNOWDAY (2× snow for 15 min). Merry Smashmas ❄️ [Clip 8]

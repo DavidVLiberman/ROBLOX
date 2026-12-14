@@ -92,4 +92,4 @@ Pine Forest at about 6 min, Summit at about 27 min, first rebirth at about 35 mi
 ## Codes built in
 
 `RELEASE`, `SNOWDAY`, `MERRYSMASH`, `1KLIKES`, `500FAVS`, `10KVISITS`, `SNOWMANAWAKE`, `NEWYEAR2027`.
-Add or remove codes in `Config.Codes`. Announce each one when its milestone is hit (see the social kit).
+Add or remove codes in `src/server/Codes.luau`. Announce each one when its milestone is hit (see the social kit).

@@ -24,7 +24,7 @@ Claude can't log in to TikTok, YouTube, X or Discord for you, and can't post or 
 | Record clips: Claude sets up each shot, you press record | Writes every caption, title, hashtag set and reply |
 | Post the queued clip with its caption | Sets up Studio shots and thumbnail renders |
 | Paste the day's numbers into `tracker.csv` (or tell Claude) | Reads `tracker.csv` and rewrites next week's queue around the winners |
-| Approve code drops | Adds or retires codes in `Config.Codes`, rebuilds and pushes |
+| Approve code drops | Adds or retires codes in `src/server/Codes.luau`, rebuilds and pushes |
 
 ## Daily routine (20 minutes)
 
