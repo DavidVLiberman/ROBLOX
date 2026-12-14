@@ -72,8 +72,8 @@ def main():
             if st is not None and t >= st and (wx, kind) not in smashed:
                 smashed.add((wx, kind))
                 events.append(("Smash" if kind != "cabin" else "BigSmash", st, 0.9 if kind != "cabin" else 1.0))
-                for _ in range(26 if kind == "cabin" else 14):
-                    parts.append([wx + rng.uniform(0, 120) - ox, GROUND - rng.uniform(40, 300), rng.uniform(6, 20) * 60, -rng.uniform(8, 22) * 60, rng.uniform(14, 40), rng.choice([(170, 110, 60), SNOW, (200, 60, 60), (40, 130, 80)]), t])
+                for _ in range(60 if kind == "cabin" else 14):
+                    parts.append([wx + rng.uniform(0, 120) - ox, GROUND - rng.uniform(40, 300), rng.uniform(6, 20) * 60, -rng.uniform(8, 22) * 60, rng.uniform(14, 40) * (2.2 if kind == 'cabin' else 1), rng.choice([(170, 110, 60), SNOW, (200, 60, 60), (40, 130, 80)]), t])
             draw_obst(wd, wx - ox, kind, (wx, kind) in smashed, 0)
         # ground
         wd.rectangle([0, GROUND + oy if False else GROUND, world.size[0], world.size[1]], fill=(248, 252, 255))
@@ -89,7 +89,7 @@ def main():
         alive = []
         for p in parts:
             dt = t - p[6]
-            if dt > 1.4:
+            if dt > 1.8:
                 continue
             x = p[0] + p[2] * dt; y = p[1] + p[3] * dt + 0.5 * 1500 * dt * dt
             s = p[4]
