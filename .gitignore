@@ -1,1 +1,4 @@
 tools/test/mc/
+.claude-flow/
+.swarm/
+.DS_Store
