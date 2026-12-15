@@ -29,6 +29,7 @@ local function defaults()
 		TotalSnow = 0,
 		BestSell = 0,
 		Smashed = 0,
+		Buddies = { Owned = {}, Equipped = {}, Hatched = 0 },
 		Skin = "Classic",
 		Skins = { Classic = true },
 		Codes = {},

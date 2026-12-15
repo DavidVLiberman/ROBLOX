@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
+local Buddies = require(script.Parent.Buddies)
 local Remotes = require(script.Parent.Remotes)
 local Event = require(script.Parent.Event)
 
@@ -71,7 +72,8 @@ function Gameplay.friendMult(player: Player): number
 end
 
 function Gameplay.rate(player: Player, data: any, zone: number): number
-	return Gameplay.friendMult(player) * Formulas.rollRate(
+	local bonus = 1 + Buddies.bonus(data, "Snow") / 100
+	return bonus * Gameplay.friendMult(player) * Formulas.rollRate(
 		data.Levels.Power,
 		zone,
 		data.Rebirths,
@@ -216,7 +218,7 @@ function Gameplay.sell(player: Player): boolean
 	end
 	lastSell[player] = now
 	local fullish = data.Snow >= Gameplay.capacity(data) * 0.5
-	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"))
+	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"), Buddies.bonus(data, "Coins"))
 	data.Coins += coins
 	data.BestSell = math.max(data.BestSell, coins)
 	data.Snow = 0
@@ -262,6 +264,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
+	Gameplay.markDirty(player) -- Full-ball smashes still earn globe progress.
 	Event.add(Config.Snowman.SmashPoints)
 	-- popup shows what actually went into the ball (0 when it's full)
 	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(added))
@@ -420,6 +423,7 @@ local function snapshot(player: Player, data: any)
 		TotalSnow = data.TotalSnow,
 		BestSell = data.BestSell,
 		Smashed = data.Smashed,
+		Buddies = Buddies.snapshot(data),
 		Skin = data.Skin,
 		Skins = data.Skins,
 		DailyDay = data.DailyDay,
@@ -433,6 +437,7 @@ local function snapshot(player: Player, data: any)
 end
 
 function Gameplay.onPlayer(player: Player)
+	Buddies.onPlayer(player, Data.get(player))
 	warned[player] = {}
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"

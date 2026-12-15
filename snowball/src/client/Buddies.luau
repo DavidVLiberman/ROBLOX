@@ -1,0 +1,142 @@
+--!nonstrict
+local Config = require(game.ReplicatedStorage.Shared.Config)
+local Tween = game:GetService("TweenService")
+local Effects = require(script.Parent.Effects)
+local Models = require(script.Parent.BuddyModels)
+local Buddies = {}
+local colors = {
+	Common = Color3.fromRGB(189,207,237), Uncommon = Color3.fromRGB(126,244,183),
+	Rare = Color3.fromRGB(122,213,255), Epic = Color3.fromRGB(212,169,255),
+	Legendary = Color3.fromRGB(255,210,91), Mythic = Color3.fromRGB(255,138,175),
+}
+
+function Buddies.init(ui)
+	Models.init()
+	local new, label, button = ui.new, ui.label, ui.button
+	local C, corner, stroke = ui.colors, ui.corner, ui.stroke
+	local px = UDim2.fromOffset
+	local refs, pending, overlay
+	local function text(parent,x,y,w,h,value,color)
+		return label({Parent=parent,Position=px(x,y),Size=px(w,h),Text=value,TextColor3=color or C.text,ZIndex=3})
+	end
+	local function reveal(buddy)
+		local layer = new("TextButton",{Parent=ui.gui,Name="HatchReveal",Size=UDim2.fromScale(1,1),
+			Text="",BackgroundColor3=C.dark,BackgroundTransparency=.17,AutoButtonColor=false,ZIndex=45})
+		overlay = layer
+		local center = new("Frame",{Parent=layer,BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),
+			Position=UDim2.fromScale(.5,.5), Size=px(420,358)})
+		local prompt = text(center,80,313,260,30,"Tap to reveal",C.sub)
+		local globe = new("Frame",{Parent=center,BackgroundTransparency=1,Size=px(200,200),Position=px(110,78)})
+		local lid = new("Frame",{Parent=globe,Size=px(192,192),Position=px(4,0),BackgroundColor3=C.ice},
+			{corner(100),stroke(C.text,4),ui.gradient(C.text, C.nav)})
+		new("Frame",{Parent=lid,Size=px(42,21),Position=px(36,27),Rotation=-30,BackgroundColor3=C.text},{corner(25)})
+		text(lid,40,41,112,112,"❄️")
+		local base = new("Frame",{Parent=globe,Size=px(150,34),Position=px(25,164),BackgroundColor3=C.gold,ZIndex=3},
+			{corner(12),stroke(),ui.gradient(C.text,C.orange)})
+		local shown = false
+		local function show()
+			if overlay ~= layer or shown then return end
+			shown = true
+			globe:Destroy()
+			Effects.sound("Gift")
+			local tint = colors[buddy.Rarity]
+			text(center,10,0,400,40,buddy.Rarity:upper(),tint)
+			Models.portrait(center,buddy.Id,px(96,35),px(228,218),false)
+			text(center,0,247,420,57, buddy.Name, buddy.Color)
+			prompt.Text = "Tap to continue"
+		end
+		layer.Activated:Connect(function()
+			if not shown then show(); return end
+			overlay = nil
+			layer:Destroy()
+		end)
+		if Effects.quality < 1 then show(); return end
+		globe.Rotation = -10
+		local rock = Tween:Create(globe,TweenInfo.new(.13,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,1,true),{Rotation=10})
+		rock:Play()
+		task.delay(.54,function()
+			if shown or overlay ~= layer then return end
+			Effects.sound("Pop")
+			Tween:Create(lid,TweenInfo.new(.2),{Position=px(4,-155),BackgroundTransparency=1}):Play()
+			Tween:Create(base,TweenInfo.new(.2),{Position=px(25,298),BackgroundTransparency=1}):Play()
+			task.delay(.2,show)
+		end)
+	end
+
+	local function request(action,id)
+		if pending or overlay then return end
+		pending = true
+		local success,ok,response = pcall(ui.action.InvokeServer,ui.action,action,id)
+		pending = false
+		if not success or not ok then
+			ui.toast(if success then response or "Try again" else "Connection hiccup, try again","warn")
+		elseif action == "hatch" then
+			for _,buddy in Config.Buddies do
+				if buddy.Id == response then reveal(buddy); break end
+			end
+		else
+			Effects.sound("Upgrade")
+		end
+	end
+
+	function Buddies.render()
+		ui.clear()
+		local body = ui.content
+		refs = {cards={}}
+		local band = new("Frame",{Parent=body,BackgroundColor3=C.dark,Size=px(570,67),Position=px(4,3)},{corner(14)})
+		refs.team = text(band,8,4,274,28,"",C.gold)
+		refs.bonus = text(band,8,34,274,25,"")
+		refs.hatch = button({Parent=band,Name="Globe",Position=px(292,4),Size=px(271,60),Text="Loading"},C.ice,function()
+			local b = ui.state() and ui.state().Buddies
+			if b and b.Ready > 0 then request("hatch") else
+				ui.toast("Smash props to earn free snow globes!", "event")
+			end
+		end)
+		for i,buddy in Config.Buddies do
+			local tint = colors[buddy.Rarity]
+			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
+				Position=px(4+(i-1)%3*193,80+math.floor((i-1)/3)*149),Size=px(184,139)},
+				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
+			local spec = {card=card}
+			text(card,78,4,101,24,buddy.Name)
+			text(card,71,30,111,19,buddy.Rarity .. " " .. buddy.Chance .. "%",tint)
+			text(card,80,53,96,21,"+" .. buddy.Snow .. "% ❄️  +" .. buddy.Coins .. "% 💰")
+			spec.amount = text(card,2,60,72,21,"",C.gold)
+			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,82),Size=px(170,52),Text="Locked"},
+				C.cant,function()
+					local b = ui.state() and ui.state().Buddies
+					if not b or not b.Owned[buddy.Id] then
+						ui.toast("Hatch a snow globe to find "..buddy.Name.."!", "event")
+						return
+					end
+					request(if table.find(b.Equipped,buddy.Id) then "unequipBuddy" else "equipBuddy",buddy.Id)
+				end)
+			refs.cards[i] = spec
+		end
+		Buddies.refresh()
+	end
+	function Buddies.refresh()
+		local b = ui.state() and ui.state().Buddies
+		if not refs or not refs.team.Parent or not b then return end
+		local count = 0
+		for i,buddy in Config.Buddies do
+			local slot = table.find(b.Equipped,buddy.Id)
+			local owned = b.Owned[buddy.Id] or 0
+			local card = refs.cards[i]
+			if owned > 0 then count += 1 end
+			if card.owned ~= owned then
+				if card.portrait then card.portrait:Destroy() end
+				card.portrait = Models.portrait(card.card,buddy.Id,px(0,-3),px(80,76),owned == 0)
+				card.amount.Text = if owned > 0 then "x"..owned else ""
+				card.owned = owned
+			end
+			card.face.Text = if slot then "Remove  #"..slot elseif owned > 0 then "Equip" else "Locked"
+			ui.color(card.face,if slot then C.orange elseif owned > 0 then C.buy else C.cant)
+		end
+		refs.team.Text = "Index "..count.."/"..#Config.Buddies.."   Team "..#b.Equipped.."/"..Config.BuddySlots
+		refs.bonus.Text = "+"..b.Snow.."% snow    +"..b.Coins.."% coins"
+		refs.hatch.Text = if b.Ready > 0 then "Hatch globe  x"..b.Ready else "Globe in "..b.Remaining..(if b.Remaining==1 then " smash" else " smashes")
+		ui.color(refs.hatch,if b.Ready > 0 then C.buy else C.nav)
+	end
+end
+return Buddies

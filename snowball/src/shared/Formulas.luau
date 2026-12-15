@@ -59,7 +59,7 @@ function Formulas.rollRate(powerLevel: number, zoneIndex: number, rebirths: numb
 	return r
 end
 
-function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean): number
+function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean, buddyPercent: number?): number
 	local v = snow
 	if doubleCoins then
 		v *= 2
@@ -67,7 +67,7 @@ function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean): n
 	if vip then
 		v *= 1.25
 	end
-	return math.floor(v)
+	return math.floor(v * (100 + (buddyPercent or 0)) / 100)
 end
 
 -- Snowball diameter in studs for a given amount of snow.

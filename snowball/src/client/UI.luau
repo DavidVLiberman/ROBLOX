@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Formulas = require(Shared:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
 local Balls = require(script.Parent.Balls)
+local Buddies = require(script.Parent.Buddies)
 local Effects = require(script.Parent.Effects)
 local Audio = require(script.Parent.Audio)
 
@@ -563,7 +564,7 @@ local menu = new("Frame", {
 	Parent = gui,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 12, 0.5, 20),
-	Size = UDim2.fromOffset(172, 350),
+	Size = UDim2.fromOffset(172, 430),
 	BackgroundTransparency = 1,
 })
 local menuGrid = new("UIGridLayout", { Parent = menu, CellSize = UDim2.fromOffset(78, 78), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 2 })
@@ -1643,6 +1644,11 @@ end
 -- Menu buttons -----------------------------------------------------------------
 local badges: { [string]: Frame } = {}
 local menuHolders: { [string]: Frame } = {}
+Buddies.init({
+	gui=gui, content=content, state=function() return state end, colors=C, new=new, label=label, button=button,
+	action=Action, toast=UI.toast, clear=clear, corner=corner, stroke=stroke, gradient=gradient, color=setButtonColor,
+})
+renderers.Buddies = Buddies.render
 local MENU = {
 	{ "Upgrades", "🛒", "Upgrades", C.green },
 	{ "Zones", "🗺️", "Zones", C.ice },
@@ -1652,6 +1658,7 @@ local MENU = {
 	{ "Codes", "🎟️", "Codes", Color3.fromRGB(255, 110, 170) },
 	{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
 	{ "Settings", "⚙️", "Settings", C.grey },
+	{ "Buddies", "❄️", "Snow Buddies", Color3.fromRGB(145,120,255) },
 }
 for i, m in MENU do
 	local key, icon, title, color = m[1], m[2], m[3], m[4]
@@ -1896,6 +1903,10 @@ local function onState(s: any)
 			end)
 		end
 	end
+	if openName == "Buddies" then
+		Buddies.refresh()
+		return
+	end
 	if openName == "Codes" or not openName then
 		return
 	end
@@ -2064,6 +2075,7 @@ local function frame()
 	pulseUpgrade = wantPulse
 
 	-- Badges + right rail
+	badges.Buddies.Visible = state.Buddies ~= nil and state.Buddies.Ready > 0
 	local ready, nextLeft = readyGifts()
 	local dw = dailyWait()
 	badges.Rewards.Visible = dw <= 0 or ready > 0
@@ -2124,12 +2136,12 @@ local function rescale()
 		bottom.Position = UDim2.new(0.5, 0, 1, -105)
 		bottom.Size = UDim2.fromOffset(400, 120)
 		sellHolder.Position = UDim2.new(1, 14, 0, 54)
-		-- Menu goes to a 4x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
+		-- Menu goes to a 5x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
 		menu.AnchorPoint = Vector2.new(0, 0)
 		menu.Position = UDim2.fromOffset(12, 146)
-		menu.Size = UDim2.fromOffset(318, 154)
+		menu.Size = UDim2.fromOffset(400, 154)
 		menuGrid.CellSize = UDim2.fromOffset(72, 72)
-		menuGrid.FillDirectionMaxCells = 4
+		menuGrid.FillDirectionMaxCells = 5
 		-- Right rail: a row in the top-right corner (the jump-button corner stays empty).
 		railLayout.FillDirection = Enum.FillDirection.Horizontal
 		railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -2140,7 +2152,7 @@ local function rescale()
 	else
 		menu.AnchorPoint = Vector2.new(0, 0.5)
 		menu.Position = UDim2.new(0, 12, 0.5, 20)
-		menu.Size = UDim2.fromOffset(172, 350)
+		menu.Size = UDim2.fromOffset(172, 430)
 		menuGrid.CellSize = UDim2.fromOffset(78, 78)
 		menuGrid.FillDirectionMaxCells = 2
 		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)

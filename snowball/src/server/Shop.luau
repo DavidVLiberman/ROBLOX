@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
+local Buddies = require(script.Parent.Buddies)
 local Codes = require(script.Parent.Codes)
 local Remotes = require(script.Parent.Remotes)
 local Gameplay = require(script.Parent.Gameplay)
@@ -48,6 +49,24 @@ local function skinUsable(player: Player, data: any, skin: any): boolean
 end
 
 local actions: { [string]: (Player, any, any) -> (boolean, string?) } = {}
+
+actions.hatch = function(player, data)
+	local ok, result = Buddies.hatch(player, data)
+	if ok then Gameplay.markDirty(player) end
+	return ok, result
+end
+
+actions.equipBuddy = function(player, data, id)
+	local ok, message = Buddies.setEquipped(player, data, id, true)
+	if ok then Gameplay.markDirty(player) end
+	return ok, message
+end
+
+actions.unequipBuddy = function(player, data, id)
+	local ok, message = Buddies.setEquipped(player, data, id, false)
+	if ok then Gameplay.markDirty(player) end
+	return ok, message
+end
 
 actions.upgrade = function(player, data, name)
 	local u = Config.Upgrades[name]

@@ -103,6 +103,20 @@ Config.PlaytimeGifts = {
 -- Redeem codes live in src/server/Codes.luau (server-only, so players can't read
 -- unannounced codes out of ReplicatedStorage).
 
+-- Free snow globes are earned from confirmed prop smashes. Percentages are whole numbers.
+Config.FirstGlobe = 3
+Config.GlobeInterval = 10
+Config.BuddySlots = 3
+Config.BuddyBonusCap = 6
+Config.Buddies = {
+	{ Id = "Pip", Name = "Pip", Rarity = "Common", Chance = 45, Snow = 2, Coins = 1, Color = Color3.fromRGB(255, 219, 99) },
+	{ Id = "Tuck", Name = "Tuck", Rarity = "Uncommon", Chance = 28, Snow = 1, Coins = 2, Color = Color3.fromRGB(131, 211, 242) },
+	{ Id = "Bramble", Name = "Bramble", Rarity = "Rare", Chance = 15, Snow = 2, Coins = 2, Color = Color3.fromRGB(255, 186, 212) },
+	{ Id = "Sleet", Name = "Sleet", Rarity = "Epic", Chance = 8, Snow = 3, Coins = 2, Color = Color3.fromRGB(255, 149, 86) },
+	{ Id = "Lumi", Name = "Lumi", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Color = Color3.fromRGB(196, 164, 255) },
+	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Color = Color3.fromRGB(239, 250, 255) },
+}
+
 -- Ball skins -------------------------------------------------------------
 Config.Skins = {
 	{ Id = "Classic", Name = "Classic Snow", Color = Color3.fromRGB(248, 252, 255), Material = Enum.Material.Snow, Rebirths = 0 },
