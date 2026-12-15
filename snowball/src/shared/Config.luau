@@ -43,7 +43,10 @@ Config.ZonesKeptOnRebirth = 2
 Config.PvP = {
 	SizeRatio = 1.5, -- your snow must be at least this many times theirs
 	StealFraction = 0.3, -- you take 30%, they keep 70%
-	VictimCooldown = 4, -- seconds a squashed player is protected
+	VictimCooldown = 8, -- seconds a squashed player is protected
+	SpawnShield = 8, -- seconds of protection after spawning or teleporting
+	SafeStrip = 50, -- studs at the start of each PvP zone where avalanches can't happen
+	MinKnockbackFraction = 0.02, -- victims smaller than this share of the attacker's snow lose snow but aren't launched
 }
 
 -- Rebirth ----------------------------------------------------------------
@@ -110,7 +113,7 @@ Config.GamePasses = {
 	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins" },
 	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full" },
 	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed" },
-	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, VIP tag" },
+	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, sell anywhere, VIP tag" },
 }
 Config.PassOrder = { "DoubleSnow", "DoubleCoins", "AutoSell", "Speed", "VIP" }
 
