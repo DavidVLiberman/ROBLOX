@@ -60,7 +60,13 @@ Monetization.init()
 Leaderboard.init()
 
 local function onPlayerAdded(player: Player)
-	Data.load(player)
+	local profile = Data.load(player)
+	if profile == nil then
+		if player.Parent then
+			player:Kick("Snow servers are busy right now. Your progress is safe, please rejoin! ❄️")
+		end
+		return
+	end
 	if not player.Parent then
 		Data.release(player)
 		return

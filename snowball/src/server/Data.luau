@@ -58,30 +58,54 @@ local function key(player: Player): string
 	return "p_" .. player.UserId
 end
 
+local LOCK_STALE = 120 -- seconds: a lock older than this is from a dead server
+
+local inflight = 0
+
+-- Load with a session lock so a fast server hop can't load stale data while the
+-- old server is still saving. Returns the profile, or nil if loading failed.
 function Data.load(player: Player): any
 	local profile = nil
 	local loaded = false
 	if store then
-		for attempt = 1, 4 do
+		local jobId = game.JobId
+		for attempt = 1, 6 do
+			local lockedElsewhere = false
 			local success, result = pcall(function()
-				return (store :: DataStore):GetAsync(key(player))
+				return (store :: DataStore):UpdateAsync(key(player), function(old)
+					local now = os.time()
+					if type(old) == "table" and type(old._lock) == "table" and old._lock.job ~= jobId and now - (old._lock.t or 0) < LOCK_STALE and attempt < 6 then
+						lockedElsewhere = true
+						return nil -- don't write; wait for the other server to release
+					end
+					old = type(old) == "table" and old or defaults()
+					old._lock = { job = jobId, t = now }
+					return old
+				end)
 			end)
-			if success then
+			if success and not lockedElsewhere then
 				profile = result
 				loaded = true
 				break
 			end
-			warn("[Data] load attempt", attempt, "failed:", result)
-			task.wait(attempt)
+			warn("[Data] load attempt", attempt, lockedElsewhere and "waiting for other server's save" or "failed:", result)
+			task.wait(attempt * 1.5)
+			if not player.Parent then
+				return nil
+			end
 		end
+	else
+		loaded = true -- Studio without API access: play on defaults, nothing persists
+	end
+	if not loaded then
+		return nil
 	end
 	if type(profile) ~= "table" then
 		profile = defaults()
 	else
 		reconcile(profile, defaults())
 	end
-	-- Only save if we actually read (or there is no store and we're in Studio offline).
-	canSave[player] = loaded
+	canSave[player] = store ~= nil
 	profiles[player] = profile
 	return profile
 end
@@ -90,34 +114,45 @@ function Data.get(player: Player): any
 	return profiles[player]
 end
 
+local function write(player: Player, profile: any, release: boolean): boolean
+	if not store or not canSave[player] then
+		return not store
+	end
+	inflight += 1
+	local okAll = false
+	for attempt = 1, 3 do
+		local success, e = pcall(function()
+			(store :: DataStore):UpdateAsync(key(player), function()
+				profile._lock = if release then nil else { job = game.JobId, t = os.time() }
+				return profile
+			end)
+		end)
+		if success then
+			okAll = true
+			break
+		end
+		warn("[Data] save attempt", attempt, "failed:", e)
+		task.wait(attempt)
+	end
+	inflight -= 1
+	return okAll
+end
+
 function Data.save(player: Player): boolean
 	local profile = profiles[player]
 	if not profile then
 		return false
 	end
-	if not store then
-		return true -- Studio offline: nothing to persist to
-	end
-	if not canSave[player] then
-		return false
-	end
-	for attempt = 1, 3 do
-		local success, e = pcall(function()
-			(store :: DataStore):UpdateAsync(key(player), function()
-				return profile
-			end)
-		end)
-		if success then
-			return true
-		end
-		warn("[Data] save attempt", attempt, "failed:", e)
-		task.wait(attempt)
-	end
-	return false
+	return write(player, profile, false)
 end
 
+-- Save and unlock; the profile stays in memory until the save finishes so
+-- BindToClose can still see it.
 function Data.release(player: Player)
-	Data.save(player)
+	local profile = profiles[player]
+	if profile then
+		write(player, profile, true)
+	end
 	profiles[player] = nil
 	canSave[player] = nil
 end
@@ -135,16 +170,14 @@ game:BindToClose(function()
 	if RunService:IsStudio() and not store then
 		return
 	end
-	local pending = 0
-	for _, player in Players:GetPlayers() do
-		pending += 1
-		task.spawn(function()
-			Data.save(player)
-			pending -= 1
-		end)
+	-- Save everyone still held (including players mid-release), then wait for
+	-- every in-flight save to finish.
+	for player, profile in profiles do
+		task.spawn(write, player, profile, true)
 	end
 	local start = os.clock()
-	while pending > 0 and os.clock() - start < 25 do
+	task.wait(0.1)
+	while inflight > 0 and os.clock() - start < 25 do
 		task.wait(0.2)
 	end
 end)

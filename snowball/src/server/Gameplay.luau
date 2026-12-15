@@ -170,6 +170,7 @@ local function makeBall(player: Player, char: Model)
 	Gameplay.applySkin(player)
 	updateBall(player, true)
 	Gameplay.applyWalkSpeed(player)
+	protectedUntil[player] = os.clock() + Config.PvP.SpawnShield
 end
 
 function Gameplay.spawnCFrame(zone: number): CFrame
@@ -182,11 +183,20 @@ function Gameplay.spawnCFrame(zone: number): CFrame
 	return CFrame.new(0, 6, -90)
 end
 
+function Gameplay.shield(player: Player)
+	protectedUntil[player] = math.max(protectedUntil[player] or 0, os.clock() + Config.PvP.SpawnShield)
+end
+
 function Gameplay.teleport(player: Player, zone: number)
 	local char = player.Character
 	if char then
 		char:PivotTo(Gameplay.spawnCFrame(zone))
+		Gameplay.shield(player)
 	end
+end
+
+local function inSafeStrip(z: number): boolean
+	return z >= 0 and z % Config.ZoneLength < Config.PvP.SafeStrip
 end
 
 function Gameplay.sell(player: Player): boolean
@@ -243,10 +253,11 @@ local function smash(player: Player, data: any, prop: Prop)
 	if hasPass(player, "DoubleSnow") then
 		reward *= 2
 	end
-	addSnow(player, data, reward)
+	local added = addSnow(player, data, reward)
 	data.Smashed += 1
 	Event.add(Config.Snowman.SmashPoints)
-	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(reward))
+	-- popup shows what actually went into the ball (0 when it's full)
+	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(added))
 	task.delay(Config.PropRespawn, function()
 		prop.crushed = false
 		setPropVisible(prop, true)
@@ -291,6 +302,9 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 		return
 	end
 	local center = b.part.Position
+	if inSafeStrip(center.Z) then
+		return
+	end
 	local r = b.diameter / 2
 	local now = os.clock()
 	for victim, vb in balls do
@@ -299,16 +313,19 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 			local _, vhrp = character(victim)
 			if vdata and vhrp and vdata.Snow > 0 and data.Snow >= vdata.Snow * Config.PvP.SizeRatio then
 				local vzone = Formulas.zoneAt(vhrp.Position.Z)
-				if Config.Zones[vzone] and Config.Zones[vzone].PvP and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
+				if Config.Zones[vzone] and Config.Zones[vzone].PvP and not inSafeStrip(vhrp.Position.Z) and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
+					local tiny = vdata.Snow < data.Snow * Config.PvP.MinKnockbackFraction
 					local steal = vdata.Snow * Config.PvP.StealFraction
 					vdata.Snow -= steal
-					addSnow(attacker, data, steal)
+					steal = addSnow(attacker, data, steal)
 					protectedUntil[victim] = now + Config.PvP.VictimCooldown
 					updateBall(victim)
 					Gameplay.markDirty(victim)
 					local push = (vhrp.Position - center) * Vector3.new(1, 0, 1)
 					push = if push.Magnitude > 0.1 then push.Unit else Vector3.new(0, 0, 1)
-					Remotes.Knockback:FireClient(victim, push * 90 + Vector3.new(0, 60, 0))
+					if not tiny then
+						Remotes.Knockback:FireClient(victim, push * 90 + Vector3.new(0, 60, 0))
+					end
 					Remotes.Effect:FireAllClients("smash", attacker, vhrp.Position, 6, math.floor(steal))
 					Gameplay.notify(attacker, "🌨️ AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(steal) .. " ❄️)", "good")
 					Gameplay.notify(victim, "💥 " .. attacker.DisplayName .. "'s snowball flattened you! (-" .. Format.short(steal) .. " ❄️)", "warn")
