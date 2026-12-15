@@ -47,6 +47,10 @@ Config.PvP = {
 	SpawnShield = 8, -- seconds of protection after spawning or teleporting
 	SafeStrip = 50, -- studs at the start of each PvP zone where avalanches can't happen
 	MinKnockbackFraction = 0.02, -- victims smaller than this share of the attacker's snow lose snow but aren't launched
+	-- Avalanche is opt-in (Settings). Only players who opted in can flatten or be flattened,
+	-- and they roll this much extra snow inside Avalanche zones as the reward for the risk.
+	OptInBonus = 0.15,
+	ToggleCooldown = 30, -- seconds between switching it on/off (no dodging a hit at the last second)
 }
 
 -- Playing with friends (Roblox ranks co-play highly) -----------------------
@@ -116,6 +120,20 @@ Config.Buddies = {
 	{ Id = "Lumi", Name = "Lumi", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Color = Color3.fromRGB(196, 164, 255) },
 	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Color = Color3.fromRGB(239, 250, 255) },
 }
+
+-- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.
+-- Each claim pays QuestReward x ball capacity in coins (x rebirth multiplier, like the daily gift).
+-- A brand-new player's first ball fills 20% faster (until their first sell). See docs/mechanics-v2.md.
+Config.FirstFillBoost = 1.2
+Config.QuestReward = 0.5
+Config.Quests = {
+	{ Id = "Roll", Kind = "Roll", Icon = "❄️", Text = "Roll %d snow", Even = 120, Odd = 160 },
+	{ Id = "Smash", Kind = "Smash", Icon = "💥", Text = "Smash %d props", Even = 8, Odd = 10 },
+	{ Id = "Sell", Kind = "Sell", Icon = "💰", Text = "Sell a half-full ball %d times", Even = 4, Odd = 5 },
+}
+
+-- Auto-roll (free, session only): circles inside the current zone; any input stops it.
+Config.AutoRoll = { Radius = 16, Margin = 14, StallSeconds = 2.5 }
 
 -- Ball skins -------------------------------------------------------------
 Config.Skins = {

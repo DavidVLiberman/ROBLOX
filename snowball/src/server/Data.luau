@@ -30,6 +30,7 @@ local function defaults()
 		BestSell = 0,
 		Smashed = 0,
 		Buddies = { Owned = {}, Equipped = {}, Hatched = 0 },
+		Quests = { Day = -1, Progress = {}, Claimed = {} },
 		Skin = "Classic",
 		Skins = { Classic = true },
 		Codes = {},

@@ -16,7 +16,7 @@ local t, events = 0, {}
 local function mark(name)
 	if not events[name] then
 		events[name] = t
-		print(string.format("%7.1f min  %s", t / 60, name))
+		print(string.format("%7.1f min (%4.0f s)  %s", t / 60, t, name))
 	end
 end
 local SELL_TRIP = 12 -- seconds walking to a pad and back
@@ -27,6 +27,9 @@ while t < 4 * 3600 and d.Rebirths < 3 do
 	end
 	local cap = Formulas.capacity(d.Levels.Capacity)
 	local rate = Formulas.rollRate(d.Levels.Power, zone, d.Rebirths, false, false, false)
+	if not events["first sell"] then
+		rate *= Config.FirstFillBoost -- matches Gameplay.rate: until the first sell
+	end
 	local fill = (cap - d.Snow) / rate
 	t += math.max(fill, 1) + SELL_TRIP
 	d.Coins += Formulas.sellValue(cap, false, false)

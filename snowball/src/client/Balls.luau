@@ -236,7 +236,7 @@ end
 -- One pooled BillboardGui per prop, created lazily only for props near you and refreshed at
 -- 4 Hz. Colour: green = you can smash it now, orange = your ball can hold enough but isn't full
 -- enough yet, red = you need a Bigger Ball first.
-type PropEntry = { model: Model, root: BasePart, req: number, kind: string, zone: number, height: number, label: any? }
+type PropEntry = { model: Model, root: BasePart, req: number, kind: string, zone: number, height: number, label: any?, crushed: boolean }
 local propList: { PropEntry } = {}
 local entryOf: { [Model]: PropEntry } = {}
 local labelPool: { any } = {}
@@ -326,7 +326,7 @@ local function updateLabels()
 				l.color = nil
 			end
 			l.bb.MaxDistance = maxD
-			l.bb.Enabled = e.model:GetAttribute("Crushed") ~= true
+			l.bb.Enabled = not e.crushed
 			local col = labelColor(e.req)
 			if col ~= l.color then
 				l.color = col
@@ -368,7 +368,7 @@ end
 function Balls.nearestProp(kind: string, from: Vector3): Vector3?
 	local bestPos, bestD = nil, math.huge
 	for _, e in propList do
-		if e.kind == kind and e.model:GetAttribute("Crushed") ~= true then
+		if e.kind == kind and not e.crushed then
 			local d = (e.root.Position - from).Magnitude
 			if d < bestD then
 				bestPos, bestD = e.root.Position, d
@@ -378,7 +378,28 @@ function Balls.nearestProp(kind: string, from: Vector3): Vector3?
 	return bestPos
 end
 
--- Smashed props: the server only flips the model's "Crushed" attribute; we hide it here.
+-- Smashed props are per player: the server tells only the smasher ("crush" effect), and
+-- this client hides the prop for itself until it respawns. Everyone else still sees it.
+local propParts: { [Model]: { any } } = {}
+local pendingCrush: { [Model]: boolean } = {}
+local function applyCrush(model: Model, crushed: boolean)
+	local parts = propParts[model]
+	if not parts then
+		pendingCrush[model] = crushed or nil -- streamed in later: apply when it's indexed
+		return
+	end
+	for _, p in parts do
+		p[1].Transparency = if crushed then 1 else p[2]
+		p[1].CanCollide = if crushed then false else p[3]
+	end
+	local e = entryOf[model]
+	if e then
+		e.crushed = crushed
+		if e.label then
+			e.label.bb.Enabled = not crushed
+		end
+	end
+end
 local function watchProp(model: Model)
 	local parts = {}
 	for _, d in model:GetDescendants() do
@@ -386,20 +407,10 @@ local function watchProp(model: Model)
 			table.insert(parts, { d, d.Transparency, d.CanCollide })
 		end
 	end
-	local function apply()
-		local crushed = model:GetAttribute("Crushed") == true
-		for _, p in parts do
-			p[1].Transparency = if crushed then 1 else p[2]
-			p[1].CanCollide = if crushed then false else p[3]
-		end
-		local e = entryOf[model]
-		if e and e.label then
-			e.label.bb.Enabled = not crushed
-		end
-	end
-	model:GetAttributeChangedSignal("Crushed"):Connect(apply)
-	if model:GetAttribute("Crushed") then
-		apply()
+	propParts[model] = parts
+	if pendingCrush[model] then
+		pendingCrush[model] = nil
+		applyCrush(model, true)
 	end
 end
 
@@ -413,7 +424,7 @@ local function watchProps()
 				local zoneFolder = d.Parent
 				local zone = tonumber(zoneFolder and string.match(zoneFolder.Name, "^Zone(%d+)$")) or 0
 				local _, size = d:GetBoundingBox()
-				local e: PropEntry = { model = d, root = root, req = d:GetAttribute("Req"), kind = d.Name, zone = zone, height = size.Y, label = nil }
+				local e: PropEntry = { model = d, root = root, req = d:GetAttribute("Req"), kind = d.Name, zone = zone, height = size.Y, label = nil, crushed = false }
 				table.insert(propList, e)
 				entryOf[d] = e
 			end
@@ -453,6 +464,13 @@ function Balls.refreshGates()
 end
 
 function Balls.init()
+	local remotes = game:GetService("ReplicatedStorage"):WaitForChild("Remotes")
+	local effect = remotes:WaitForChild("Effect") :: RemoteEvent
+	effect.OnClientEvent:Connect(function(kind: string, _who: any, model: any, crushed: any)
+		if kind == "crush" and typeof(model) == "Instance" and model:IsA("Model") then
+			applyCrush(model, crushed == true)
+		end
+	end)
 	RunService.RenderStepped:Connect(function(dt)
 		rollAll(dt)
 		updateCamera(dt)

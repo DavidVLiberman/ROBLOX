@@ -8,6 +8,7 @@ local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
 local Buddies = require(script.Parent.Buddies)
+local Quests = require(script.Parent.Quests)
 local Remotes = require(script.Parent.Remotes)
 local Event = require(script.Parent.Event)
 
@@ -20,7 +21,6 @@ type Prop = {
 	radius: number,
 	req: number,
 	zone: number,
-	crushed: boolean,
 	parts: { { part: BasePart, transparency: number, collide: boolean } },
 }
 
@@ -28,6 +28,9 @@ local balls: { [Player]: Ball } = {}
 local dirty: { [Player]: boolean } = {}
 local lastSell: { [Player]: number } = {}
 local protectedUntil: { [Player]: number } = {}
+-- Props are crushed per player (audit B5): one huge ball can't empty a zone for everyone else.
+-- Only the smasher's client hides the prop; everyone else just sees the burst.
+local crushedBy: { [Player]: { [Prop]: number } } = {}
 local warned: { [Player]: { [any]: number } } = {}
 local gateWarned: { [Player]: number } = {}
 local props: { Prop } = {}
@@ -73,6 +76,12 @@ end
 
 function Gameplay.rate(player: Player, data: any, zone: number): number
 	local bonus = 1 + Buddies.bonus(data, "Snow") / 100
+	if data.BestSell == 0 then
+		bonus *= Config.FirstFillBoost
+	end
+	if data.PvP and Config.Zones[zone] and Config.Zones[zone].PvP then
+		bonus *= 1 + Config.PvP.OptInBonus
+	end
 	return bonus * Gameplay.friendMult(player) * Formulas.rollRate(
 		data.Levels.Power,
 		zone,
@@ -225,7 +234,10 @@ function Gameplay.sell(player: Player): boolean
 	updateBall(player)
 	Gameplay.markDirty(player)
 	if fullish then -- only real sells (half a ball or more) feed the Giant Snowman
-		Event.add(Config.Snowman.SellPoints)
+		Event.add(Config.Snowman.SellPoints, player)
+		if Quests.add(data, "Sell", 1) then
+			Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+		end
 	end
 	local _, hrp = character(player)
 	Remotes.Effect:FireAllClients("sell", player, coins, hrp and hrp.Position)
@@ -248,15 +260,13 @@ local function addSnow(player: Player, data: any, amount: number): number
 end
 Gameplay.addSnow = addSnow
 
--- Only the attribute replicates; every client hides/shows the parts itself (src/client/Balls.luau).
--- That is one property change per smash instead of dozens.
-local function setPropVisible(prop: Prop, visible: boolean)
-	prop.model:SetAttribute("Crushed", not visible)
-end
-
 local function smash(player: Player, data: any, prop: Prop)
-	prop.crushed = true
-	setPropVisible(prop, false)
+	local mine = crushedBy[player]
+	if not mine then
+		return
+	end
+	mine[prop] = os.clock() + Config.PropRespawn
+	Remotes.Effect:FireClient(player, "crush", nil, prop.model, true)
 	local reward = prop.req * Config.PropRewardFraction * Formulas.rebirthMult(data.Rebirths)
 	if hasPass(player, "DoubleSnow") then
 		reward *= 2
@@ -264,14 +274,19 @@ local function smash(player: Player, data: any, prop: Prop)
 	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
+	if Quests.add(data, "Smash", 1) then
+		Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+	end
 	Gameplay.markDirty(player) -- Full-ball smashes still earn globe progress.
-	Event.add(Config.Snowman.SmashPoints)
+	Event.add(Config.Snowman.SmashPoints, player)
 	-- popup shows what actually went into the ball (0 when it's full)
 	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(added))
 	task.delay(Config.PropRespawn, function()
-		prop.crushed = false
-		setPropVisible(prop, true)
-		Remotes.Effect:FireAllClients("respawn", nil, prop.pos, prop.radius)
+		if crushedBy[player] == mine and player.Parent then
+			mine[prop] = nil
+			Remotes.Effect:FireClient(player, "crush", nil, prop.model, false)
+			Remotes.Effect:FireClient(player, "respawn", nil, prop.pos, prop.radius)
+		end
 	end)
 end
 
@@ -283,8 +298,9 @@ local function checkProps(player: Player, data: any, zone: number)
 	local center = b.part.Position
 	local r = b.diameter / 2
 	local now = os.clock()
+	local mine = crushedBy[player] or {}
 	for _, prop in props do
-		if not prop.crushed and math.abs(prop.zone - zone) <= 1 and (prop.zone <= 0 or data.Zones[tostring(prop.zone)]) then
+		if (mine[prop] or 0) <= now and math.abs(prop.zone - zone) <= 1 and (prop.zone <= 0 or data.Zones[tostring(prop.zone)]) then
 			local dx = prop.pos.X - center.X
 			local dz = prop.pos.Z - center.Z
 			local reach = r + prop.radius * 0.55
@@ -304,7 +320,7 @@ local function checkProps(player: Player, data: any, zone: number)
 end
 
 local function checkAvalanche(attacker: Player, data: any, zone: number)
-	if not Config.Zones[zone] or not Config.Zones[zone].PvP or data.Snow <= 0 then
+	if not data.PvP or not Config.Zones[zone] or not Config.Zones[zone].PvP or data.Snow <= 0 then
 		return
 	end
 	local b = balls[attacker]
@@ -321,7 +337,7 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 		if victim ~= attacker and (protectedUntil[victim] or 0) < now then
 			local vdata = Data.get(victim)
 			local _, vhrp = character(victim)
-			if vdata and vhrp and vdata.Snow > 0 and data.Snow >= vdata.Snow * Config.PvP.SizeRatio then
+			if vdata and vdata.PvP and vhrp and vdata.Snow > 0 and data.Snow >= vdata.Snow * Config.PvP.SizeRatio then
 				local vzone = Formulas.zoneAt(vhrp.Position.Z)
 				if Config.Zones[vzone] and Config.Zones[vzone].PvP and not inSafeStrip(vhrp.Position.Z) and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
 					local tiny = vdata.Snow < data.Snow * Config.PvP.MinKnockbackFraction
@@ -371,7 +387,10 @@ local function tick(dt: number)
 			local v = hrp.AssemblyLinearVelocity
 			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 			if zone >= 1 and speed > Config.MinRollSpeed and hum.FloorMaterial ~= Enum.Material.Air then
-				addSnow(player, data, Gameplay.rate(player, data, zone) * dt)
+				local rolled = addSnow(player, data, Gameplay.rate(player, data, zone) * dt)
+				if Quests.add(data, "Roll", rolled) then
+					Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+				end
 				if data.Tutorial < 1 and data.Snow >= 10 then
 					data.Tutorial = 1
 				end
@@ -424,6 +443,7 @@ local function snapshot(player: Player, data: any)
 		BestSell = data.BestSell,
 		Smashed = data.Smashed,
 		Buddies = Buddies.snapshot(data),
+		Quests = Quests.snapshot(data),
 		Skin = data.Skin,
 		Skins = data.Skins,
 		DailyDay = data.DailyDay,
@@ -432,6 +452,7 @@ local function snapshot(player: Player, data: any)
 		Tutorial = data.Tutorial,
 		BoughtOnce = data.BoughtOnce,
 		Settings = data.Settings,
+		PvP = data.PvP,
 		ServerTime = os.time(),
 	}
 end
@@ -439,6 +460,7 @@ end
 function Gameplay.onPlayer(player: Player)
 	Buddies.onPlayer(player, Data.get(player))
 	warned[player] = {}
+	crushedBy[player] = {}
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
 	local coins = Instance.new("StringValue")
@@ -468,6 +490,7 @@ function Gameplay.onLeave(player: Player)
 	protectedUntil[player] = nil
 	warned[player] = nil
 	gateWarned[player] = nil
+	crushedBy[player] = nil
 end
 
 local function indexMap()
@@ -488,7 +511,6 @@ local function indexMap()
 				radius = (model:GetAttribute("Radius") :: number?) or 4,
 				req = model:GetAttribute("Req") :: number,
 				zone = Formulas.zoneAt(pivot.Z),
-				crushed = false,
 				parts = parts,
 			})
 		end

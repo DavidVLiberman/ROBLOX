@@ -15,6 +15,7 @@ local Formulas = require(Shared:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
 local Balls = require(script.Parent.Balls)
 local Buddies = require(script.Parent.Buddies)
+local AutoRoll = require(script.Parent.AutoRoll)
 local Effects = require(script.Parent.Effects)
 local Audio = require(script.Parent.Audio)
 
@@ -390,7 +391,7 @@ local function parseShort(s: string): number?
 	return n * (SUFFIX_MULT[suf or ""] or 1)
 end
 
-local REWARD_TITLES = { daily = "DAILY REWARD!", playtime = "FREE GIFT!", redeem = "CODE REDEEMED!" }
+local REWARD_TITLES = { daily = "DAILY REWARD!", playtime = "FREE GIFT!", redeem = "CODE REDEEMED!", quest = "QUEST COMPLETE!" }
 local function rewardFromMessage(action: string, msg: string): any
 	local prefix, rest = string.match(msg, "^(.-):%s*(.+)$")
 	if not rest then
@@ -443,7 +444,7 @@ local function act(action: string, arg: any?): (boolean, any, any)
 	if a then
 		if action == "upgrade" or action == "equipSkin" then
 			Effects.sound("Upgrade", 1, 0.95 + math.random() * 0.1)
-		elseif (action == "redeem" or action == "daily" or action == "playtime") and not rewardModal then
+		elseif (action == "redeem" or action == "daily" or action == "playtime" or action == "quest") and not rewardModal then
 			Effects.sound("Gift")
 		elseif action == "teleport" then
 			Effects.sound("Whoosh")
@@ -530,7 +531,7 @@ local spirit = new("Frame", {
 local spiritTitle = label({ Parent = spirit, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 26), Text = "⛄ Giant Snowman Spirit" })
 local spiritBg = new("Frame", { Parent = spirit, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 24), BackgroundColor3 = C.dark }, { corner(10) })
 local spiritFill = new("Frame", { Parent = spiritBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(10), gradient(Color3.fromRGB(170, 235, 255), Color3.fromRGB(70, 160, 255)) })
-local spiritText = label({ Parent = spiritBg, Size = UDim2.fromScale(1, 1), Text = "0 / 30", ZIndex = 3 })
+local spiritText = label({ Parent = spiritBg, Size = UDim2.fromScale(1, 1), Text = "0 / 38", ZIndex = 3 })
 
 -- Snow bar (bottom centre) ---------------------------------------------------
 local bottom = new("Frame", {
@@ -558,6 +559,27 @@ local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Positi
 local _, sellHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "💰 SELL", Visible = false }, C.robux, function()
 	act("sell")
 end)
+-- Auto-roll toggle, mirrored on the other side of the snow bar.
+local autoFace, _autoHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "🔁 AUTO" }, C.nav, function()
+	local ok, why = AutoRoll.toggle()
+	if not ok and why then
+		UI.toast(why, "warn", true)
+		Effects.sound("Error")
+	end
+end)
+AutoRoll.getState = function()
+	return state
+end
+AutoRoll.hasPass = hasPass
+AutoRoll.onChange = function(on: boolean, why: string?)
+	autoFace.Text = if on then "🔁 ON" else "🔁 AUTO"
+	setButtonColor(autoFace, if on then C.buy else C.nav)
+	if on then
+		UI.toast("🔁 Auto-roll ON · move or jump to stop", "good", true)
+	elseif why then
+		UI.toast(why, "warn", true)
+	end
+end
 
 -- Side menu -----------------------------------------------------------------
 local menu = new("Frame", {
@@ -774,7 +796,7 @@ renderers.Zones = function()
 		local f = card(i)
 		local unlocked = state.Zones[tostring(i)] == true
 		label({ Parent = f, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -200, 0, 36), Text = (if unlocked then "📍 " else "🔒 ") .. zone.Name, TextColor3 = zone.Color, TextXAlignment = Enum.TextXAlignment.Left })
-		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   ⚠️ Avalanche zone (big balls flatten small ones)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   ⚔️ Avalanche zone (opt in from ⚙️ Settings)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
 		if unlocked then
 			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 54), Text = "Teleport" }, C.nav, function()
 				act("teleport", i)
@@ -915,6 +937,53 @@ end
 -- second (rebuilding it destroyed the CLAIM button under the player's finger).
 local rewardsRefs: any = nil
 local todayStroke: UIStroke? = nil
+
+-- Daily quests --------------------------------------------------------------------
+local function questsReady(): number
+	local n = 0
+	if state and state.Quests then
+		for _, q in state.Quests.List do
+			if not q.Claimed and q.Progress >= q.Goal then
+				n += 1
+			end
+		end
+	end
+	return n
+end
+-- Changes whenever a quest becomes claimable or claimed (or the day rolls over): then the card rebuilds.
+local function questKey(s: any): string
+	if not s or not s.Quests then
+		return ""
+	end
+	local k = { tostring(s.Quests.Day) }
+	for _, q in s.Quests.List do
+		table.insert(k, if q.Claimed then "c" elseif q.Progress >= q.Goal then "r" else "p")
+	end
+	return table.concat(k, "")
+end
+local function questCoins(): number
+	if not state then
+		return 0
+	end
+	return math.floor(Formulas.capacity(state.Levels.Capacity) * Config.QuestReward * Formulas.rebirthMult(state.Rebirths))
+end
+local function updateQuestBars()
+	local r = rewardsRefs
+	if not r or not r.quests or not state or not state.Quests then
+		return
+	end
+	for _, q in state.Quests.List do
+		local ref = r.quests[q.Id]
+		if ref and ref.fill.Parent then
+			ref.fill.Size = UDim2.fromScale(math.clamp(q.Progress / q.Goal, 0, 1), 1)
+			ref.text.Text = Format.short(math.min(q.Progress, q.Goal)) .. " / " .. Format.short(q.Goal)
+		end
+	end
+	if r.questReset and r.questReset.Parent then
+		r.questReset.Text = "New quests in " .. Format.time(math.max(0, state.Quests.Resets - serverNow()))
+	end
+end
+
 local function updateRewardsTimers()
 	local r = rewardsRefs
 	if not r or not state or not r.daily.Parent then
@@ -927,6 +996,7 @@ local function updateRewardsTimers()
 		rerender()
 		return
 	end
+	updateQuestBars()
 	r.daily.Text = if wantReady then "🎁 CLAIM DAY " .. (state.DailyDay % #Config.Daily.Rewards + 1) else "⏳ " .. Format.time(w)
 	setButtonColor(r.daily, if wantReady then C.buy else C.cant)
 	local elapsed = giftElapsedNow()
@@ -950,6 +1020,35 @@ renderers.Rewards = function()
 	local nextDay = state.DailyDay % n + 1
 	-- After day 7 a new cycle starts: once it's claimable, show the row empty again.
 	local claimedUpTo = if nextDay == 1 and w <= 0 then 0 else state.DailyDay
+	local questRefs = {}
+	local questResetLabel: TextLabel? = nil
+	if state.Quests then
+		local list = state.Quests.List
+		local qc = card(0, 52 + #list * 62)
+		label({ Parent = qc, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 0, 30), Text = "📜 Daily Quests", TextXAlignment = Enum.TextXAlignment.Left })
+		questResetLabel = label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.new(0.45, -14, 0, 22), Text = "", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
+		local coins = Format.short(questCoins())
+		for i, q in list do
+			local y = 44 + (i - 1) * 62
+			local done = q.Progress >= q.Goal
+			label({ Parent = qc, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -200, 0, 26), Text = q.Icon .. " " .. q.Text, TextXAlignment = Enum.TextXAlignment.Left })
+			local bg = new("Frame", { Parent = qc, Position = UDim2.fromOffset(14, y + 30), Size = UDim2.new(1, -200, 0, 20), BackgroundColor3 = C.dark }, { corner(8) })
+			local fill = new("Frame", { Parent = bg, Size = UDim2.fromScale(math.clamp(q.Progress / q.Goal, 0, 1), 1), BackgroundColor3 = if done then C.buy else C.ice }, { corner(8) })
+			local text = label({ Parent = bg, Size = UDim2.fromScale(1, 1), Text = "", ZIndex = 3 })
+			questRefs[q.Id] = { fill = fill, text = text }
+			if q.Claimed then
+				label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 6), Size = UDim2.fromOffset(160, 40), Text = "Claimed ✅", TextColor3 = C.green })
+			else
+				local id = q.Id
+				button({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 2), Size = UDim2.fromOffset(160, 50), Text = if done then "CLAIM 💰" .. coins else "💰 " .. coins }, if done then C.buy else C.cant, function()
+					if act("quest", id) then
+						rerender()
+					end
+				end)
+			end
+		end
+	end
+
 	local daily = card(1, 200)
 	label({ Parent = daily, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), Text = "📅 Daily Streak (missed days never reset it!)" })
 	local row = new("Frame", { Parent = daily, Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 78), BackgroundTransparency = 1 }, {
@@ -985,7 +1084,8 @@ renderers.Rewards = function()
 	local dailyFace = button({ Parent = daily, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 134), Size = UDim2.fromOffset(260, 54), Text = if w > 0 then "⏳ " .. Format.time(w) else "🎁 CLAIM DAY " .. nextDay }, if w > 0 then C.cant else C.buy, function()
 		act("daily")
 	end)
-	rewardsRefs = { daily = dailyFace, dailyReady = w <= 0, gifts = {} }
+	rewardsRefs = { daily = dailyFace, dailyReady = w <= 0, gifts = {}, quests = questRefs, questReset = questResetLabel }
+	updateQuestBars()
 
 	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 32), Text = "⏱️ Playtime Gifts (this session)" })
 	local elapsed = giftElapsedNow()
@@ -1189,6 +1289,17 @@ renderers.Settings = function()
 			rerender()
 		end)
 	end
+	-- Avalanche (PvP) is opt-in and saved on the server.
+	local pvpOn = state ~= nil and state.PvP == true
+	local f = card(#rows + 1, 96)
+	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = "⚔️ Avalanche mode", TextXAlignment = Enum.TextXAlignment.Left })
+	label({ Parent = f, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -200, 0, 32), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit, but bigger balls can flatten you", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
+	button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 52), Text = if pvpOn then "ON" else "OFF" }, if pvpOn then C.buy else C.cant, function()
+		if act("pvp", not pvpOn) then
+			state.PvP = not pvpOn
+			rerender()
+		end
+	end)
 end
 
 -- Coin fly (P0-4) -----------------------------------------------------------------
@@ -1915,7 +2026,10 @@ local function onState(s: any)
 	-- Rewards only rebuilds when the daily changes (its timers update in place).
 	local changed
 	if openName == "Rewards" then
-		changed = first or s.LastDaily ~= prev.LastDaily or s.DailyDay ~= prev.DailyDay
+		changed = first or s.LastDaily ~= prev.LastDaily or s.DailyDay ~= prev.DailyDay or questKey(s) ~= questKey(prev)
+		if not changed then
+			updateQuestBars()
+		end
 	else
 		changed = first or s.Coins ~= prev.Coins or s.Rebirths ~= prev.Rebirths or s.Skin ~= prev.Skin or s.LastDaily ~= prev.LastDaily or s.BoostEnds ~= prev.BoostEnds or s.Tutorial ~= prev.Tutorial
 	end
@@ -1985,9 +2099,10 @@ local function frame()
 	else
 		local p = ReplicatedStorage:GetAttribute("SpiritPoints") or 0
 		local g = ReplicatedStorage:GetAttribute("SpiritGoal") or 30
-		spiritTitle.Text = "⛄ Fill the Giant Snowman → x" .. Config.Snowman.BlizzardMult .. " Blizzard"
+		local you = player:GetAttribute("SpiritMine") or 0
+		spiritTitle.Text = "⛄ Team Spirit · sell +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
 		spiritFill.Size = UDim2.fromScale(math.clamp(p / g, 0, 1), 1)
-		spiritText.Text = "Sells " .. math.floor(p) .. " / " .. g
+		spiritText.Text = string.format("%g / %d  ·  you +%g", math.floor(p * 10 + 0.5) / 10, g, math.floor(you * 10 + 0.5) / 10)
 		spiritFill.BackgroundColor3 = C.ice
 		local frac = if g > 0 then p / g else 0
 		if frac >= (UIC.SnowmanAlmostAwake or 0.8) and frac < 1 and not spiritWarned then
@@ -2039,7 +2154,7 @@ local function frame()
 		zoneLabel.Text = "🏠 Snowy Village: head forward into the Meadow!"
 	else
 		local zone = Config.Zones[z]
-		zoneLabel.Text = "📍 " .. zone.Name .. "  x" .. Format.short(zone.Mult) .. " ❄️" .. (if zone.PvP then "  ⚠️ AVALANCHE ZONE" else "")
+		zoneLabel.Text = "📍 " .. zone.Name .. "  x" .. Format.short(zone.Mult) .. " ❄️" .. (if not zone.PvP then "" elseif state.PvP then "  ⚔️ AVALANCHE ON" else "  🛡️ Avalanche off")
 	end
 
 	-- Hints / tutorial
@@ -2078,7 +2193,7 @@ local function frame()
 	badges.Buddies.Visible = state.Buddies ~= nil and state.Buddies.Ready > 0
 	local ready, nextLeft = readyGifts()
 	local dw = dailyWait()
-	badges.Rewards.Visible = dw <= 0 or ready > 0
+	badges.Rewards.Visible = dw <= 0 or ready > 0 or questsReady() > 0
 	local gift = rail.Gift
 	local giftText = if ready > 0 then "CLAIM!" elseif nextLeft then Format.time(nextLeft) else "DONE"
 	if gift.sub.Text ~= giftText then
@@ -2095,7 +2210,7 @@ local function frame()
 	if daily.sub.Text ~= dailyText then
 		daily.sub.Text = dailyText
 	end
-	daily.badge.Visible = dw <= 0
+	daily.badge.Visible = dw <= 0 or questsReady() > 0
 	daily.wobble = dw <= 0
 	if not daily.wobble then
 		daily.holder.Rotation = 0

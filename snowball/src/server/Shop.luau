@@ -8,6 +8,7 @@ local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
 local Buddies = require(script.Parent.Buddies)
+local Quests = require(script.Parent.Quests)
 local Codes = require(script.Parent.Codes)
 local Remotes = require(script.Parent.Remotes)
 local Gameplay = require(script.Parent.Gameplay)
@@ -17,6 +18,7 @@ local Shop = {}
 local joinTime: { [Player]: number } = {}
 local claimedGifts: { [Player]: { [number]: boolean } } = {}
 local rate: { [Player]: { t: number, n: number } } = {}
+local pvpToggled: { [Player]: number } = {}
 
 local function grantCoinsAndBoost(player: Player, data: any, reward: any): string
 	local parts = {}
@@ -66,6 +68,14 @@ actions.unequipBuddy = function(player, data, id)
 	local ok, message = Buddies.setEquipped(player, data, id, false)
 	if ok then Gameplay.markDirty(player) end
 	return ok, message
+end
+
+actions.quest = function(player, data, id)
+	local ok, message = Quests.claim(data, id)
+	if not ok then
+		return false, message
+	end
+	return true, "Quest reward: " .. grantCoinsAndBoost(player, data, { Coins = Config.QuestReward })
 end
 
 actions.upgrade = function(player, data, name)
@@ -236,6 +246,22 @@ actions.settings = function(player, data, s)
 	return true
 end
 
+actions.pvp = function(player, data, on)
+	if type(on) ~= "boolean" or on == data.PvP then
+		return false
+	end
+	local wait = Config.PvP.ToggleCooldown - (os.clock() - (pvpToggled[player] or -math.huge))
+	if wait > 0 then
+		return false, "You can switch Avalanche mode again in " .. math.ceil(wait) .. "s"
+	end
+	pvpToggled[player] = os.clock()
+	data.PvP = on
+	Gameplay.markDirty(player)
+	return true, if on
+		then "⚔️ Avalanche ON: +" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Avalanche zones. Big balls can flatten you!"
+		else "🛡️ Avalanche OFF: nobody can flatten you, and you can't flatten anyone"
+end
+
 actions.giftTimes = function(player, data)
 	local claimed = {}
 	for i in claimedGifts[player] do
@@ -253,6 +279,7 @@ function Shop.onLeave(player: Player)
 	joinTime[player] = nil
 	claimedGifts[player] = nil
 	rate[player] = nil
+	pvpToggled[player] = nil
 end
 
 function Shop.init()

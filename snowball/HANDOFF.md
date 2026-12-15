@@ -30,6 +30,17 @@ If `docs/art-direction-v2.md` or `docs/mechanics-v2.md` doesn't exist or is unfi
 
 ## To-do list, in order
 
+### Status as of Dec 15
+- **Done (ChatGPT session):** A1 screenshots, A2 reviewed Studio meshes in `map/Map.rbxm`, A3 textured ball with clumps and powder trails, A4 per-zone lighting and sky, A5 pooled shards and an impact punch, A6 animated Giant Snowman, B7 Snow Buddies.
+- **Done (Claude session):**
+  - B8 daily quests (`src/server/Quests.luau`, a card in 🎁 Rewards, test `tools/test/quests.luau`) and the Auto-roll toggle (`src/client/AutoRoll.luau`, left of the snow bar).
+  - B9 Team Spirit: counted in fifths, shows "you +X", and re-checks the goal when someone leaves.
+  - B10 pacing: first-fill boost ×1.2; the sim gives first sell 29 s, Pine 5.8 min, rebirth 34.7 min.
+  - C11 props are crushed per player.
+  - C12 Avalanche is opt-in from ⚙️ Settings (+15% snow in Glacier/Summit when on; 30 s toggle cooldown).
+  - C13 remote trails are halved and culled (A3); Max Players is still an owner setting.
+- **Still open:** D (Studio playtest of everything above), E (real gameplay clips), then audit items F2, R2, R4, R6, R7.
+
 ### A. The game looks old: visual quality pass (highest priority)
 1. **Look first.** Playtest and screenshot the hub, the Meadow, a smash, Pine Forest, the HUD with a menu open, and the Glacier. Save the shots to `snowball/screenshots/`. Compare them with the trending simulators (Grow a Garden, Steal a Brainrot, Snipe For Animals, Throw An Egg Into Space, Chop a Tree and Grow an Egg, Grow Wings!).
 2. **Swap primitive props for real meshes.** The map is generated from Parts by `tools/buildmap.luau`. Insert free Creator Store models (snowy pines, cabins, fences, rocks, snowmen, lamps) and replace the props. **Every prop model must keep** the attributes `Req` and `Radius`, plus a `PrimaryPart` named `Root`; the server reads those (`Gameplay.luau` props table, the `Crushed` attribute; `Balls.luau` hides crushed props). Keep the gate walls, prompts, sell pads, spawns and leaderboard names exactly as they are. After the swap, the map lives in Studio rather than in the Lune script: export it (`Map.rbxm`) back into `snowball/map/` so Rojo keeps it, and note in the README that `buildmap.luau` is now only the original layout.

@@ -9,7 +9,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Event = {}
 Event.onStart = nil :: ((duration: number) -> ())?
 
+-- Points are kept in whole fifths so five smashes (0.2 each) always make exactly one sell.
+local FIFTHS = 5
 local points = 0
+local mine: { [Player]: number } = {} -- each player's fifths this round
 local blizzardStart = 0
 local blizzardEnd = 0
 local awakenings = 0
@@ -18,8 +21,12 @@ local function goal(): number
 	return math.floor(Config.Snowman.BaseGoal + Config.Snowman.GoalPerPlayer * #Players:GetPlayers())
 end
 
+local function publishMine(player: Player)
+	player:SetAttribute("SpiritMine", (mine[player] or 0) / FIFTHS)
+end
+
 local function publish()
-	ReplicatedStorage:SetAttribute("SpiritPoints", math.floor(points))
+	ReplicatedStorage:SetAttribute("SpiritPoints", points / FIFTHS)
 	ReplicatedStorage:SetAttribute("SpiritGoal", goal())
 	ReplicatedStorage:SetAttribute("BlizzardStart", blizzardStart)
 	ReplicatedStorage:SetAttribute("BlizzardEnd", blizzardEnd)
@@ -58,6 +65,10 @@ function Event.start(duration: number?)
 	end
 	blizzardEnd = math.max(blizzardEnd, now) + dur
 	points = 0
+	for player in mine do
+		mine[player] = 0
+		publishMine(player)
+	end
 	awakenings += 1
 	publish()
 	setAwake(true)
@@ -76,12 +87,17 @@ function Event.start(duration: number?)
 	end)
 end
 
-function Event.add(n: number)
+function Event.add(n: number, player: Player?)
 	if Event.active() then
 		return
 	end
-	points += n
-	if points >= goal() then
+	local units = math.floor(n * FIFTHS + 0.5)
+	points += units
+	if player then
+		mine[player] = (mine[player] or 0) + units
+		publishMine(player)
+	end
+	if points >= goal() * FIFTHS then
 		Event.start()
 	else
 		publish()
@@ -91,8 +107,16 @@ end
 function Event.init()
 	setAwake(false)
 	Players.PlayerAdded:Connect(publish)
-	Players.PlayerRemoving:Connect(function()
-		task.defer(publish)
+	Players.PlayerRemoving:Connect(function(player)
+		mine[player] = nil
+		task.defer(function()
+			-- The goal shrinks when someone leaves: the remaining players may already have enough.
+			if not Event.active() and points >= goal() * FIFTHS and #Players:GetPlayers() > 0 then
+				Event.start()
+			else
+				publish()
+			end
+		end)
 	end)
 	publish()
 end
