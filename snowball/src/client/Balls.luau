@@ -12,39 +12,104 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local player = Players.LocalPlayer
 local Balls = {}
 
-local angles: { [BasePart]: number } = {}
+local lowGraphics = false
+local visuals = {}
 Balls.zones = {} :: { [string]: boolean }
 
-local function ownerRoot(ball: BasePart): BasePart?
-	local weld = ball:FindFirstChild("BallWeld") :: Weld?
-	return weld and weld.Part0
-end
-
--- Each ball kicks up a little snow behind it while it rolls (client-only, cheap).
-local trails: { [BasePart]: ParticleEmitter } = {}
-local lowGfxTrails = false
-local function trailFor(ball: BasePart): ParticleEmitter
-	local e = trails[ball]
-	if e and e.Parent then
-		return e
-	end
+-- Powder is emitted against the direction of travel at the contact patch.
+-- The attachment is world-oriented so it never rotates into the ground.
+local function makeTrail(ball: BasePart)
 	local att = Instance.new("Attachment")
 	att.Name = "TrailAttachment"
 	att.Parent = ball
-	e = Instance.new("ParticleEmitter")
+	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(Color3.fromRGB(250, 253, 255))
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
-	e.Lifetime = NumberRange.new(0.5, 0.9)
-	e.Speed = NumberRange.new(2, 6)
-	e.SpreadAngle = Vector2.new(60, 60)
-	e.EmissionDirection = Enum.NormalId.Top
-	e.Acceleration = Vector3.new(0, -6, 0)
-	e.LightInfluence = 0.8
+	e.Color = ColorSequence.new(Color3.fromRGB(202, 230, 255), Color3.new(1, 1, 1))
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(0.4, 0.67),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(0.32, 0.58)
+	e.Speed = NumberRange.new(5, 10)
+	e.SpreadAngle = Vector2.new(20, 55)
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Acceleration = Vector3.new(0, -18, 0)
+	e.LightInfluence = 0.65
 	e.Rate = 0
 	e.Parent = att
-	trails[ball] = e
 	return e
+end
+
+local function updateTrail(ball, fx, mine, velocity)
+	local speed = velocity.Magnitude
+	local close = mine or (not lowGraphics and (Workspace.CurrentCamera.CFrame.Position - ball.Position).Magnitude <= 150)
+	if speed < Config.MinRollSpeed or not close then
+		if fx.trail and fx.trail.Rate > 0 then
+			fx.trail.Rate = 0
+		end
+		return
+	end
+	local trail = fx.trail or makeTrail(ball)
+	fx.trail = trail
+	-- Ignore the local punch tween for particle sizing.
+	local diameter = ball:GetAttribute("Diameter") or ball.Size.X
+	if diameter ~= fx.diameter then
+		fx.diameter = diameter
+		local width = math.clamp(diameter * 0.21, 0.65, 3)
+		trail.Size = NumberSequence.new(width, width * 2)
+	end
+	local rate = math.round(math.clamp(speed, 5, 24) * (if lowGraphics then 0.3 elseif mine then 1 else 0.5))
+	if trail.Rate ~= rate then
+		trail.Rate = rate
+	end
+	local back = -velocity.Unit
+	local origin = ball.Position + back * math.min(diameter * 0.19, 4) - Vector3.yAxis * (diameter * 0.5 - 0.3)
+	trail.Parent.WorldCFrame = CFrame.lookAt(origin, origin + back + Vector3.yAxis * 0.7)
+end
+
+-- A small local pool rides the visible surface. Anchored cosmetic parts have
+-- no joints, network ownership or influence on the character's assembly.
+local function makeClump(ball, index)
+	local y = (index * 0.618034 % 1) * 2 - 1
+	local r = math.sqrt(1 - y * y)
+	local angle = index * 2.16
+	local offset = Vector3.new(math.cos(angle) * r, y, math.sin(angle) * r)
+	local ice = index % 4 == 0
+	local part = Instance.new("Part")
+	part.Name = if ice then "IceChip" else "SnowClump"
+	part.Shape = if ice then Enum.PartType.Block else Enum.PartType.Ball
+	part.Anchored = true
+	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+	part.CastShadow = false
+	part.Material = if ice then Enum.Material.SmoothPlastic else Enum.Material.Snow
+	part.Color = if ice then Color3.fromRGB(157, 212, 246) else Color3.fromRGB(225, 242, 255)
+	part.Parent = ball
+	local k = 0.085 + (index % 3) * 0.022
+	return { part = part, offset = offset, size = (if ice then Vector3.new(1, 0.58, 0.65) else Vector3.one) * k }
+end
+
+local function dressBall(ball, fx)
+	local d = ball.Size.X
+	local count = if lowGraphics then 0 else math.clamp(math.floor(d * 1.25), 3, 14)
+	local changed = fx.size ~= d or fx.count ~= count
+	if changed then
+		fx.count, fx.size = count, d
+		for i = #fx.clumps + 1, count do
+			fx.clumps[i] = makeClump(ball, i)
+		end
+		for i, v in fx.clumps do
+			v.part.Transparency = if i <= count then 0 else 1
+			if i <= count then
+				v.part.Size = v.size * d
+			end
+		end
+	end
+	local cf = ball.CFrame
+	for i = 1, count do
+		local v = fx.clumps[i]
+		v.part.CFrame = cf * CFrame.new(v.offset * (d * 0.476))
+	end
 end
 
 local function rollAll(dt: number)
@@ -54,33 +119,33 @@ local function rollAll(dt: number)
 	end
 	local t = os.clock()
 	for _, ball in folder:GetChildren() do
-		if ball:IsA("BasePart") then
-			local root = ownerRoot(ball)
-			local weld = ball:FindFirstChild("BallWeld") :: Weld?
-			if root and weld then
-				local v = root.AssemblyLinearVelocity
-				local forward = v:Dot(root.CFrame.LookVector)
-				local r = math.max(ball.Size.X / 2, 0.5)
-				local a = (angles[ball] or 0) - forward * dt / r
-				angles[ball] = a
-				weld.C1 = CFrame.Angles(a, 0, 0)
-				local trail = trailFor(ball)
-				local att = trail.Parent :: Attachment
-				local speed = math.abs(forward)
-				att.WorldPosition = ball.Position - Vector3.new(0, ball.Size.Y / 2 - 0.3, 0)
-				trail.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.clamp(r * 0.35, 0.6, 8)), NumberSequenceKeypoint.new(1, math.clamp(r * 0.8, 1.2, 16)) })
-				trail.Rate = if speed > 3 then math.clamp(speed * 0.8, 4, 22) * (if lowGfxTrails then 0.3 else 1) else 0
-				if ball:GetAttribute("Skin") == "Rainbow" then
-					ball.Color = Color3.fromHSV((t * 0.25 + ball.Size.X * 0.01) % 1, 0.75, 1)
-				end
-			end
+		if not ball:IsA("BasePart") then continue end
+		local weld = ball:FindFirstChild("BallWeld") :: Weld?
+		local root = weld and weld.Part0
+		if not weld or not root then continue end
+		local mine = ball.Name == player.Name
+		local fx = visuals[ball]
+		if not fx then
+			fx = { angle = 0, clumps = {} }
+			visuals[ball] = fx
+		end
+		local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		local forward = v:Dot(root.CFrame.LookVector)
+		if math.abs(forward) > 0.05 then
+			-- C1 rotates inversely to the ball. Positive travel rolls toward local -Z.
+			fx.angle = (fx.angle + forward * dt / math.max(ball.Size.X / 2, 0.5)) % (2 * math.pi)
+			weld.C1 = CFrame.Angles(fx.angle, 0, 0)
+		end
+		updateTrail(ball, fx, mine, v)
+		if mine then
+			dressBall(ball, fx)
+		end
+		if ball:GetAttribute("Skin") == "Rainbow" then
+			ball.Color = Color3.fromHSV((t * 0.25 + ball.Size.X * 0.01) % 1, 0.75, 1)
 		end
 	end
-	for ball in angles do
-		if not ball.Parent then
-			angles[ball] = nil
-			trails[ball] = nil
-		end
+	for ball in visuals do
+		if not ball.Parent then visuals[ball] = nil end
 	end
 end
 
@@ -91,8 +156,19 @@ local function myDiameter(): number
 end
 
 local currentZoom = 0
-local function updateCamera()
+local function updateCamera(dt: number)
 	local d = myDiameter()
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		-- The tiny ball is otherwise behind the avatar from the spawn camera.
+		local offset = Vector3.new(2.8, 1.8, 0) * math.clamp((8 - d) / 5, 0, 1)
+		if (hum.CameraOffset - offset).Magnitude > 0.01 then
+			hum.CameraOffset = hum.CameraOffset:Lerp(offset, 1 - math.exp(-dt * 9))
+		elseif hum.CameraOffset ~= offset then
+			hum.CameraOffset = offset
+		end
+	end
 	local want = math.clamp(d * 1.15 + 6, 10, 380)
 	if math.abs(want - currentZoom) > 0.5 then
 		currentZoom = want
@@ -101,7 +177,6 @@ local function updateCamera()
 	end
 end
 
-local lowGraphics = false
 local snowEmitter: ParticleEmitter? = nil
 local function snowRate(): number
 	local blizzard = (ReplicatedStorage:GetAttribute("BlizzardEnd") or 0) > Workspace:GetServerTimeNow()
@@ -113,7 +188,6 @@ local refreshLabelDistance: () -> () = function() end
 function Balls.setLowGraphics(on: boolean)
 	lowGraphics = on
 	refreshLabelDistance()
-	lowGfxTrails = on
 	if snowEmitter then
 		snowEmitter.Rate = snowRate()
 	end
@@ -381,7 +455,7 @@ end
 function Balls.init()
 	RunService.RenderStepped:Connect(function(dt)
 		rollAll(dt)
-		updateCamera()
+		updateCamera(dt)
 	end)
 	snowfall()
 	task.spawn(watchProps)

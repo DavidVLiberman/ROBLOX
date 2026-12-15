@@ -117,6 +117,7 @@ function Gameplay.applySkin(player: Player)
 	local skin = skinById(data.Skin)
 	b.part.Color = skin.Color
 	b.part.Material = skin.Material
+	b.part.MaterialVariant = if skin.Id == "Classic" then "PackedPowder" else ""
 	b.part.Transparency = if skin.Id == "Frost" then 0.15 else 0
 	b.part:SetAttribute("Skin", skin.Id)
 end

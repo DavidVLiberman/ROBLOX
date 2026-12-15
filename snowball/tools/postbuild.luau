@@ -5,6 +5,17 @@ local fs = require("@lune/fs")
 local Instance, Color3, Enum = roblox.Instance, roblox.Color3, roblox.Enum
 
 local game = roblox.deserializePlace(fs.readFile("SnowballSmash.rbxl"))
+-- Roblox's published Part snow maps, tiled more finely on the rolling ball.
+-- This variant leaves the terrain and the other six skins untouched.
+local powder = Instance.new("MaterialVariant")
+powder.Name = "PackedPowder"
+powder.BaseMaterial = Enum.Material.Snow
+powder.ColorMap = "rbxassetid://9920620284"
+powder.NormalMap = "rbxassetid://9439632006"
+powder.RoughnessMap = "rbxassetid://9439632145"
+powder.StudsPerTile = 4
+powder.Parent = game:GetService("MaterialService")
+
 local L = game:GetService("Lighting")
 L.Technology = Enum.Technology.ShadowMap -- crisp sun shadows, much cheaper than Future
 L.GlobalShadows = true
