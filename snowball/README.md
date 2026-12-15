@@ -59,7 +59,9 @@ All game code lives in `src/` as plain `.luau` files, so you (or Claude) can edi
 2. Install Rojo 7.6 on your computer (`brew install rojo`, or download it from github.com/rojo-rbx/rojo/releases).
 3. In this folder, run `rojo serve`, then in Studio click **Rojo → Connect**.
 
-To rebuild everything yourself (sounds → map → place file → baked lighting → checks): `tools/build.sh`.
+Run `SKIP_SFX=1 tools/build.sh` to rebuild with existing audio. The authoritative Studio export is `map/Map.rbxm`. Export Workspace.Map as that model before rebuilding. The old `tools/buildmap.luau` produces only the original layout in `map/OriginalLayout.rbxm`.
+
+The build checks the source map and rebuilt place against `tools/test/mapSafety.luau`. Only six reviewed mesh and texture combinations are accepted. Inspect future imports in isolation, discard their wrappers, check every descendant and update the allowlist only after review. Preserve the invisible PrimaryPart named Root and the original Req and Radius on each smashable.
 
 ## Performance notes
 

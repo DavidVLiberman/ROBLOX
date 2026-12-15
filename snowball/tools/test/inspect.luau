@@ -18,22 +18,31 @@ for _, p in { "Workspace.Map.Hub.GiantSnowman.Head", "Workspace.Map.Hub.Leaderbo
 	"ReplicatedStorage.Shared.Config", "StarterPlayer.StarterPlayerScripts.Client.Main", "StarterPlayer.StarterPlayerScripts.Client.UI" } do
 	need(p)
 end
+local audit = require("./mapSafety")
+local models = roblox.deserializeModel(fs.readFile("map/Map.rbxm"))
+assert(#models == 1)
+audit(models[1])
+audit(map)
+local total = 0
 for k = 1, 5 do
 	need("Workspace.Map.Spawns.Zone" .. k)
 	local zone = need("Workspace.Map.Props.Zone" .. k)
 	local n = 0
 	for _, m in zone:GetChildren() do
-		assert(m:GetAttribute("Req") and m:GetAttribute("Radius") and m.PrimaryPart, "bad prop " .. m.Name)
+		assert(m:GetAttribute("Req") and m:GetAttribute("Radius") and m.PrimaryPart and m.PrimaryPart == m:FindFirstChild("Root"), "bad prop " .. m.Name)
 		n += 1
+		total += 1
 	end
 	local gate = need("Workspace.Map.Gates.Gate" .. k)
 	assert(gate:GetAttribute("Zone") == k)
+	if k > 1 then assert(gate:FindFirstChild("Wall") and gate:FindFirstChild("PromptPart")) end
 	print(("zone %d: %d props, wall=%s"):format(k, n, tostring(gate:FindFirstChild("Wall") ~= nil)))
 end
 local pads = 0
 for _, d in map:GetDescendants() do
 	if d.Name == "SellPad" then pads += 1 end
 end
+assert(total == 163 and pads == 11)
 print("sell pads:", pads)
 print("script classes:", need("ServerScriptService.Server.Main").ClassName, need("StarterPlayer.StarterPlayerScripts.Client.Main").ClassName, need("ServerScriptService.Server.Data").ClassName)
 print("OK")

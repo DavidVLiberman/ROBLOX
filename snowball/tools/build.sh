@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 LUNE=${LUNE:-lune}; ROJO=${ROJO:-rojo}
 [ "${SKIP_SFX:-0}" = 1 ] || python3 tools/sfx/make_sfx.py
-$LUNE run tools/buildmap.luau
+# The Studio map is authoritative. Never overwrite it with the old generator.
 $ROJO build default.project.json -o SnowballSmash.rbxl
 $LUNE run tools/postbuild.luau
 $LUNE run tools/test/inspect.luau

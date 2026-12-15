@@ -1,4 +1,4 @@
--- Generates map/Map.rbxm (the whole world) with Lune: `lune run tools/buildmap.luau`
+-- Generates map/OriginalLayout.rbxm (the whole world) with Lune: `lune run tools/buildmap.luau`
 -- Zones run along +Z: zone k covers z = (k-1)*240 .. k*240. The hub village sits at z < 0.
 local roblox = require("@lune/roblox")
 local fs = require("@lune/fs")
@@ -755,7 +755,7 @@ end
 print("shadow casters:", shadows)
 
 local bytes = roblox.serializeModel({ map })
-fs.writeFile("map/Map.rbxm", bytes)
+fs.writeFile("map/OriginalLayout.rbxm", bytes)
 local count = 0
 for _, d in map:GetDescendants() do
 	if d:IsA("BasePart") then
