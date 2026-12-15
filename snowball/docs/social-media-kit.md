@@ -338,28 +338,31 @@ SNOWDAY  – 2× snow, 15 min      (exp. Jan 3)
 
 Roblox's official guidance: descriptions are capped at about **1,000 characters** (one forum report says to stay under ~980). The description is written mainly for SEO on external search engines. Tags/hashtags in the description are *not* used for ranking and waste characters. Controls belong in the game, not in the description [S17][S18]. The title limit is reportedly 50 characters (third-party, unverified) [S19].
 
-**Title (≤ 50 chars):** `Snowball Smash ❄️ [RELEASE]`
-Later swaps: `[❄️ HOLIDAY] Snowball Smash`, `[🎆 NEW YEAR] Snowball Smash`. Keep "Snowball Smash" constant so search history and links don't break.
+**Title (≤ 50 chars):** `Snowball Smash ❄️ [RELEASE]` (or `[RELEASE] Snowball Smash ❄️`; the Dec 2026 charts use both front and trailing tags)
+Later swaps: `[❄️ HOLIDAY] Snowball Smash`, `[🎆 NEW YEAR] Snowball Smash`, then `[UPD 1]`, `[UPD 2]`… for each update (every trending simulator in Dec 2026 updates every 1–3 days). **Never rename the core "Snowball Smash".** It stands out from roughly 30 near-empty "Roll/Grow a Snowball" clones, and players who find us by **searching the name** earn us Creator Rewards audience-expansion payouts ([research-v2-growth.md](research-v2-growth.md) §0, §4).
 
-**Description (~860 characters; check the count before pasting):**
+**Description (the format the Dec 2026 hit simulators use: hook line, "How to Play:" emoji list, active codes; stay under ~980 characters):**
 
 ```
-Roll a tiny snowball into a MOUNTAIN and smash everything in your path in Snowball Smash, the winter snowball simulator on Roblox!
+❄️ Roll a tiny snowball into a MOUNTAIN and SMASH everything!
 
-❄️ ROLL & GROW: Roll through fresh snow to make your snowball bigger and bigger.
-💥 SMASH: Flatten fences, trees, cabins, snowmen, and smaller players' snowballs.
-🪙 SELL & UPGRADE: Sell your snow for coins and buy faster, stronger upgrades.
-🏔️ EXPLORE 5 ZONES: Meadow, Pine Forest, Frozen Lake, Glacier, and the Summit. Unlock each zone with coins, and bring a bigger snowball to smash bigger things.
-🔁 REBIRTH: Start over with permanent multipliers.
-☃️ GIANT SNOWMAN: Work with the whole server to fill the Giant Snowman and watch it come to life!
+How to Play:
+❄️ Roll through snow to grow your snowball
+💥 Smash fences, trees, cabins and smaller snowballs
+🪙 Sell your snow for coins and buy upgrades
+🏔️ Unlock 5 zones, from the Meadow to the Summit
+🔁 Rebirth for permanent multipliers
+☃️ Fill the Giant Snowman with your server to start a ×3 Blizzard!
 
-🎁 CODES: RELEASE • SNOWDAY
-More codes at like and favorite milestones. Join our community for new codes and updates!
+🎁 ACTIVE CODES
+・RELEASE
 
 Favorite the game to keep up with winter updates. How big can YOUR snowball get?
 ```
 
-Keywords covered naturally: snowball, simulator, winter, snow, smash, Roblox, codes. Update the CODES line whenever codes change, because it's the text Google will index.
+Add `👫 Play with friends: +10% snow for each friend in your server (up to +30%)!` (this is live in the game now). Add this line **only once it's true**: `📱 Supports Mobile, Tablet and Desktop` (list only the platforms enabled). **Never lead with codes, likes or Robux.** Roblox gives less exposure to metadata that "leads with giveaways". **Never list `SMASH` or `FLAKE` here**: they're tracking codes for short-form video only (see the post-queue rules).
+
+Keywords covered naturally: snowball, winter, snow, smash, Roblox, codes. Update the CODES line whenever codes change, because it's the text Google will index.
 
 **Update log template (Discord #update-log + in-game "What's new" panel):**
 
@@ -386,9 +389,15 @@ Keywords covered naturally: snowball, simulator, winter, snow, smash, Roblox, co
 
 Roblox uses thumbnail personalization to show each thumbnail to random user groups and optimize for play-through rate. In Roblox's testing, games averaged +8.5% qualified play-through rate (some saw +50%). Roblox staff advise keeping your best performer in every test and not restarting tests daily [S20][S21]. Official guidance favors showing real in-game mechanics, assets and gameplay [S20]. **Upload 3–5 thumbnails at launch** and add new variants with holiday updates. A thumbnail that matches the game cuts first-play bounce, which RFY now ranks on [S1].
 
+**Thumbnail order matters:** since March 2026, **Roblox Search shows the first 16:9 thumbnail** instead of the icon. Keep **Thumbnail 1 ("Scale") first**. The icon still shows on Charts and the Continue row.
+
+**Gameplay video:** upload a 30–60 s real-gameplay video in Creator Hub → Place settings → **Videos**. Since Jul 29, 2026 it autoplays on Recommended For You; Roblox reports up to +39% playtime from RFY. It's rejected for voiceover, narration, music with lyrics, promo text, cinematic or dramatized footage, or anything not in the game.
+
 Common rules for all briefs: bright and high contrast; one clear focal point; readable at phone size (icons show tiny); characters use a generic blocky Roblox-style avatar (no real people, no trademarked characters); 1–3 words of text max on thumbnails, **no text on the icon**; and it must depict things actually in the game.
 
 ### Icon (512×512)
+- **What the Dec 2026 hit simulators' icons do:** bright blue-sky or snow background; a blocky avatar **doing the verb** with a visible excited face; the core object large; often **an arrow showing the transformation** (tree → egg, tiny → huge wings); **Santa hats and snow in December** (5 of 8 trending icons); **no text** (7 of 8). Make sure ours can't be mistaken for the clones' plain white ball on blue. **Flake's eyes and red scarf** are our recognisable element.
+- **December variant (Dec 19–27):** the same icon with a **Santa-hat avatar**, plus an optional small "pebble → arrow → giant ball" transformation.
 - **Brief:** A giant, slightly cracked snowball with a gleeful blocky avatar riding/pushing it, bursting through a wooden fence, with snow debris flying. Icy blue sky gradient. Thick navy outline around the subjects. Snowball fills about 70% of the frame.
 - **AI prompt:**
   `Square game icon, stylized 3D render in a blocky toy-like Roblox-inspired style, a cheerful blocky character pushing an enormous glossy snowball that is smashing through a wooden fence, snow chunks and splinters flying, bright icy blue gradient sky, soft rim light, thick dark navy outlines, high contrast, vibrant saturated colors, centered composition, snowball fills most of frame, no text, no logos, clean background, mobile game icon quality`
@@ -423,6 +432,8 @@ Common rules for all briefs: bright and high contrast; one clear focal point; re
 - Targets: 5–10 small Roblox TikTokers/YouTubers (1K–50K followers) who post simulator or code content.
 - Offer: an early look at the next zone + a personal Share Link to track joins + a shout-out. Pay only if budget allows. Pay-per-view creator clip platforms report roughly $0.83–$1.46 per 1,000 views (vendor data) [S3]. Flat-fee sponsorships for larger creators typically run hundreds to thousands of dollars per video (third-party estimate) [S4]. Both are out of scope for this launch budget.
 - DM template: *"Hi! We just launched Snowball Smash on Roblox: roll a snowball to mountain size and flatten everything, plus a server-wide Giant Snowman event. We'd love for you to try it. Here's a code only for your audience: [CREATORCODE] and a link: [Share Link]. No strings attached!"*
+- **Each creator gets their own code** (same reward as `RELEASE`) **and their own Share Link**. In-app links currently drop LaunchData on mobile most of the time, so the code is the reliable count ([research-v2-growth.md](research-v2-growth.md) §2).
+- Creator clips drove most of this month's biggest Roblox spikes, so work this list before Dec 26.
 - Ask creators to label any paid content as sponsored, following platform rules.
 
 ---
@@ -443,6 +454,10 @@ Common rules for all briefs: bright and high contrast; one clear focal point; re
 - **Kill rule:** after 5 days, if cost per play is more than 2× the median of days 1–3, or D1 retention for ad-acquired cohorts is under half of the organic D1, pause.
 - **Not worth it at this budget:** big-creator flat fees. Third-party blogs suggest much higher daily spends (e.g., 5,000 Robux/day) for meaningful results, but that's unverified [S23]. Keep spend tiny and let organic clips do the heavy lifting.
 - Verify the current minimums, eligible audiences and ad formats live in Ads Manager before launching. The docs and blogs disagree in places [S22].
+- **Default: hold paid ads.** Roblox's own 21-campaign study found a median +14% play sessions and +10% D7 retained users from ads. But several small developers report the opposite: **stopping ads doubled playtime and Home recommendations came back**, a second ad run "lost all my home recommendations", and ad traffic was **50% from a sanctioned region and 71% not age-verified** (DevForum 2026; see [research-v2-growth.md](research-v2-growth.md) §3).
+- **If ads run anyway:** target **US/UK/CA/AU** under Advanced Targeting, and only start once D1 is healthy (rule above).
+- **One exception, the "Qualify for Kids and Select" objective:** if the game is stuck below the highly-engaged-player threshold for under-16 audiences (see the launch checklist), this objective targets exactly the players who count. Expect a **higher cost per play**. Give it 3–5 days, and fund it separately from any Plays budget.
+- LaunchData from ads is currently dropped for most mobile joins (Roblox staff are rolling out a fix), so judge ads by Ads Manager and Acquisition numbers, not by in-game LaunchData counts.
 
 ---
 
@@ -458,9 +473,13 @@ Common rules for all briefs: bright and high contrast; one clear focal point; re
 | Engagement | Avg playtime per user, play days per user, co-play | Engagement | Session ≥ 12 min |
 | Monetization | Payer conversion, ARPDAU | Monetization | Watch only; retention comes first [S2] |
 | Community | Likes ratio, favorites, Discord members, code redemptions (log in-game) | Game page, Discord, your DataStore | Like ratio ≥ 85% |
-| Social | Views, 3 s hold %, avg watch time, completion %, shares, follows per clip | TikTok/YT analytics | Find hooks with >60% 3 s hold |
+| Social | Views, **2 s and 3 s hold %**, avg watch time, completion %, shares, follows per clip | TikTok/YT analytics | Find hooks with >60% 3 s hold |
 | Attribution | **Joins per Share Link** (TikTok bio, YT, X, Discord, each creator, ads) | Share Links → Acquisition [S9] | Identify the top channel by Dec 23 |
 | Paid | Cost per play, ad-cohort D1 | Ads Manager | See kill rule |
+| Audience | **Kids and Select progress** (highly engaged plays / 100) | Creator Hub → Publish Settings → Manage Audience | Eligible before the Dec 19 TikTok push |
+| Discovery | **Deep play-through rate**, RFY impressions, gameplay video approved | Analytics → Acquisition → Home Recommendations | Rising after the video goes live |
+| Attribution | **Redemptions per code** (`SMASH` vs `FLAKE` vs each creator's code) | In-game code log | Pick the winning format by Dec 23 |
+| Attribution | Creator Rewards **audience-expansion users** | Creator Hub → Creator Rewards | Track weekly |
 
 **Weekly review (Dec 23, Dec 30, Jan 2):** keep the top 2 hooks, cut formats that underperform for 3 posts in a row, check which zone players stall in (it often explains bounce), and decide the next milestone code.
 

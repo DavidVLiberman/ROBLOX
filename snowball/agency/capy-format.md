@@ -41,7 +41,7 @@ A small, round, determined snowball with big cartoon eyes and a red scarf. It's 
 **Character prompt (reuse it word-for-word in every shot):**
 `Flake: a small round glossy snowball character with big expressive cartoon eyes and a tiny red knitted scarf, stylized 3D toy-like render, soft lighting, cozy winter world with chunky blocky-style houses and pine trees`
 
-## Video 1: "The smallest snowball" (13 shots, about 28 s)
+## Video 1: "The smallest snowball" (13 shots plus a 3–4 s gameplay reality check, about 31 s)
 
 | # | Beat | Shot (9:16) | On-screen text | Voiceover / SFX |
 |---|---|---|---|---|
@@ -96,6 +96,8 @@ Use **4–5 hashtags, no more**, in this order: **game name → Roblox core → 
 **Caption format (one line, then the tags):**
 `[hook repeated in words] ❄️ Search Snowball Smash on Roblox 🎁 code: RELEASE` + 4–5 tags
 
+**Pinned comment (every video):** `Search SNOWBALL SMASH on Roblox ❄️ code: FLAKE` (Flake videos) or `code: SMASH` (gameplay clips). His blog gives **no hashtags**; the tag rules above are ours.
+
 ## The account set-up (same idea as his: the game IS the account)
 
 - One account named after the game: **@SnowballSmashRBX**, the same on TikTok, YouTube and X. Don't use your personal account.
@@ -106,7 +108,8 @@ Use **4–5 hashtags, no more**, in this order: **game name → Roblox core → 
 
 ## Sources
 - Capy Crew build and marketing write-up (Higgsfield creator blog): https://higgsfield.ai/@sanjii/blogs/build-a-roblox-game-in-2-hours-with-claude-every-prompt-both-skills
-- The YouTube video: https://www.youtube.com/watch?v=fDZ8GX4aGzc
+- The YouTube video ("AI Built My Roblox Game in 2 Hours — It Made $1,000 in 7 Days", Sanji Nai-Chien): https://www.youtube.com/watch?v=fDZ8GX4aGzc
+- Research v2 (credibility check, full checklist): ../docs/research-v2-growth.md
 - Animated shorts script structure: https://higgsfield.ai/@sanjii/blogs/how-to-make-viral-animated-shorts-in-claude-full-workflow and https://higgsfield.ai/@sanjii/blogs/how-to-make-viral-animated-shorts-with-claude-in-3-steps
 - Roblox hashtag usage: https://hashtagradar.com/hashtag/roblox/ and https://tiktokhashtags.com/hashtag/robloxgames/
 - What works for indie games on TikTok: https://presskit.gg/field-guides/tiktok-indie-game-marketing
