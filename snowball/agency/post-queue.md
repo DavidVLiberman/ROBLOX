@@ -11,13 +11,17 @@ The weekly review ([weekly-review.md](weekly-review.md)) rewrites the coming day
 |---|---|
 | Times | **US Eastern.** Main clip **3:00 PM**, second clip **7:00 PM** on double days. Launch day is **12:00 PM** and **7:00 PM**. |
 | Order | TikTok → YouTube Shorts → Roblox Moments → X → Discord. Post the same video file everywhere (9:16, 1080×1920, 10–30 s, captions burned in). |
-| Hook | The **overlay text** must be on screen from frame 1 to 1.5 s. Font: chunky rounded, white fill, thick navy `#13233F` outline. Put "SMASH" and CTAs in orange `#FF7A1A`. |
+| Audience gate | Until Creator Hub → **Manage Audience** shows the game **eligible for Kids and Select**, it's playable only by age-checked users 16+. Most TikTok viewers are younger. Before that: posts may say "Dec 19" and "join the Discord", **never "play now"**. If the game isn't eligible by **11 AM Sat Dec 19**: post **Clip 2** at 12 PM, **hold Clip 1 (our best asset) for the day eligibility lands**, send the X and Discord audiences (16+) to play meanwhile, and post `RELEASE` on X and Discord only. See [launch-checklist.md](launch-checklist.md). |
+| Hook | **Frame 1 has motion toward the camera** (the ball rolling at the lens, debris flying out). **No shot longer than 3 s.** The **overlay text** must be on screen from frame 1 to 1.5 s. Font: chunky rounded, white fill, thick navy `#13233F` outline. Put "SMASH" and CTAs in orange `#FF7A1A`. |
 | End card (last 2 s) | `Search SNOWBALL SMASH on Roblox ❄️` plus the current code (from Dec 19 on). |
+| Tracking codes | Two extra codes with **the same reward as `RELEASE`**, so we can see which format brings players: **`SMASH`** goes only on **gameplay clips** and **`FLAKE`** only on **Flake/AI story videos**. From Dec 19, put the right one in the **pinned comment** on TikTok and YouTube Shorts. **Never** post them on X, in Discord, in `#codes` or in the game description. Log redemptions per code in `tracker.csv` in the weekly review. (Players with a link may still arrive without LaunchData on mobile, so these codes are our main attribution.) |
+| Pinned comment | On every TikTok and Short, pin: `Search SNOWBALL SMASH on Roblox ❄️ code: [SMASH or FLAKE]`. Before Dec 19: `Search SNOWBALL SMASH on Roblox ❄️ Dec 19`. The game name goes in **three places**: caption, overlay and pinned comment. |
 | Codes | Announce each code **only on its day**: `RELEASE` Sat Dec 19 · `SNOWDAY` Thu Dec 24 · `1KLIKES` only once 1,000 likes is really hit (earliest Sat Dec 26) · `NEWYEAR2027` Thu Dec 31. Before a milestone is hit, say "a new code at 1K likes", **without the name**. |
-| Code rewards (what the game really gives) | `RELEASE` = bonus coins (5× your ball capacity) · `SNOWDAY` = 2× snow for 15 min · `1KLIKES` = 2× snow for 30 min · `NEWYEAR2027` = coins (25× capacity) + 2× snow for 30 min. |
+| Code rewards (what the game really gives) | `RELEASE`, `SMASH` and `FLAKE` = bonus coins (5× your ball capacity) · `SNOWDAY` = 2× snow for 15 min · `1KLIKES` = 2× snow for 30 min · `NEWYEAR2027` = coins (25× capacity) + 2× snow for 30 min. |
 | Voice | Cozy chaos and kid-safe. One pun max, 1–3 emoji. Never reward anyone for liking or favoriting, never use fake numbers (use `[X]` until the dashboard gives a real one), never ask for personal info or DMs, never name other games, no copyrighted music. |
 | Links | `[TikTok Share Link]` (bio only; TikTok captions can't link), `[YouTube Share Link]`, `[X Share Link]`, `[Discord Share Link]`, `[Discord invite]`. Make them on Thu Dec 17 (launch checklist) and paste them in [outreach.md](outreach.md). **Roblox Moments: no links, no handles, no hashtags.** |
-| Hashtags | 3–5 on TikTok. `#Shorts #roblox` in every YouTube description. Use `#christmas` only Dec 22–26 and `#newyear` only Dec 30–Jan 1. |
+| Metrics | Log the **2-second hold** (TikTok retention graph at 0:02; Shorts "stayed to watch") next to the 3-second hold in `tracker.csv`. On a brand-new account the first few posts often get almost no views, so don't drop a format after one post. |
+| Hashtags | The game name must appear as words in every caption (`Snowball Smash`), not only as `#snowballsmash`. 3–5 on TikTok. `#Shorts #roblox` in every YouTube description. Use `#christmas` only Dec 22–26 and `#newyear` only Dec 30–Jan 1. |
 
 ---
 
@@ -122,7 +126,7 @@ will it smash? 🤔 tomorrow ❄️
 
 ## Sat Dec 19: LAUNCH
 
-11:00 AM: set the game **Public** (launch checklist). 12:00 PM: from now on, `RELEASE` may be mentioned everywhere.
+11:00 AM: confirm **Manage Audience = Kids and Select eligible**, the gameplay video is approved and the Experience Event is published (launch checklist). The game is already public for 16+. **If it isn't eligible, apply the audience-gate rule above.** 12:00 PM: from now on, `RELEASE` may be mentioned everywhere.
 
 ### 12:00 PM: Clip 1 "Tiny to MASSIVE" (full) · Shot S2 · 22 s
 Overlay: `0–1.5 s` **"Day 1 snowball 🥲"** on the pebble ball · then size labels: "Meadow" → "Pine Forest" → "Glacier" → "Summit" → "…what have I done 💀" (Ski Lodge crash) → end card `Search SNOWBALL SMASH on Roblox ❄️ code RELEASE`
@@ -506,6 +510,7 @@ the forest had 3 seconds left 🌲
 Making Snowball Smash videos? 🎥 Tag us! We'll repost our favorites every week ❄️
 ```
 **Discord:** creator list work happens in [outreach.md](outreach.md) (internal, nothing posted).
+**Creators:** DM 5 micro-creators (kit §10). Each one gets **their own code** (same reward) and **their own Share Link**. Creator clips are this month's main spike driver ([research-v2-growth.md](../docs/research-v2-growth.md) §5).
 **Ads:** start the $5/day test **only if** D1 retention is ≥ 15–20% (kit §11). Log the decision in `tracker.csv`.
 
 ---
