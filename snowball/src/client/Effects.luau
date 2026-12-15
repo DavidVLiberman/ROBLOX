@@ -123,7 +123,7 @@ local function getPop()
 	anchor.CanTouch = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-	anchor.Parent = Workspace.CurrentCamera
+	anchor.Parent = Workspace
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(280, 76)
 	bb.AlwaysOnTop = true
@@ -177,7 +177,7 @@ local function floatText(pos: Vector3, text: string, color: Color3, size: number
 end
 Effects.floatText = floatText
 
--- One emitter host, reused for every burst: zero physics parts, very cheap.
+-- One emitter host, reused for every burst. Low graphics uses this layer alone.
 Effects.quality = 1 -- 0.4 on low graphics
 local host: Part? = nil
 local chunks: ParticleEmitter, puff: ParticleEmitter, sparks: ParticleEmitter, confettiE: ParticleEmitter
@@ -193,7 +193,7 @@ local function emitters()
 	h.CanTouch = false
 	h.Transparency = 1
 	h.Size = Vector3.new(1, 1, 1)
-	h.Parent = Workspace.CurrentCamera
+	h.Parent = Workspace
 	host = h
 	local function e(props): ParticleEmitter
 		local pe = Instance.new("ParticleEmitter")
@@ -276,6 +276,73 @@ local function burst(pos: Vector3, radius: number, color: Color3?)
 end
 Effects.burst = burst
 
+-- Local, collision-free fragments use real gravity and never participate in
+-- server physics. Stop at the pool limit even during overlapping impacts.
+local fragments = {}
+local active = 0
+local random = Random.new()
+local function makeFragment()
+	local part = Instance.new("Part")
+	part.Name = "SmashShard"
+	part.Anchored = true
+	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+	part.CastShadow = false
+	local shard = { part = part, life = 0 }
+	table.insert(fragments, shard)
+	return shard
+end
+
+local function stepFragments(dt: number)
+	if active == 0 then return end
+	for _, shard in fragments do
+		if shard.life <= 0 then continue end
+		local part = shard.part
+		shard.life -= dt
+		if shard.life <= 0 or Effects.quality < 1 then
+			shard.life = 0
+			part.Anchored = true
+			part.Parent = nil
+			active -= 1
+		elseif shard.life < 0.2 then
+			part.Transparency = 1 - shard.life / 0.2
+		end
+	end
+end
+
+local function shatter(pos: Vector3, radius: number, mine: boolean)
+	if Effects.quality < 1 then return end
+	local scale = math.clamp(math.sqrt(radius), 1.5, 5)
+	local count = if mine then math.floor(4 + scale * 2) else 4
+	local phase = random:NextNumber(0, math.pi * 2)
+	local i = 1
+	for j = 1, count do
+		while fragments[i] and fragments[i].life > 0 do i += 1 end
+		if i > 24 then break end
+		local shard = fragments[i] or makeFragment()
+		local part = shard.part
+		local angle = phase + j * math.pi * 2 / count
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local size = scale * random:NextNumber(0.32, 0.63)
+		local ice = j % 3 == 0
+		part.Material = if ice then Enum.Material.SmoothPlastic else Enum.Material.Snow
+		part.Color = if ice then Color3.fromRGB(108, 208, 255) else Color3.fromRGB(243, 250, 255)
+		part.Size = Vector3.new(size, size * 0.7, size * (if ice then 1.9 else 1.1))
+		part.Transparency = 0
+		part.CFrame = CFrame.new(pos + dir * scale * 0.6 + Vector3.yAxis * scale) * CFrame.Angles(angle, 0, angle)
+		part.Parent = Workspace
+		part.Anchored = false
+		local lift = random:NextNumber(34, 44) + 5 * scale
+		local speed = random:NextNumber(9, 16) + 4 * scale
+		local mass = part.AssemblyMass
+		part:ApplyImpulse((dir * speed + Vector3.yAxis * lift - part.AssemblyLinearVelocity) * mass)
+		part.AssemblyAngularVelocity = Vector3.zero
+		part:ApplyAngularImpulse((dir + Vector3.yAxis * 0.4) * mass * size * size * 2)
+		-- Fade on the downward arc and retire at the launch height.
+		shard.life = math.clamp(2 * lift / Workspace.Gravity, 0.32, 0.85)
+		active += 1
+	end
+end
+
 local function confetti(pos: Vector3)
 	emitAt(confettiE, pos + Vector3.new(0, 4, 0), 60)
 end
@@ -286,6 +353,8 @@ local function root(p: Player?): BasePart?
 end
 
 function Effects.init()
+	emitters()
+	RunService.Heartbeat:Connect(stepFragments)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local effect = remotes:WaitForChild("Effect") :: RemoteEvent
 	local knock = remotes:WaitForChild("Knockback") :: RemoteEvent
@@ -311,13 +380,15 @@ function Effects.init()
 			local dist = (cam.CFrame.Position - pos).Magnitude
 			if mine or dist < 300 then
 				burst(pos, if mine then radius else radius * 0.6)
+				if mine or dist < 75 then
+					shatter(pos, radius, mine)
+				end
 				if mine then
 					Effects.punchBall()
-					if radius >= 6 then
-						Effects.punchFov(math.clamp(radius * 0.8, 5, 12))
-					end
+					local strength = math.clamp(math.sqrt(radius) / 4.5, 0.25, 1) * Effects.quality
+					Effects.punchFov(11 * strength)
+					Effects.shake(2.7 * strength * strength)
 					Effects.sound(if radius >= 6 then "BigSmash" else "Smash", 1, 0.85 + math.random() * 0.3)
-					Effects.shake(math.clamp(radius / 5, 0.5, 3))
 					-- reward is the snow actually added: 0 when your ball was already full.
 					if reward and reward > 0 then
 						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " ❄️", Color3.fromRGB(150, 225, 255), 1.2)
@@ -371,6 +442,9 @@ function Effects.init()
 		if fovPunch > 0.05 or fovNow > 0.05 then
 			fovNow += (fovPunch - fovNow) * math.min(1, dt * 25)
 			fovPunch = math.max(0, fovPunch - dt * 30)
+			if fovPunch <= 0.05 and fovNow <= 0.05 then
+				fovPunch, fovNow = 0, 0
+			end
 			cam.FieldOfView = baseFov + fovNow
 		end
 	end)
