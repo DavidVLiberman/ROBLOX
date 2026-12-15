@@ -458,7 +458,9 @@ local spawns = folder(map, "Spawns")
 local pads = folder(map, "SellPads")
 
 local function spawnMarker(name, pos)
-	local p = part(spawns, name, Vector3.new(4, 1, 4), CFrame.new(pos), rgb(255, 255, 255), M.SmoothPlastic)
+	-- Face +Z (into the zones). CFrame.new(pos) faced -Z, so every teleport left you looking back at the village.
+	-- (Not CFrame.lookAt: Lune 0.10's lookAt ignores the target and still returns -Z.)
+	local p = part(spawns, name, Vector3.new(4, 1, 4), CFrame.new(pos) * CFrame.Angles(0, math.pi, 0), rgb(255, 255, 255), M.SmoothPlastic)
 	p.Transparency = 1
 	p.CanCollide = false
 	p.CanQuery = false

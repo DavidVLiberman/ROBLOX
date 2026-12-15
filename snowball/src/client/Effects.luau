@@ -300,7 +300,9 @@ function Effects.init()
 			if mine then
 				Effects.sound("Sell", 1, 1)
 				if Effects.onSell then
-					Effects.onSell(a, if typeof(b) == "Vector3" then b else nil)
+					-- Our own character's live position: the server's copy lags behind while we move,
+					-- which made the coins start beside the player instead of on them.
+					Effects.onSell(a, if r then r.Position elseif typeof(b) == "Vector3" then b else nil)
 				end
 			end
 		elseif kind == "smash" then
