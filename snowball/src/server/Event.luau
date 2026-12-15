@@ -10,6 +10,7 @@ local Event = {}
 Event.onStart = nil :: ((duration: number) -> ())?
 
 local points = 0
+local blizzardStart = 0
 local blizzardEnd = 0
 local awakenings = 0
 
@@ -20,6 +21,7 @@ end
 local function publish()
 	ReplicatedStorage:SetAttribute("SpiritPoints", math.floor(points))
 	ReplicatedStorage:SetAttribute("SpiritGoal", goal())
+	ReplicatedStorage:SetAttribute("BlizzardStart", blizzardStart)
 	ReplicatedStorage:SetAttribute("BlizzardEnd", blizzardEnd)
 	ReplicatedStorage:SetAttribute("Awakenings", awakenings)
 end
@@ -35,12 +37,11 @@ local function setAwake(awake: boolean)
 	if not model then
 		return
 	end
-	for _, d in model:GetDescendants() do
+	model:SetAttribute("Awake", awake)
+	for _, d in model:GetChildren() do
 		if d:IsA("BasePart") and d.Name == "Eye" then
 			d.Material = if awake then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			d.Color = if awake then Color3.fromRGB(80, 220, 255) else Color3.fromRGB(25, 25, 30)
-		elseif d:IsA("ParticleEmitter") or d:IsA("PointLight") then
-			d.Enabled = awake
 		end
 	end
 end
@@ -52,6 +53,9 @@ end
 function Event.start(duration: number?)
 	local dur = duration or Config.Snowman.BlizzardDuration
 	local now = workspace:GetServerTimeNow()
+	if now >= blizzardEnd then
+		blizzardStart = now
+	end
 	blizzardEnd = math.max(blizzardEnd, now) + dur
 	points = 0
 	awakenings += 1
@@ -60,8 +64,12 @@ function Event.start(duration: number?)
 	if Event.onStart then
 		task.spawn(Event.onStart :: any, dur)
 	end
-	task.delay(dur + 0.5, function()
-		if not Event.active() then
+	-- Extensions move the deadline. Older callbacks cannot end a newer storm.
+	local deadline = blizzardEnd
+	task.delay(deadline - now + 0.1, function()
+		if blizzardEnd == deadline then
+			blizzardStart = 0
+			blizzardEnd = 0
 			setAwake(false)
 			publish()
 		end
@@ -81,30 +89,7 @@ function Event.add(n: number)
 end
 
 function Event.init()
-	-- Build the awakening effects onto the snowman once.
-	local model = snowman()
-	if model then
-		local head = model:FindFirstChild("Head") :: BasePart?
-		if head then
-			local emitter = Instance.new("ParticleEmitter")
-			emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			emitter.Color = ColorSequence.new(Color3.fromRGB(200, 240, 255))
-			emitter.Size = NumberSequence.new(1.2, 0)
-			emitter.Lifetime = NumberRange.new(2, 4)
-			emitter.Rate = 60
-			emitter.Speed = NumberRange.new(15, 30)
-			emitter.SpreadAngle = Vector2.new(180, 180)
-			emitter.LightEmission = 1
-			emitter.Enabled = false
-			emitter.Parent = head
-			local light = Instance.new("PointLight")
-			light.Color = Color3.fromRGB(120, 220, 255)
-			light.Range = 60
-			light.Brightness = 3
-			light.Enabled = false
-			light.Parent = head
-		end
-	end
+	setAwake(false)
 	Players.PlayerAdded:Connect(publish)
 	Players.PlayerRemoving:Connect(function()
 		task.defer(publish)
