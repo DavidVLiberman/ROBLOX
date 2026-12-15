@@ -10,6 +10,7 @@ local Gameplay = require(script.Parent.Gameplay)
 local Shop = require(script.Parent.Shop)
 local Monetization = require(script.Parent.Monetization)
 local Leaderboard = require(script.Parent.Leaderboard)
+local Social = require(script.Parent.Social)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
@@ -74,6 +75,7 @@ local function onPlayerAdded(player: Player)
 	Gameplay.onPlayer(player)
 	Shop.onPlayer(player)
 	Monetization.onPlayer(player)
+	Social.onPlayer(player)
 	player:SetAttribute("Loaded", true)
 end
 
@@ -85,6 +87,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	Gameplay.onLeave(player)
 	Shop.onLeave(player)
+	Social.onLeave(player)
 	Data.release(player)
 end)
 

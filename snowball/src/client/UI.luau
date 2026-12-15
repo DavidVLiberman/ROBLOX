@@ -1683,6 +1683,21 @@ railTile("Starter", 3, "⭐", C.robux, function()
 	openStarterOffer()
 end)
 rail.Starter.holder.Visible = false
+railTile("Invite", 4, "👋", C.buy, function()
+	local SocialService = game:GetService("SocialService")
+	local okCan, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	if okCan and can then
+		pcall(SocialService.PromptGameInvite, SocialService, player)
+	else
+		UI.toast("Invites aren't available on this account", "warn")
+	end
+end)
+local function refreshInviteTile()
+	local n = math.min(player:GetAttribute("FriendsHere") or 0, Config.Friends.MaxFriends)
+	rail.Invite.sub.Text = if n > 0 then ("+" .. math.floor(n * Config.Friends.BoostPerFriend * 100 + 0.5) .. "%") else "INVITE"
+end
+refreshInviteTile()
+player:GetAttributeChangedSignal("FriendsHere"):Connect(refreshInviteTile)
 
 -- Guide beam: to a sell pad when full, or briefly to a newly smashable prop --------------
 local beam: Beam? = nil
@@ -2094,7 +2109,7 @@ local function rescale()
 		railLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 		rightRail.AnchorPoint = Vector2.new(1, 0)
 		rightRail.Position = UDim2.new(1, -12, 0, 12)
-		rightRail.Size = UDim2.fromOffset(3 * tile + 2 * 10 + 6, tile + 6)
+		rightRail.Size = UDim2.fromOffset(4 * tile + 3 * 10 + 6, tile + 6)
 	else
 		menu.AnchorPoint = Vector2.new(0, 0.5)
 		menu.Position = UDim2.new(0, 12, 0.5, 20)
@@ -2109,7 +2124,7 @@ local function rescale()
 		railLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 		rightRail.AnchorPoint = Vector2.new(1, 0.5)
 		rightRail.Position = UDim2.new(1, -12, 0.5, -40)
-		rightRail.Size = UDim2.fromOffset(tile + 6, 3 * tile + 2 * 10 + 6)
+		rightRail.Size = UDim2.fromOffset(tile + 6, 4 * tile + 3 * 10 + 6)
 	end
 end
 

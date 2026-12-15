@@ -49,6 +49,13 @@ Config.PvP = {
 	MinKnockbackFraction = 0.02, -- victims smaller than this share of the attacker's snow lose snow but aren't launched
 }
 
+-- Playing with friends (Roblox ranks co-play highly) -----------------------
+Config.Friends = {
+	BoostPerFriend = 0.10, -- +10% snow per friend in the same server
+	MaxFriends = 3, -- capped at +30%
+	WelcomeBoostMinutes = 5, -- 2x snow for players who join from a Share Link / invite
+}
+
 -- Rebirth ----------------------------------------------------------------
 Config.Rebirth = { BaseCost = 30000000, Growth = 6, MultPerRebirth = 0.5 }
 

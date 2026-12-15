@@ -4,6 +4,9 @@
 -- Codes (case-insensitive). Coins are multiplied by capacity so they stay useful.
 local Codes = {
 	RELEASE = { Coins = 5 },
+	-- Tracking codes: one per video format, same reward as RELEASE. Redemption counts show which format brings players.
+	FLAKE = { Coins = 5 }, -- only in Flake / AI story videos
+	SMASH = { Coins = 5 }, -- only in gameplay clips
 	SNOWDAY = { BoostMinutes = 15 },
 	MERRYSMASH = { Coins = 8, BoostMinutes = 10 },
 	["1KLIKES"] = { BoostMinutes = 30 },

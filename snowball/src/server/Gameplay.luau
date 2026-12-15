@@ -65,8 +65,13 @@ function Gameplay.addBoost(data: any, minutes: number)
 	data.BoostEnds = math.max(data.BoostEnds or 0, os.time()) + math.floor(minutes * 60)
 end
 
+function Gameplay.friendMult(player: Player): number
+	local n = math.min(player:GetAttribute("FriendsHere") or 0, Config.Friends.MaxFriends)
+	return 1 + n * Config.Friends.BoostPerFriend
+end
+
 function Gameplay.rate(player: Player, data: any, zone: number): number
-	return Formulas.rollRate(
+	return Gameplay.friendMult(player) * Formulas.rollRate(
 		data.Levels.Power,
 		zone,
 		data.Rebirths,
@@ -253,6 +258,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	if hasPass(player, "DoubleSnow") then
 		reward *= 2
 	end
+	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
 	Event.add(Config.Snowman.SmashPoints)
