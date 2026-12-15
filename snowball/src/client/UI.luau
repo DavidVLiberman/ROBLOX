@@ -243,6 +243,15 @@ local function button(props: { [string]: any }, color: Color3, onClick: () -> ()
 	b.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			press(true)
+			-- A finger that slides off the button (or a button hidden mid-press) never sends this
+			-- button an InputEnded, so watch the input itself until it ends or is cancelled.
+			local conn: RBXScriptConnection
+			conn = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+					conn:Disconnect()
+					press(false)
+				end
+			end)
 		end
 	end)
 	b.InputEnded:Connect(function(input)
@@ -437,6 +446,18 @@ local function act(action: string, arg: any?): (boolean, any, any)
 			Effects.sound("Gift")
 		elseif action == "teleport" then
 			Effects.sound("Whoosh")
+		end
+		if action == "teleport" or action == "unlockZone" or action == "rebirth" then
+			-- The server just moved us: swing the camera behind the character so we look into the zone.
+			task.defer(function()
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local cam = Workspace.CurrentCamera
+				if hrp and cam.CameraType == Enum.CameraType.Custom then
+					local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 40)
+					local look = hrp.CFrame.LookVector
+					cam.CFrame = CFrame.lookAt(hrp.Position - look * dist + Vector3.new(0, dist * 0.35, 0), hrp.Position)
+				end
+			end)
 		end
 	elseif b ~= nil then
 		Effects.sound("Error")
@@ -1594,15 +1615,21 @@ local function pumpBanner()
 	bannerBusy = true
 	banner.BackgroundColor3 = b.color
 	bannerText.Text = b.text
-	banner.Size = UDim2.new(1, 0, 0, if isTouch() then 64 else 86)
+	local h = if isTouch() then 64 else 86
+	banner.Size = UDim2.new(1, 0, 0, h)
 	banner.Position = UDim2.new(-1, 0, 0, 110)
 	banner.Visible = true
+	-- Toasts normally start at y=92, right where the banner sits: push them below it meanwhile.
+	TweenService:Create(toastHolder, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, 110 + h + 8) }):Play()
 	TweenService:Create(banner, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0, 0, 0, 110) }):Play()
 	task.delay(0.35 + b.duration, function()
 		TweenService:Create(banner, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(1, 0, 0, 110) }):Play()
 		task.delay(0.3, function()
 			banner.Visible = false
 			bannerBusy = false
+			if #bannerQueue == 0 then
+				TweenService:Create(toastHolder, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, 92) }):Play()
+			end
 			pumpBanner()
 		end)
 	end)

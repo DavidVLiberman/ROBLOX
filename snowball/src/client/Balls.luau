@@ -181,7 +181,9 @@ local DARK = Color3.fromRGB(14, 30, 64)
 local function newLabel()
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "ReqLabel"
-	bb.Size = UDim2.fromOffset(120, 36)
+	-- Mostly in studs (scale) so the pill shrinks with distance like the prop it labels, plus a
+	-- small pixel floor so far labels stay readable. A fixed 120x36 px pill dwarfed benches and fences.
+	bb.Size = UDim2.new(3.4, 34, 1.05, 12)
 	bb.AlwaysOnTop = false
 	bb.LightInfluence = 0
 	bb.ResetOnSpawn = false
