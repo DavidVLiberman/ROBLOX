@@ -1,6 +1,5 @@
 --!nonstrict
 -- Snowball Smash Simulator: server entry point.
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 
 local Data = require(script.Parent.Data)
@@ -15,32 +14,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 
--- Winter lighting ----------------------------------------------------------
-Lighting.ClockTime = 15.2
-Lighting.Brightness = 2.6
-Lighting.Ambient = Color3.fromRGB(120, 130, 155)
-Lighting.OutdoorAmbient = Color3.fromRGB(150, 165, 195)
-Lighting.EnvironmentDiffuseScale = 0.6
-Lighting.EnvironmentSpecularScale = 0.6
-Lighting.GlobalShadows = true
-local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-atmosphere.Density = 0.32
-atmosphere.Offset = 0.1
-atmosphere.Color = Color3.fromRGB(215, 230, 255)
-atmosphere.Decay = Color3.fromRGB(150, 175, 220)
-atmosphere.Glare = 0.4
-atmosphere.Haze = 1.6
-atmosphere.Parent = Lighting
-local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
-bloom.Intensity = 0.6
-bloom.Size = 28
-bloom.Threshold = 1.6
-bloom.Parent = Lighting
-local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
-cc.Saturation = 0.12
-cc.Contrast = 0.06
-cc.TintColor = Color3.fromRGB(245, 250, 255)
-cc.Parent = Lighting
+-- The build bakes the village lighting. Alpine transitions each client independently.
 
 -- Systems ------------------------------------------------------------------
 Event.onStart = function(duration: number)

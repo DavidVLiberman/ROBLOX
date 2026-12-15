@@ -12,5 +12,6 @@ Audio.init()
 Effects.init()
 Balls.init()
 UI.init()
+require(script.Parent.Alpine).init()
 
 local _ = player
