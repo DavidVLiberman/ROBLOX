@@ -11,7 +11,9 @@ local Format = require(ReplicatedStorage.Shared.Format)
 
 local player = Players.LocalPlayer
 local Effects = {}
-Effects.onSell = nil :: ((coins: number) -> ())?
+Effects.onSell = nil :: ((coins: number, pos: Vector3?) -> ())?
+-- Set by UI: called for your own zone unlock / rebirth (kind, zone index or rebirth count).
+Effects.onBigMoment = nil :: ((kind: string, a: any) -> ())?
 
 function Effects.sound(name: string, volume: number?, pitch: number?)
 	Audio.play(name, volume, pitch)
@@ -29,15 +31,78 @@ function Effects.punchFov(amount: number)
 end
 
 -- Your own snowball swells for a moment when it eats something.
+-- We never tween ball.Size toward a cached diameter: the smash effect can arrive before the
+-- server's resize replicates, and a tween would then snap the ball back to its old size.
+-- Instead a multiplier decays each frame and is applied on top of the live "Diameter" attribute.
+local punchBallPart: BasePart? = nil
+local punchStart = 0
+local PUNCH_TIME = 0.4
 function Effects.punchBall()
 	local folder = Workspace:FindFirstChild("Snowballs")
 	local ball = folder and folder:FindFirstChild(player.Name)
 	if not ball or not ball:IsA("BasePart") then
 		return
 	end
+	punchBallPart = ball
+	punchStart = os.clock()
+end
+local function stepPunch()
+	local ball = punchBallPart
+	if not ball then
+		return
+	end
 	local d = ball:GetAttribute("Diameter") or ball.Size.X
-	ball.Size = Vector3.one * d * 1.14
-	TweenService:Create(ball, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Size = Vector3.one * (ball:GetAttribute("Diameter") or d) }):Play()
+	local t = os.clock() - punchStart
+	if not ball.Parent or t >= PUNCH_TIME then
+		punchBallPart = nil
+		if ball.Parent then
+			ball.Size = Vector3.one * d
+		end
+		return
+	end
+	-- Damped spring: 1.14 at t=0, wobbling back to 1.
+	local k = 1 + 0.14 * math.exp(-t * 9) * math.cos(t * 26)
+	ball.Size = Vector3.one * d * k
+end
+
+-- Full-screen colour flash for big moments. Skipped on low graphics; never more than 50% opaque.
+local flashFrame: Frame? = nil
+function Effects.flash(color: Color3?, alpha: number?)
+	if Effects.quality < 1 then
+		return
+	end
+	if not flashFrame then
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			return
+		end
+		local g = Instance.new("ScreenGui")
+		g.Name = "FxFlash"
+		g.IgnoreGuiInset = true
+		g.ResetOnSpawn = false
+		g.DisplayOrder = 5
+		g.Parent = pg
+		local f = Instance.new("Frame")
+		f.Size = UDim2.fromScale(1, 1)
+		f.BorderSizePixel = 0
+		f.Active = false
+		f.ZIndex = 60
+		f.BackgroundTransparency = 1
+		f.Visible = false
+		f.Parent = g
+		flashFrame = f
+	end
+	local f = flashFrame :: Frame
+	f.BackgroundColor3 = color or Color3.new(1, 1, 1)
+	f.BackgroundTransparency = math.clamp(alpha or 0.55, 0.5, 1) -- photosensitivity: at most 50% opacity
+	f.Visible = true
+	local tw = TweenService:Create(f, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+	tw:Play()
+	tw.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed then
+			f.Visible = false
+		end
+	end)
 end
 
 -- Pooled number popups: pop in with a bounce, drift up, fade.
@@ -235,7 +300,7 @@ function Effects.init()
 			if mine then
 				Effects.sound("Sell", 1, 1)
 				if Effects.onSell then
-					Effects.onSell(a)
+					Effects.onSell(a, if typeof(b) == "Vector3" then b else nil)
 				end
 			end
 		elseif kind == "smash" then
@@ -251,8 +316,11 @@ function Effects.init()
 					end
 					Effects.sound(if radius >= 6 then "BigSmash" else "Smash", 1, 0.85 + math.random() * 0.3)
 					Effects.shake(math.clamp(radius / 5, 0.5, 3))
+					-- reward is the snow actually added: 0 when your ball was already full.
 					if reward and reward > 0 then
 						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " ❄️", Color3.fromRGB(150, 225, 255), 1.2)
+					elseif reward ~= nil then
+						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! (ball FULL)", Color3.fromRGB(255, 170, 70), 1)
 					end
 				end
 			end
@@ -268,6 +336,9 @@ function Effects.init()
 			end
 			if mine then
 				Effects.sound("Fanfare")
+				if Effects.onBigMoment then
+					Effects.onBigMoment(kind, a)
+				end
 			end
 		end
 	end)
@@ -286,6 +357,7 @@ function Effects.init()
 	local fovNow = 0
 	-- Runs right after the default camera so the shake isn't overwritten.
 	RunService:BindToRenderStep("SnowballCameraFx", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		stepPunch()
 		local cam = Workspace.CurrentCamera
 		if shake > 0.01 then
 			-- Smooth positional shake (noise, not random jitter), fades out fast.

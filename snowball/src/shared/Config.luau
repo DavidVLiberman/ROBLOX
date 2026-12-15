@@ -109,25 +109,38 @@ Config.Skins = {
 
 -- Monetization: paste your real IDs here. 0 = not set up yet. ---------------
 Config.GamePasses = {
-	DoubleSnow = { Id = 0, Price = 199, Name = "2x Snow", Desc = "Gather twice the snow forever" },
-	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins" },
-	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full" },
-	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed" },
-	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, sell anywhere, VIP tag" },
+	DoubleSnow = { Id = 0, Price = 199, Name = "2x Snow", Desc = "Gather twice the snow forever", Icon = "❄️", Tag = "TOP PICK" },
+	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins", Icon = "💰" },
+	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full", Icon = "🤖" },
+	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed", Icon = "👟" },
+	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, sell anywhere, VIP tag", Icon = "👑" },
 }
 Config.PassOrder = { "DoubleSnow", "DoubleCoins", "AutoSell", "Speed", "VIP" }
 
 -- Developer products. Coins packs scale with your capacity.
 Config.Products = {
-	StarterPack = { Id = 0, Price = 49, Name = "Starter Pack", Desc = "50x capacity coins + 30 min 2x boost (once)", CapacityCoins = 50, BoostMinutes = 30, Once = true },
-	CoinsSmall = { Id = 0, Price = 25, Name = "Coin Pouch", Desc = "15x capacity in coins", CapacityCoins = 15 },
-	CoinsMedium = { Id = 0, Price = 75, Name = "Coin Sack", Desc = "50x capacity in coins", CapacityCoins = 50 },
-	CoinsLarge = { Id = 0, Price = 199, Name = "Coin Chest", Desc = "150x capacity in coins", CapacityCoins = 150 },
-	CoinsHuge = { Id = 0, Price = 499, Name = "Coin Vault (Best Value)", Desc = "450x capacity in coins", CapacityCoins = 450 },
-	InstantFill = { Id = 0, Price = 19, Name = "Instant Fill", Desc = "Fill your snowball to max right now", Fill = true },
-	ServerBlizzard = { Id = 0, Price = 59, Name = "Server Blizzard", Desc = "Start a x3 blizzard for the whole server", Blizzard = true },
+	StarterPack = { Id = 0, Price = 49, Name = "Starter Pack", Desc = "50x capacity coins + 30 min 2x boost (once)", CapacityCoins = 50, BoostMinutes = 30, Once = true, Icon = "⭐", Tag = "ONE TIME" },
+	CoinsSmall = { Id = 0, Price = 25, Name = "Coin Pouch", Desc = "15x capacity in coins", CapacityCoins = 15, Icon = "💰" },
+	CoinsMedium = { Id = 0, Price = 75, Name = "Coin Sack", Desc = "50x capacity in coins", CapacityCoins = 50, Icon = "💰", Tag = "POPULAR" },
+	CoinsLarge = { Id = 0, Price = 199, Name = "Coin Chest", Desc = "150x capacity in coins", CapacityCoins = 150, Icon = "💰" },
+	CoinsHuge = { Id = 0, Price = 499, Name = "Coin Vault", Desc = "450x capacity in coins", CapacityCoins = 450, Icon = "💰", Tag = "BEST VALUE" },
+	InstantFill = { Id = 0, Price = 19, Name = "Instant Fill", Desc = "Fill your snowball to max right now", Fill = true, Icon = "❄️" },
+	ServerBlizzard = { Id = 0, Price = 59, Name = "Server Blizzard", Desc = "Start a x3 blizzard for the whole server", Blizzard = true, Icon = "🌨️" },
 }
 Config.ProductOrder = { "StarterPack", "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge", "InstantFill", "ServerBlizzard" }
+
+-- Client UI tunables (src/client/UI.luau, src/client/Balls.luau) --------------
+Config.UI = {
+	PropLabelRange = 120, -- studs: requirement labels exist only for props this close to you
+	PropLabelMaxDistance = 70, -- studs: BillboardGui draw distance
+	PropLabelMaxDistanceLow = 45, -- same, on Low graphics
+	DailyPopDelay = 2.5, -- seconds after join before a ready daily reward opens itself
+	StarterOfferMinSession = 180, -- seconds: the starter pack offer never pops before this
+	StarterOfferZone = 2, -- pop the offer after unlocking this zone...
+	StarterOfferCantTaps = 2, -- ...or after this many taps on an unaffordable zone button
+	SnowmanAlmostAwake = 0.8, -- spirit fraction that triggers the "almost awake" banner
+	RebirthConfirmSeconds = 3,
+}
 
 -- Audio ------------------------------------------------------------------------
 -- Every sound lives in ONE file: assets/SnowballSmashAudio.ogg (made by tools/sfx/make_sfx.py).
