@@ -17,3 +17,5 @@ so some of them don't resolve from this folder.
 
 Not included: Codex's raw session transcripts in `~/.codex/sessions` (whole conversation logs, not
 reports) and the Ruflo tool state under `snowball/.swarm` and `snowball/.claude-flow`.
+
+**Merged (Dec 15):** `snowball/agency/` now uses these as its base. The shot list and post queue are taken from here, with the house-style rules table kept. The launch checklist is taken from here, with the day-by-day social and store tasks kept. The agency README gained the owner-approval note. These copies stay here for reference only.

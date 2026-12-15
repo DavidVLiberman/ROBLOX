@@ -29,6 +29,8 @@ Claude can't log in to TikTok, YouTube, X or Discord for you, and can't post or 
 
 ## Daily routine (20 minutes)
 
+> Every post is a draft until you approve it: Claude prepares the TikTok upload, and you confirm each post yourself. Before Kids and Select eligibility, use the preview-only rules at the top of [post-queue.md](post-queue.md).
+
 1. **Post** today's item from [post-queue.md](post-queue.md): TikTok, then YouTube Shorts, then Roblox Moments, then X.
 2. **Reply** to the top 10 comments using [community.md](community.md). Make one video reply to the best comment.
 3. **Log** yesterday's numbers in [tracker.csv](tracker.csv).

@@ -1,17 +1,21 @@
-# Post queue: Tue Dec 15, 2026 → Sat Jan 2, 2027
+# Snowball Smash post queue · Dec 15, 2026 to Jan 2, 2027
 
-Owner: `content-producer`. It follows the kit's calendar (§4) and clips (§5) in [`../docs/social-media-kit.md`](../docs/social-media-kit.md). Footage comes from [shot-list.md](shot-list.md) (S1–S10).
-The weekly review ([weekly-review.md](weekly-review.md)) rewrites the coming days around the winning hooks.
+**Drafts only.** All times are Eastern. Use the released build for launch claims. Keep a clean copy of each Studio take and remove usernames, chat and recording controls from the cut. Never use the rejected videos in `social/out/`.
 
-> **Format and hashtags:** use the hashtag rules and the Flake story-video format from [capy-format.md](capy-format.md). Where a day posts a gameplay clip, you can swap in a Flake story video (paid Higgsfield) and compare them in `tracker.csv`.
+## Which version can go out?
 
-## Rules for every post
+- **Before noon Dec 19 or while access is unverified** — Use preview copy only. End and pin with `Snowball Smash ❄️ Which shot should we try next?` No play links, codes, requests to search or “live” claims. A missed slot can be skipped. Never backdate a post.
+- **Sat Dec 19, 11 AM** — Owner checks [Manage Audience and the released build](launch-checklist.md). If Kids and Select access is still pending, use preview Clip 2 at noon and skip the evening repeat. Hold Clip 1 and all broad launch calls until eligibility is confirmed. From noon onward, if a public 16+ release is confirmed, age-appropriate X and Discord channels may say `Snowball Smash is open to age-checked 16+ players on Roblox. Code RELEASE gives bonus coins. ❄️` Add only the verified channel link.
+- **Once eligible, public and past noon Dec 19** — On TikTok and Shorts, use one gameplay tracking code. End and pin with `Search Snowball Smash on Roblox ❄️ Code SMASH` after checking it in the released build. For X and Discord use `RELEASE` instead. Keep Roblox Moments free of external links, handles and hashtags. Never tie an individual reward to a like or favorite.
+- **Later drafts below** — These rules override the calendar. Replace RELEASE on standard TikTok and Shorts gameplay drafts with SMASH. Hold any unverified event, milestone, date, code, link or feature. On dedicated code announcements use the announced code alone and omit the tracking code. Expiration dates require an actual server update.
+
+## Rules for every post (house style)
 
 | Rule | Detail |
 |---|---|
 | Times | **US Eastern.** Main clip **3:00 PM**, second clip **7:00 PM** on double days. Launch day is **12:00 PM** and **7:00 PM**. |
 | Order | TikTok → YouTube Shorts → Roblox Moments → X → Discord. Post the same video file everywhere (9:16, 1080×1920, 10–30 s, captions burned in). |
-| Audience gate | Until Creator Hub → **Manage Audience** shows the game **eligible for Kids and Select**, it's playable only by age-checked users 16+. Most TikTok viewers are younger. Before that: posts may say "Dec 19" and "join the Discord", **never "play now"**. If the game isn't eligible by **11 AM Sat Dec 19**: post **Clip 2** at 12 PM, **hold Clip 1 (our best asset) for the day eligibility lands**, send the X and Discord audiences (16+) to play meanwhile, and post `RELEASE` on X and Discord only. See [launch-checklist.md](launch-checklist.md). |
+| Audience gate | Follow **Which version can go out?** above. It overrides every other row. |
 | Hook | **Frame 1 has motion toward the camera** (the ball rolling at the lens, debris flying out). **No shot longer than 3 s.** The **overlay text** must be on screen from frame 1 to 1.5 s. Font: chunky rounded, white fill, thick navy `#13233F` outline. Put "SMASH" and CTAs in orange `#FF7A1A`. |
 | End card (last 2 s) | `Search SNOWBALL SMASH on Roblox ❄️` plus the current code (from Dec 19 on). |
 | Tracking codes | Two extra codes with **the same reward as `RELEASE`**, so we can see which format brings players: **`SMASH`** goes only on **gameplay clips** and **`FLAKE`** only on **Flake/AI story videos**. From Dec 19, put the right one in the **pinned comment** on TikTok and YouTube Shorts. **Never** post them on X, in Discord, in `#codes` or in the game description. Log redemptions per code in `tracker.csv` in the weekly review. (Players with a link may still arrive without LaunchData on mobile, so these codes are our main attribution.) |
@@ -23,186 +27,37 @@ The weekly review ([weekly-review.md](weekly-review.md)) rewrites the coming day
 | Metrics | Log the **2-second hold** (TikTok retention graph at 0:02; Shorts "stayed to watch") next to the 3-second hold in `tracker.csv`. On a brand-new account the first few posts often get almost no views, so don't drop a format after one post. |
 | Hashtags | The game name must appear as words in every caption (`Snowball Smash`), not only as `#snowballsmash`. 3–5 on TikTok. `#Shorts #roblox` in every YouTube description. Use `#christmas` only Dec 22–26 and `#newyear` only Dec 30–Jan 1. |
 
----
 
-## Tue Dec 15: Teaser 1 (Clip 12, "Something is coming…")
+## Gameplay cuts
 
-**4:00 PM ET · Shot S1** (Giant Snowman silhouette and eye glint) · 10 s
-Overlay: `0–1.5 s` black, one thump, then **"Dec 19."** · then "Something big is rolling in…" → "SNOWBALL SMASH" → "Dec 19 • Roblox"
+Each row is an edit plan. Use 9:16 video for social, keep the action centered and the HUD legible, and use original game audio. Show the game name immediately, let the first ball roll toward the viewer and keep each cut under three seconds. Reserve the last two seconds for the applicable end line above. Use the caption without hashtags for other channels, adding `#Shorts #roblox` on Shorts.
 
-**TikTok**
-```
-Something big is rolling in. ❄️ Dec 19. Launch codes drop in our Discord first (link in bio) #roblox #robloxgames #snowballsmash #comingsoon
-```
-**YouTube Shorts.** Title: `Something big is rolling in… ❄️ Snowball Smash (Roblox) Dec 19`
-```
-A brand-new Roblox game: roll a snowball, grow it to mountain size, SMASH everything. Launching Dec 19. ❄️
-Launch codes drop in our Discord first: [Discord invite]
-#Shorts #roblox #snowballsmash
-```
-**Roblox Moments**
-```
-Something big is rolling in… ❄️ Dec 19.
-```
-**X #1 (4:15 PM)**
-```
-Something big is rolling in. ❄️ Snowball Smash: roll a snowball, grow it to the size of a mountain, flatten EVERYTHING. Launching Dec 19 on Roblox. [attach teaser video]
-```
-**Discord** (#sneak-peeks, opened today)
-```
-👀 First look. Something big is rolling in on Dec 19. ❄️ Grab @Code Pings in #roles so you catch the launch codes first.
-```
+| Slot | Real Studio footage and timing in seconds | TikTok caption |
+| --- | --- | --- |
+| Wed Dec 16 · 4 PM · Meadow, S2 | 0–2 tiny ball at the lens, 2–4 rising snow counter, 4–6 powder trail, 6–8 fence impact, 8–10 sell pad, 10–12 preview end | One tiny snowball. One very unlucky fence. ❄️ Snowball Smash on Roblox. #roblox #snowballsmash #gamedev |
+| Fri Dec 18 · 4 PM · Giant Snowman, S9 | 0–2 ball crossing the sell pad, 2–4 final Spirit gain, 4–6 blue eyes, 6–8 mitten wave, 8–10 ×3 Blizzard HUD, 10–12 preview end | Who woke him up? Smash props or sell a ball at least half full to wake the Giant Snowman in Snowball Smash. ❄️ #roblox #snowballsmash #coop |
+| Sat Dec 19 · noon · Clip 1, Cabin, S5 | 0–2 rolling toward the camera beside the cabin, 2–4 tiny Meadow ball, 4–6 Pine Forest sign, 6–8 cabin requirement of 2.5K, 8–10 actual impact, 10–12 settling debris, 12–14 eligible end | I finally rolled enough snow to take out the cabin. ❄️ Snowball Smash is live on Roblox. Code SMASH. #roblox #snowballsmash #satisfying |
+| Sat Dec 19 · 7 PM or noon fallback · Clip 2, Pine Forest, S3 | 0–2 snowball approaching, 2–4 first pine, 4–6 second pine, 6–8 trail through the gap, 8–10 end | Two pines. One snowball. Which one should I aim for first? ❄️ Snowball Smash on Roblox. #roblox #snowballsmash #gaming |
+| Sun Dec 20 · 3 PM · Snow Buddies, S11 | 0–2 first smash, 2–4 second, 4–6 third, 6–8 ready globe and odds, 8–10 hatch reveal, 10–12 actual Buddy following, 12–14 end | Three smashes earned my first snow globe. Look who rolled out! ❄️ Snowball Smash on Roblox. #roblox #snowballsmash #pets |
 
----
+For S11, capture a fresh profile through its first three successful smashes. Keep the random hatch and its actual rarity. Use this instead of the Dec 20 3 PM PvP draft. Retain PvP only as a backup after testing with two opted-in players.
 
-## Wed Dec 16: Teaser 2 (Clip 1 "coming Dec 19" cut)
+**Alternate hooks for follow-ups.** Clip 1 A opens on the debris and rewinds to the tiny ball. Clip 1 B holds on a failed attempt with the requirement visible. Clip 2 A shows a top-down trail through the trees. Clip 2 B starts behind the ball, one second before contact.
 
-**4:00 PM ET · Shot S2** (tiny → giant) · 12 s. No code yet.
-Overlay: `0–1.5 s` pebble-sized ball, **"Day 1 snowball 🥲"** · hard cut to the giant ball beside a Ski Lodge · "Dec 19 • Roblox"
+**Launch copy for X and Discord, only after broad release.** `Snowball Smash is live on Roblox. ❄️ Roll through the Meadow, take on a cabin and wake the Giant Snowman together. Open Codes and redeem RELEASE for bonus coins.` Append the verified channel link.
 
-**TikTok**
-```
-Tiny to MASSIVE. ❄️ Coming to Roblox Dec 19. #roblox #robloxgames #snowballsmash #satisfying #comingsoon
-```
-**YouTube Shorts.** Title: `From pebble to MOUNTAIN ❄️ Snowball Smash (Roblox) Dec 19`
-```
-How big can YOUR snowball get? Snowball Smash launches on Roblox Dec 19. ❄️
-Discord (launch codes first): [Discord invite]
-#Shorts #roblox #snowballsmash
-```
-**Roblox Moments**
-```
-pebble → MOUNTAIN ❄️ coming Dec 19
-```
-**Discord** (#sneak-peeks, with a zone-map screenshot from S8)
-```
-🗺️ 5 zones, each with bigger stuff to smash: Snowy Meadow → Pine Forest → Frozen Lake → Glacier Peaks → Blizzard Summit. Which one are you reaching first? ❄️
-```
+## Owner approval for each TikTok
 
----
-
-## Thu Dec 17: edit day (no clip)
-
-**4:00 PM ET · X #2 (zone reveal)**, with a zone-map image (S8 screenshot). Kit wording fixed: zones are unlocked with coins, and bigger zones have bigger things to smash.
-```
-5 zones. Each one has bigger stuff to smash 🏔️ Meadow → Pine Forest → Frozen Lake → Glacier → Summit. Which one are you reaching first? [attach zone-map image]
-```
-**Discord** (#general): feedback thread
-```
-🛠️ Playtest feedback thread: anything that felt confusing, slow or buggy? Drop it here. Every note gets read. ❄️
-```
-
----
-
-## Fri Dec 18: "TOMORROW" (Clip 4, "Will it smash?")
-
-**4:00 PM ET · Shot S5** (Fence ✅ → Snowman ✅ → Cabin) · 12 s
-Overlay: `0–1.5 s` **"Will it smash? 🤔"** over the Cabin, cut just before impact, crash at 1.5 s · "Fence ✅" "Snowman ✅" "CABIN???" → "✅✅✅" → end card **"TOMORROW 12 PM ET • Roblox"**
-
-**TikTok**
-```
-Will it smash? 🤔 Find out tomorrow, 12 PM ET. Tell us what we should smash next 👇 #roblox #willitsmash #snowballsmash #satisfying
-```
-**YouTube Shorts.** Title: `Will it SMASH? 🤔 Snowball Smash launches TOMORROW (Roblox)`
-```
-Fence? Snowman? A whole CABIN? Snowball Smash launches on Roblox tomorrow, Dec 19 at 12 PM ET. ❄️
-Discord: [Discord invite]
-#Shorts #roblox #snowballsmash
-```
-**Roblox Moments**
-```
-will it smash? 🤔 tomorrow ❄️
-```
-**X #3 (5:00 PM)**
-```
-24 hours. ❄️ Launch codes drop in our Discord first 👉 [Discord Share Link]
-```
-**Discord (6:00 PM, #announcements)**
-```
-@everyone ❄️ Snowball Smash launches TOMORROW at 12 PM ET! The launch code drops here first. See you on the slopes, Snow Squad. ☃️
-```
-
----
-
-## Sat Dec 19: LAUNCH
-
-11:00 AM: confirm **Manage Audience = Kids and Select eligible**, the gameplay video is approved and the Experience Event is published (launch checklist). The game is already public for 16+. **If it isn't eligible, apply the audience-gate rule above.** 12:00 PM: from now on, `RELEASE` may be mentioned everywhere.
-
-### 12:00 PM: Clip 1 "Tiny to MASSIVE" (full) · Shot S2 · 22 s
-Overlay: `0–1.5 s` **"Day 1 snowball 🥲"** on the pebble ball · then size labels: "Meadow" → "Pine Forest" → "Glacier" → "Summit" → "…what have I done 💀" (Ski Lodge crash) → end card `Search SNOWBALL SMASH on Roblox ❄️ code RELEASE`
-(We use zone labels rather than "1 hour later", because the takes are set up with the recording tools and we don't claim a time.)
-
-**A/B alternate hooks** (swap in on Dec 22 or Dec 28 if the 3-second hold is under 60%):
-| Variant | 0–1.5 s |
-|---|---|
-| Alt A | Open on the giant ball crushing the Ski Lodge, freeze, then **"it started as THIS 👇"** and cut to the pebble |
-| Alt B | Drone orbit of the giant ball, **"How big can a snowball get on Roblox?"** |
-
-**TikTok**
-```
-How big can YOUR snowball get? ❄️ Snowball Smash is LIVE on Roblox. Code: RELEASE (link in bio) #roblox #robloxgames #snowballsmash #satisfying #robloxsimulator
-```
-**YouTube Shorts.** Title: `Tiny to MASSIVE ❄️ Snowball Smash is LIVE on Roblox (code RELEASE)`
-```
-Roll it. Grow it. SMASH it. Snowball Smash is live on Roblox! ❄️
-🎁 Code RELEASE = bonus coins
-▶️ Play: [YouTube Share Link]
-#Shorts #roblox #snowballsmash #robloxcodes
-```
-**Roblox Moments**
-```
-pebble → MOUNTAIN ❄️ code RELEASE
-```
-**X #4 (12:05 PM, pin it)**
-```
-❄️ SNOWBALL SMASH IS LIVE ❄️ Roll it. Grow it. SMASH it. 🎁 Code: RELEASE (bonus coins) 👉 [X Share Link] [attach Clip 1]
-```
-**Discord (12:00 PM, #announcements + #codes, Template A)**
-```
-@Code Pings 🎁 **WE'RE LIVE + NEW CODE!** 🎁
-**`RELEASE`** → bonus coins (5× your ball capacity) ❄️
-How to redeem: open the game → tap the 🎟️ **Codes** button → type the code → Redeem!
-⏳ Expires: **Dec 29**
-Play now 👉 [Discord Share Link]
-All active codes are pinned in #codes.
-```
-**#codes pin**
-```
-✅ ACTIVE CODES (updated Dec 19)
-RELEASE  – bonus coins   (exp. Dec 29)
-🎯 NEXT: 1,000 likes → a new code for everyone
-```
-
-### 7:00 PM: Clip 2 "This snowball ate a whole forest" · Shot S3 · 16 s
-Overlay: `0–1.5 s` mid-crash, trees snapping, **"it ate the WHOLE forest"** · "Pine Forest speedrun 🌲💥" → "+[snow from your take] snow" → end card with `RELEASE`
-
-**A/B alternate hooks**
-| Variant | 0–1.5 s |
-|---|---|
-| Alt A | Top-down shot of the flattened path, **"what happened to this forest? 🌲"** |
-| Alt B | Behind the ball, first tree about to break, **"POV: the forest had 3 seconds left"** |
-
-**TikTok**
-```
-Forest? What forest. 🌲➡️💥 Code RELEASE (link in bio) #roblox #satisfying #robloxgames #snowballsmash
-```
-**YouTube Shorts.** Title: `This snowball ATE a whole forest 🌲💥 Snowball Smash (Roblox)`
-```
-Pine Forest speedrun. Forest? What forest. 🌲💥
-🎁 Code RELEASE · ▶️ [YouTube Share Link]
-#Shorts #roblox #snowballsmash
-```
-**Roblox Moments**
-```
-forest? what forest 🌲💥
-```
-**X:** quote-repost X #4 with Clip 2: `It ate the WHOLE forest 🌲💥 Code RELEASE still live 👉 [X Share Link]`
+1. Check the audience gate, account and final playback together. If the owner authorizes an upload, upload only that approved file to Higgsfield. Use the connected TikTok account identified in [the handoff](../HANDOFF.md).
+2. Run `tiktok_prepare_publish` with the returned media reference and the reviewed caption. Show the owner the exact account, preview, audience, sound and caption. Stop for the owner's confirmation on that post. A draft is never a publication.
+3. If the connector is unavailable, keep the local file and copy together as a draft. Log only confirmed posts in [tracker.csv](tracker.csv). Record real 2-second and 3-second hold rates separately where available. Leave unknown metrics blank.
+4. **Hold Flake story videos and the FLAKE code.** Only if the owner starts the trial, confirm auto-renewal is off before using credits. Test one image, review it, then use 480p for the pilot. Keep [the format brief](capy-format.md) separate from real gameplay.
 
 ---
 
 ## Sun Dec 20: launch weekend, day 2
 
-### 3:00 PM: Clip 3 "POV: you're the small snowball" · Shot S4 · 15 s
+### Backup only · Clip 3 "POV: you're the small snowball" · Shot S4 · 15 s
 Filmed in **Glacier Peaks** (PvP only works in Glacier Peaks and Blizzard Summit, not on the Frozen Lake). The small player is knocked back and loses 30% of its snow. Nobody is eliminated.
 Overlay: `0–1.5 s` low angle, giant shadow, **"POV: you're the small snowball"** · "RUN" → AVALANCHE hit and bounce → **"part 2? 👀"**
 
@@ -218,7 +73,7 @@ Revenge arc in part 2? ☃️ Search Snowball Smash on Roblox #roblox #robloxfun
 ```
 **YouTube Shorts.** Title: `POV: you're the SMALL snowball 😬 Snowball Smash (Roblox)`
 ```
-In Glacier Peaks and the Summit, bigger snowballs can flatten smaller ones (you only lose some snow). Revenge in part 2? ☃️
+In Glacier Peaks and the Summit, players who turn on Avalanche mode can flatten smaller snowballs (you only lose some snow). Revenge in part 2? ☃️
 🎁 Code RELEASE · ▶️ [YouTube Share Link]
 #Shorts #roblox #snowballsmash
 ```
@@ -294,7 +149,7 @@ Post update log #1 only if a hotfix actually shipped (kit §8 template).
 
 ## Tue Dec 22: repost the winning hook
 
-**3:00 PM ET · [winning clip] with its best alternate hook and new footage.** Pick the winner by 3-second hold % in `tracker.csv`. **Default if there's no data yet:** Clip 1 with Alt A, cut from S2 plus fresh S10 B-roll.
+**3:00 PM ET · [winning clip] with its best alternate hook and new footage.** Pick the winner by 3-second hold % in `tracker.csv`. **Default if there's no data yet:** Clip 1 with Alt A, cut from S5 and S2 plus fresh S10 B-roll.
 Overlay: `0–1.5 s` **"it started as THIS 👇"** (or the winning hook)
 
 **TikTok**
@@ -438,7 +293,7 @@ should I rebirth? 😬
 ```
 
 ### 7:00 PM: reply video
-Pick the top comment from Clip 3 or Clip 4 and reply with S10 or S5 footage. Overlay: the comment sticker plus **"you asked, we smashed 💥"**.
+Pick the top comment from an approved gameplay post and reply with S10 or S5 footage. Overlay: the comment sticker plus **"you asked, we smashed 💥"**.
 
 **X #8 (12:00 PM, stats).** The kit's "trees flattened" totals aren't tracked across servers by the game, so use real Creator Dashboard numbers only:
 ```
@@ -682,4 +537,4 @@ These are built into `src/server/Codes.luau`, but the kit calendar gives them no
 | `SNOWMANAWAKE` | First confirmed Giant Snowman wake-up in a live server (screenshot it) | 2× snow, 20 min |
 | `MERRYSMASH` | Bonus / holiday surprise (community.md offers Dec 25 as an option; Director's call) | Coins (8× capacity) + 2× snow, 10 min |
 
-Codes are server-only, so players can't read them, but all 8 work if someone guesses one. For strict control, retire the unannounced ones now with Prompt 6 in [studio-prompts.md](studio-prompts.md) and re-add each one on its day. Ready-made Discord posts for every code are in [community.md](community.md) §2. That file is the master copy for code announcements, and its expiry dates are the ones to use.
+Codes are server-only, so players can't read them, but enabled entries can work before announcement. For strict control, retire the unannounced ones now with Prompt 6 in [studio-prompts.md](studio-prompts.md) and re-add each one on its day. Ready-made Discord posts for every code are in [community.md](community.md) §2. That file is the master copy for code announcements, and its expiry dates are planning targets until the server change is released.
