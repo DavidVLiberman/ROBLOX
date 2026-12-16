@@ -1793,7 +1793,12 @@ do
 			end
 			openWindow(key)
 		end)
-		label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+		if key == "Buddies" then
+			-- Display an original companion on the collection tile.
+			require(script.Parent.BuddyModels).portrait(b, "Pip", UDim2.fromScale(.15,-.06), UDim2.fromScale(.7,.73), false)
+		else
+			label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+		end
 		label({ Parent = b, Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
 		menuHolders[key] = holder
 		badges[key] = badge(b)
@@ -1989,6 +1994,54 @@ local function onBigMoment(kind: string, a: any)
 	end
 end
 
+-- One tap always opens a preview. Spending coins requires a separate button.
+do
+	local destination = "Zones"
+	local face, holder = button({
+		Parent = bottom, Name = "NextGoal", AnchorPoint = Vector2.new(.5,1),
+		Position = UDim2.new(.5,0,0,29), Size = UDim2.new(.94,0,0,49), Text = "", Visible = false,
+	}, C.nav, function() showWindow(destination) end)
+	local track = new("Frame", {Parent=face, Position=UDim2.fromScale(.02,.95), Size=UDim2.fromScale(.96,.13),
+		BackgroundColor3=C.dark, ZIndex=3}, {corner(6)})
+	local fill = new("Frame", {Parent=track, Size=UDim2.fromScale(0,1), BackgroundColor3=C.gold, ZIndex=4}, {corner(6)})
+	function UI.showGoal(full, zone)
+		local b = state.Buddies
+		local ready = b and b.Ready > 0
+		local first = b and b.Hatched == 0 and (state.Smashed > 0 or state.Tutorial >= 3)
+		local show = not full and (ready or first or state.Tutorial >= 4)
+		holder.Visible = show
+		hintLabel.Visible = not show
+		if not show then return nil end
+		local value, goal, name, gate
+		if ready or first then
+			destination = "Buddies"
+			value, goal = math.min(state.Smashed, Config.FirstGlobe), Config.FirstGlobe
+			name = if ready then "Hatch a Snow Buddy  x" .. b.Ready else "First Buddy · Smash " .. value .. "/" .. goal
+			if ready then value = goal end
+		else
+			destination, name, goal = "Rebirth", "Rebirth", Formulas.rebirthCost(state.Rebirths)
+			value = state.Coins
+			for i, area in Config.Zones do
+				if not state.Zones[tostring(i)] then
+					destination, name, goal = "Zones", area.Name, area.Cost
+					if value >= goal and zone == i-1 then
+						local map = Workspace:FindFirstChild("Map")
+						local gates = map and map:FindFirstChild("Gates")
+						local model = gates and gates:FindFirstChild("Gate"..i)
+						gate = model and model:FindFirstChild("PromptPart")
+					end
+					break
+				end
+			end
+			name = if value >= goal then name .. " ready!" else name .. "  " .. Format.short(value) .. " / " .. Format.short(goal) .. " 💰"
+		end
+		setButtonColor(face, if value >= goal then C.buy elseif first then C.purple else C.nav)
+		face.Text = name .. "  >"
+		fill.Size = UDim2.fromScale(math.clamp(value / goal,0,1),1)
+		return gate and gate.Position
+	end
+end
+
 -- State updates -----------------------------------------------------------------
 local lastCoins = -1
 local lastZoneKey = ""
@@ -2029,6 +2082,10 @@ local function onState(s: any)
 				end
 			end)
 		end
+	end
+	if not first and s.Buddies and prev.Buddies and s.Buddies.Ready > prev.Buddies.Ready then
+		UI.banner("Free snow globe! Open Buddies to hatch", C.purple)
+		Effects.sound("Gift")
 	end
 	if openName == "Buddies" then
 		Buddies.refresh()
@@ -2175,6 +2232,7 @@ local function frame()
 	end
 
 	-- Hints / tutorial
+	local gate = UI.showGoal(full and not hasPass("AutoSell"), z)
 	if full and not hasPass("AutoSell") then
 		hintLabel.Text = "⭐ Your ball is FULL! Follow the arrow to a SELL pad ⭐"
 		pulseHint = true
@@ -2182,7 +2240,7 @@ local function frame()
 		local pad = root and nearestSellPad(root.Position)
 		setBeam(pad and pad.Position)
 	else
-		setBeam(if beamOverride and os.clock() < beamOverrideUntil then beamOverride else nil)
+		setBeam(gate or (if beamOverride and os.clock() < beamOverrideUntil then beamOverride else nil))
 		pulseHint = false
 		hintLabel.TextTransparency = 0
 		if state.Tutorial == 0 then
