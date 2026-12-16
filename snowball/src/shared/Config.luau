@@ -113,12 +113,74 @@ Config.GlobeInterval = 10
 Config.BuddySlots = 3
 Config.BuddyBonusCap = 6
 Config.Buddies = {
-	{ Id = "Pip", Name = "Pip", Rarity = "Common", Chance = 45, Snow = 2, Coins = 1, Color = Color3.fromRGB(255, 219, 99) },
-	{ Id = "Tuck", Name = "Tuck", Rarity = "Uncommon", Chance = 28, Snow = 1, Coins = 2, Color = Color3.fromRGB(131, 211, 242) },
-	{ Id = "Bramble", Name = "Bramble", Rarity = "Rare", Chance = 15, Snow = 2, Coins = 2, Color = Color3.fromRGB(255, 186, 212) },
-	{ Id = "Sleet", Name = "Sleet", Rarity = "Epic", Chance = 8, Snow = 3, Coins = 2, Color = Color3.fromRGB(255, 149, 86) },
-	{ Id = "Lumi", Name = "Lumi", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Color = Color3.fromRGB(196, 164, 255) },
-	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Color = Color3.fromRGB(239, 250, 255) },
+	-- Snow and Coins are % (team capped at BuddyBonusCap). Battle is % Battle Power, Speed is flat walk speed.
+	{ Id = "Pip", Name = "Pip", Rarity = "Common", Chance = 45, Snow = 2, Coins = 1, Battle = 5, Speed = 1, Color = Color3.fromRGB(255, 219, 99) },
+	{ Id = "Tuck", Name = "Tuck", Rarity = "Uncommon", Chance = 28, Snow = 1, Coins = 2, Battle = 6, Speed = 1, Color = Color3.fromRGB(131, 211, 242) },
+	{ Id = "Bramble", Name = "Bramble", Rarity = "Rare", Chance = 15, Snow = 2, Coins = 2, Battle = 8, Speed = 3, Color = Color3.fromRGB(255, 186, 212) },
+	{ Id = "Sleet", Name = "Sleet", Rarity = "Epic", Chance = 8, Snow = 3, Coins = 2, Battle = 10, Speed = 3, Color = Color3.fromRGB(255, 149, 86) },
+	{ Id = "Lumi", Name = "Lumi", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Battle = 14, Speed = 2, Color = Color3.fromRGB(196, 164, 255) },
+	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Battle = 18, Speed = 4, Color = Color3.fromRGB(239, 250, 255) },
+}
+-- Feed duplicates to upgrade a species for good: Normal -> Golden -> Rainbow. The tier multiplies
+-- Battle and Speed (Snow and Coins stay as they are, so the economy pacing doesn't change).
+Config.BuddyTiers = {
+	{ Name = "Normal", Mult = 1, Cost = 0 },
+	{ Name = "Golden", Mult = 1.5, Cost = 4 }, -- 4 duplicates (5 copies in total)
+	{ Name = "Rainbow", Mult = 2, Cost = 8 }, -- 8 more duplicates
+}
+Config.BuddyBattleCap = 40 -- % Battle Power from a full team
+Config.BuddySpeedCap = 10 -- walk speed from a full team (16 -> 26 at most)
+
+-- Snowball fights -----------------------------------------------------------
+-- Battle Power = ball capacity x rebirth multiplier x (1 + Buddy Battle %). A hit does
+-- BaseDamage x (attacker / defender power) ^ RatioExponent, clamped, so stronger players win
+-- faster but a weaker player is never one-shot and can still land hits.
+Config.Combat = {
+	Shield = 100, -- snow shield (health). 0 = knocked out (a puff of snow, never "dead")
+	-- Research (docs/research-combat-pets.md): sqrt of the power ratio, clamped, so a knockout
+	-- takes 6 to 17 hits whoever you fight: being stronger matters, nobody is one-shot.
+	BaseDamage = 10,
+	RatioExponent = 0.5,
+	MinMult = 0.6,
+	MaxMult = 1.8,
+	UnevenRatio = 2, -- duel requests show "Uneven match" past 2x Battle Power either way
+	ThrowCooldown = 0.6, -- seconds between throws
+	ProjectileSpeed = 110, -- studs/s
+	ProjectileGravity = 60, -- studs/s^2: a readable arc (Roblox gravity is 196)
+	MaxFlight = 1.4, -- seconds before a snowball melts
+	HitRadius = 2.6, -- studs from the snowball centre to a character
+	Knockback = 38, -- base push on a hit, scaled by the same power ratio
+	MaxAimError = 30, -- studs: how far the client's aim origin may be from the real character
+}
+Config.Duel = {
+	WinsNeeded = 2, -- best of 3
+	RoundTime = 60,
+	Countdown = 3,
+	RequestTimeout = 15,
+	RequestCooldown = 30, -- seconds before you can challenge the same player again
+	WinReward = 1, -- x ball capacity in coins
+	LoseReward = 0.35, -- losers are paid too (about a third of a win)
+	StreakBonus = 0.1, -- +10% win reward per streak step...
+	StreakBonusMax = 1, -- ...up to +100%
+}
+Config.FightEvent = {
+	FirstAfter = 240, -- a brand-new server skips a slot closer than this
+	Every = 1200, -- one Red vs Blue fight every 20 minutes, on the UTC clock (:00, :20, :40)
+	JoinWindow = 45,
+	Duration = 150,
+	MinPlayers = 2,
+	RespawnDelay = 3,
+	WinReward = 2, -- x capacity, for each player on the winning team
+	JoinReward = 0.5, -- x capacity, for everyone who took part
+	TopReward = 1, -- x capacity, extra for the most knockouts
+}
+-- Sky arenas, far from the zones (Z < 0 is outside every snow zone, so no rolling or gates).
+Config.Arena = {
+	Origin = { X = 0, Y = 300, Z = -1400 }, -- plain numbers so Config loads in Lune tests
+	DuelRadius = 36,
+	DuelCount = 4,
+	DuelSpacing = 130,
+	EventRadius = 70,
 }
 
 -- Badges: create each in Creator Hub (Engagement → Badges), then paste its numeric ID here. 0 = off.
@@ -132,6 +194,8 @@ Config.Badges = {
 	Zone5 = 0, -- unlocked Blizzard Summit
 	FirstRebirth = 0, -- first rebirth
 	WokeSnowman = 0, -- online when the Giant Snowman awoke
+	FirstDuelWin = 0, -- won a 1v1 snowball duel
+	EventWin = 0, -- won a Red vs Blue Snowball Fight
 }
 
 -- Holiday events: server-wide snow multiplier between two UTC unix times (Start inclusive, End exclusive).

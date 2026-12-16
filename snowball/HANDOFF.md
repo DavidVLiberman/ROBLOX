@@ -45,6 +45,7 @@ If `docs/art-direction-v2.md` or `docs/mechanics-v2.md` doesn't exist or is unfi
   - R6 holiday events: Christmas (Dec 24–26 UTC) and New Year (Dec 31 18:00 UTC to Jan 1) give 2x snow, with a HUD pill, a 48 h "starts in" teaser and a banner. The dates are in `Config.Events`; test `tools/test/events.luau`.
   - R4: the favorite prompt fires once, after Frozen Lake is unlocked; the notification opt-in after the first daily claim. Neither is ever rewarded.
   - R2: 9 badges wired in `src/server/Badges.luau`. Each ID in `Config.Badges` is 0 (off) until the owner creates the badge.
+- **Added Dec 16, Snowball Fight update (Claude):** throwing snowballs, Battle Power, 1v1 duels in sky arenas, a Red vs Blue Snowball Fight every 20 min, pet Battle/Speed stats, and Golden/Rainbow crafting with new pet looks. See [docs/snowball-fight.md](docs/snowball-fight.md), with tests in `tools/test/combat.luau` and `buddies.luau`. **Not yet playtested in Studio:** run the 2-player checks in that doc first.
 - **Deferred by owner:** E (social). Keep owner tasks below separate. Other audit ideas R2, R4, R6 and R7 remain backlog.
 
 ### A. The game looks old: visual quality pass (highest priority)
@@ -79,6 +80,7 @@ If `docs/art-direction-v2.md` or `docs/mechanics-v2.md` doesn't exist or is unfi
 - **Kids and Select (launch blocker):** until the game passes evaluation, only age-checked players 16+ can play. The owner needs: ID verification plus 2FA, the content questionnaire, the 1,000 R$ refundable fee, publishing publicly, and 100 plays from highly engaged 16+ players. Decide by Thu Dec 17 whether to pay the 50,000 R$ expedited review. Steps are in `agency/launch-checklist.md`.
 - Create the 5 game passes and 7 developer products (`docs/game-plan.md`) and send the IDs to put in `Config.luau`.
 - Set Max Players to about 12 in the game settings.
+- Content questionnaire: answer violence as "mild / unrealistic" (snowball fights, knockouts as snow puffs). Create the 2 new badges (`FirstDuelWin`, `EventWin`) too.
 
 ## Research briefs (if you need to redo them)
 - **art-director:** find what makes top simulators look high quality (thumbnails and screenshots, Roblox lighting/material/VFX docs, DevForum art threads). Split the work into what can be done in code and what needs Studio and the Creator Store. Write `docs/art-direction-v2.md`.

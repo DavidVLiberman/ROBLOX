@@ -17,6 +17,8 @@ local Remotes = {
 	Notify = event("Notify"), -- server -> client: toast(text, kind)
 	Effect = event("Effect"), -- server -> all: visual effects
 	Knockback = event("Knockback"), -- server -> client: push your character
+	Throw = event("Throw"), -- client -> server: (origin, direction) throw a snowball in a fight
+	Fight = event("Fight"), -- server -> client: duel/event state (kind, payload)
 	Action = Instance.new("RemoteFunction"), -- client -> server: (action, arg) -> (ok, msg)
 }
 Remotes.Action.Name = "Action"

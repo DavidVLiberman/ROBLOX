@@ -88,6 +88,8 @@ The build checks the source map and rebuilt place against `tools/test/mapSafety.
 | Giant Snowman | `server/Event.luau` | Sell at least half a ball for one point or smash for 0.2. When it's full, the snowman's eyes glow and a ×3 Blizzard runs for 90 s, plus a coin gift for everyone. |
 | Retention | `Shop.luau` | 7-day daily streak (missed days pause it, never reset it), playtime gifts at 5/10/15/25/40 min, codes, a global "Biggest Sell" leaderboard. |
 | Skins | `Config.Skins` | Classic, Frost and Candy (daily streak), Gold, Lava and Rainbow (rebirths 1/3/5), Galaxy (VIP). |
+| Snowball fights | `server/Combat.luau`, `Duels.luau`, `FightEvent.luau`, `client/Fight.luau` | Throw snowballs, 1v1 duels (best of 3, never wagered) and a Red vs Blue Snowball Fight every 20 min on the UTC clock. Ball size becomes Battle Power. See [docs/snowball-fight.md](docs/snowball-fight.md). |
+| Golden/Rainbow Buddies | `Buddies.craft` | Feed duplicates to upgrade a Buddy's ⚔️ Battle % and 👟 speed (1.5× / 2×). Upgraded pets get new looks. |
 | Saving | `server/Data.luau` | DataStore with retries, autosave every 90 s, and a save on leave and on shutdown. |
 
 All numbers are in `src/shared/Config.luau`. `tools/test/pacing.luau` simulates a player so you can check

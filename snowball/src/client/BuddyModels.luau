@@ -10,10 +10,21 @@ for _, b in Config.Buddies do catalog[b.Id] = b end
 local rgb = Color3.fromRGB
 local white, ink, peach = rgb(255,252,241), rgb(27,29,63), rgb(255,163,115)
 
-local function create(id: string, silhouette: boolean)
+-- Tier looks: 1 Normal, 2 Golden (gold body, shine, little crown), 3 Rainbow (colour-cycling
+-- body, halo). The species' own colour marks which parts a tier recolours ("Tint" attribute).
+local GOLD = rgb(255,196,48)
+local function rainbowAt(t: number, offset: number): Color3
+	return Color3.fromHSV((t*.18 + offset) % 1, .55, 1)
+end
+Models.rainbowAt = rainbowAt
+
+local function create(id: string, silhouette: boolean, tier: number?)
+	tier = tier or 1
 	local model = Instance.new("Model")
 	model.Name = "Buddy_" .. id
-	local color = catalog[id].Color
+	model:SetAttribute("Tier", tier)
+	local base = catalog[id].Color
+	local color = if tier == 2 then base:Lerp(GOLD,.78) elseif tier == 3 then rainbowAt(0,0) else base
 	local function oval(name, x,y,z, w,h,d, tint, tilt)
 		local p = Instance.new("Part")
 		p.Name = name
@@ -21,6 +32,10 @@ local function create(id: string, silhouette: boolean)
 		p.Anchored = true
 		p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
 		p.Material = Enum.Material.SmoothPlastic
+		if tint == color and tier > 1 and not silhouette then
+			p:SetAttribute("Tint", true)
+			p.Reflectance = if tier == 2 then .28 else .12
+		end
 		p.Color = if silhouette then rgb(37,59,95) else tint
 		p.CFrame = CFrame.new(x,y,z) * CFrame.Angles(0,0,tilt or 0)
 		local mesh = Instance.new("SpecialMesh")
@@ -68,11 +83,107 @@ local function create(id: string, silhouette: boolean)
 	end
 	local beak = id == "Pip" or id == "Lumi"
 	oval("Nose",0,-.07,-.84, if beak then .37 else .2, .15,.21,if beak then peach else ink)
+	if not silhouette and tier == 2 then
+		-- A tiny gold crown: a band and three points.
+		local top = if id == "Bramble" then .78 else .72
+		oval("Crown",0,top,0,.62,.16,.62,rgb(255,215,70))
+		for i = -1,1 do
+			oval("CrownPoint",i*.2,top+.14,-.12+math.abs(i)*.08,.14,.26,.14,rgb(255,230,110))
+		end
+		oval("Gem",0,top+.02,-.3,.11,.11,.07,rgb(235,60,90))
+	elseif not silhouette and tier == 3 then
+		-- A floating halo ring made of little neon beads.
+		local top = if id == "Bramble" then 1.75 else 1.1
+		for i = 0,9 do
+			local a = i/10*math.pi*2
+			oval("Halo",math.cos(a)*.42,top,math.sin(a)*.42,.16,.1,.16,rgb(255,250,200))
+		end
+		for _,p in model:GetChildren() do
+			if p.Name == "Halo" then p.Material = Enum.Material.Neon end
+		end
+	end
 	model.WorldPivot = CFrame.identity
 	return model
 end
 
-function Models.portrait(parent, id, pos, size, hidden)
+-- Rarity flair for companions in the world: a soft light from Epic up, sparkles from Legendary
+-- up and on every Golden/Rainbow, and a name tag for upgraded or top-rarity buddies.
+local RARITY = {
+	Common = rgb(189,207,237), Uncommon = rgb(126,244,183), Rare = rgb(122,213,255),
+	Epic = rgb(212,169,255), Legendary = rgb(255,210,91), Mythic = rgb(255,138,175),
+}
+local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+Models.rarityColor = RARITY
+local function decorate(model: Model, id: string, tier: number, own: boolean)
+	local buddy = catalog[id]
+	local body = model:FindFirstChild("Body") :: BasePart
+	local rank = RANK[buddy.Rarity] or 1
+	local glow = if tier == 2 then GOLD elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
+	if rank >= 4 or tier > 1 then
+		local light = Instance.new("PointLight")
+		light.Color = glow
+		light.Range = 7 + rank
+		light.Brightness = if tier > 1 then 1.6 else 1
+		light.Shadows = false
+		light.Parent = body
+	end
+	if rank >= 5 or tier > 1 then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkle.Color = if tier == 3 then ColorSequence.new({
+			ColorSequenceKeypoint.new(0, rgb(255,120,140)), ColorSequenceKeypoint.new(.5, rgb(140,255,190)), ColorSequenceKeypoint.new(1, rgb(150,150,255)),
+		}) else ColorSequence.new(glow)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0,.35), NumberSequenceKeypoint.new(1,0) })
+		sparkle.Transparency = NumberSequence.new(.1, 1)
+		sparkle.Lifetime = NumberRange.new(.6, 1)
+		sparkle.Rate = if own then 7 else 4
+		sparkle.Speed = NumberRange.new(.6, 1.4)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.LockedToPart = false
+		sparkle.Parent = body
+	end
+	if tier > 1 or rank >= 5 then
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "BuddyTag"
+		tag.Size = UDim2.fromOffset(110, 22)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+		tag.MaxDistance = 35
+		tag.LightInfluence = 0
+		tag.Adornee = body
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Enum.Font.FredokaOne
+		text.TextScaled = true
+		text.Text = (if tier == 3 then "🌈 Rainbow " elseif tier == 2 then "✨ Golden " else "") .. buddy.Name
+		text.TextColor3 = if tier == 2 then rgb(255,225,90) elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
+		local st = Instance.new("UIStroke")
+		st.Thickness = 1.5
+		st.Color = ink
+		st.Parent = text
+		text.Parent = tag
+		tag.Parent = body
+	end
+end
+
+-- "Pip=2,Lumi=3" -> { Pip = 2, Lumi = 3 }
+local function parseTiers(s: string?): { [string]: number }
+	local out = {}
+	for _, pair in string.split(s or "", ",") do
+		local id, t = string.match(pair, "^(%w+)=(%d+)$")
+		if id then
+			out[id] = tonumber(t)
+		end
+	end
+	return out
+end
+Models.parseTiers = parseTiers
+Models.myTier = function(id: string): number
+	return parseTiers(Players.LocalPlayer:GetAttribute("BuddyTiers"))[id] or 1
+end
+
+function Models.portrait(parent, id, pos, size, hidden, tier)
 	local view = Instance.new("ViewportFrame")
 	view.Name = id
 	view.BackgroundTransparency = 1
@@ -86,7 +197,7 @@ function Models.portrait(parent, id, pos, size, hidden)
 	camera.CFrame = CFrame.lookAt(Vector3.new(1.25,.8,-4.85), Vector3.new(0,.2,0))
 	camera.Parent = view
 	view.CurrentCamera = camera
-	create(id,hidden).Parent = view
+	create(id,hidden,tier).Parent = view
 	view.Parent = parent
 	return view
 end
@@ -106,24 +217,33 @@ function Models.init()
 		for _,owner in Players:GetPlayers() do
 			local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
 			local ids = owner:GetAttribute("EquippedBuddies") or ""
+			local tierText = owner:GetAttribute("BuddyTiers") or ""
 			if not root or ids == "" or (owner ~= Players.LocalPlayer and
 				(Effects.quality < 1 or (root.Position-workspace.CurrentCamera.CFrame.Position).Magnitude > 90)) then
 				clear(owner)
 				continue
 			end
 			local team = teams[owner]
-			if not team or team.root ~= root or team.ids ~= ids then
+			if not team or team.root ~= root or team.ids ~= ids or team.tiers ~= tierText then
 				clear(owner)
-				local models = {}
+				local models, rainbow = {}, {}
+				local tiers = parseTiers(tierText)
 				for _,id in string.split(ids,",") do
 					if catalog[id] and #models < Config.BuddySlots then
-						local m = create(id,false)
+						local tier = tiers[id] or 1
+						local m = create(id,false,tier)
+						decorate(m,id,tier,owner == Players.LocalPlayer)
+						if tier == 3 then
+							for _,p in m:GetChildren() do
+								if p:GetAttribute("Tint") then table.insert(rainbow,p) end
+							end
+						end
 						m:PivotTo(root.CFrame * CFrame.new(2,-.5,3))
 						m.Parent = workspace
 						table.insert(models,m)
 					end
 				end
-				teams[owner] = {root=root,models=models,ids=ids}
+				teams[owner] = {root=root,models=models,ids=ids,tiers=tierText,rainbow=rainbow}
 			end
 		end
 	end
@@ -142,6 +262,9 @@ function Models.init()
 		for _,team in teams do
 			local root = team.root
 			if not root.Parent then continue end
+			for i,p in team.rainbow do
+				p.Color = rainbowAt(t, i*.04)
+			end
 			for slot,m in team.models do
 				local x = if slot == 1 then -2.55 elseif slot == 2 then 2.55 else 0
 				local goal = root.CFrame * CFrame.new(x,-.38+.2*math.sin(t*3+slot),if slot == 3 then 4.2 else 2.4)

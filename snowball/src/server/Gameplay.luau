@@ -31,6 +31,7 @@ local protectedUntil: { [Player]: number } = {}
 -- Props are crushed per player (audit B5): one huge ball can't empty a zone for everyone else.
 -- Only the smasher's client hides the prop; everyone else just sees the burst.
 local crushedBy: { [Player]: { [Prop]: number } } = {}
+local ballHidden: { [Player]: boolean } = {}
 local warned: { [Player]: { [any]: number } } = {}
 local gateWarned: { [Player]: number } = {}
 local props: { Prop } = {}
@@ -74,6 +75,10 @@ function Gameplay.friendMult(player: Player): number
 	return 1 + n * Config.Friends.BoostPerFriend
 end
 
+function Gameplay.battlePower(data: any): number
+	return Formulas.battlePower(data.Levels.Capacity, data.Rebirths, Buddies.bonus(data, "Battle"))
+end
+
 function Gameplay.rate(player: Player, data: any, zone: number): number
 	local bonus = 1 + Buddies.bonus(data, "Snow") / 100
 	if data.BestSell == 0 then
@@ -110,7 +115,7 @@ function Gameplay.applyWalkSpeed(player: Player)
 	local data = Data.get(player)
 	local _, _, hum = character(player)
 	if data and hum then
-		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed"))
+		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")
 	end
 end
 
@@ -452,6 +457,8 @@ local function snapshot(player: Player, data: any)
 		BestSell = data.BestSell,
 		Smashed = data.Smashed,
 		Buddies = Buddies.snapshot(data),
+		BattlePower = Gameplay.battlePower(data),
+		Combat = data.Combat,
 		Quests = Quests.snapshot(data),
 		Skin = data.Skin,
 		Skins = data.Skins,
@@ -481,7 +488,9 @@ function Gameplay.onPlayer(player: Player)
 	ls.Parent = player
 
 	player.CharacterAdded:Connect(function(char)
-		makeBall(player, char)
+		if not ballHidden[player] then
+			makeBall(player, char)
+		end
 	end)
 	player.CharacterRemoving:Connect(function()
 		removeBall(player)
@@ -492,6 +501,21 @@ function Gameplay.onPlayer(player: Player)
 	Gameplay.markDirty(player)
 end
 
+-- Snowball fights put the rolling ball away (no rolling, smashing or selling in the arenas)
+-- and bring it back afterwards, at the same size.
+function Gameplay.setBallHidden(player: Player, hidden: boolean)
+	ballHidden[player] = hidden or nil
+	if hidden then
+		removeBall(player)
+	elseif player.Character and not balls[player] then
+		task.spawn(makeBall, player, player.Character)
+	end
+end
+
+function Gameplay.character(player: Player): (Model?, BasePart?, Humanoid?)
+	return character(player)
+end
+
 function Gameplay.onLeave(player: Player)
 	removeBall(player)
 	dirty[player] = nil
@@ -500,6 +524,7 @@ function Gameplay.onLeave(player: Player)
 	warned[player] = nil
 	gateWarned[player] = nil
 	crushedBy[player] = nil
+	ballHidden[player] = nil
 end
 
 local function indexMap()
@@ -554,6 +579,11 @@ function Gameplay.init()
 				if data and player.Parent then
 					Remotes.State:FireClient(player, snapshot(player, data))
 					leaderstats(player)
+					-- Public, for the Duels list and challenge cards. Frozen while fighting (Combat sets it).
+					if player:GetAttribute("Fight") == nil then
+						player:SetAttribute("BattlePower", Gameplay.battlePower(data))
+					end
+					player:SetAttribute("DuelsOff", if data.Settings and data.Settings.Duels == false then true else nil)
 				end
 			end
 		end

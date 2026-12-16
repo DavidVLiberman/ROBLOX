@@ -91,6 +91,18 @@ function Formulas.upcomingEvent(t: number): any
 	return best
 end
 
+-- Battle Power: what a player brings to a snowball fight.
+function Formulas.battlePower(capacityLevel: number, rebirths: number, battlePercent: number?): number
+	return math.floor(Formulas.capacity(capacityLevel) * Formulas.rebirthMult(rebirths) * (1 + (battlePercent or 0) / 100))
+end
+
+-- Shield damage of one hit from an attacker with power a on a defender with power d.
+function Formulas.hitDamage(a: number, d: number): number
+	local c = Config.Combat
+	local ratio = math.max(a, 1) / math.max(d, 1)
+	return c.BaseDamage * math.clamp(ratio ^ c.RatioExponent, c.MinMult, c.MaxMult)
+end
+
 -- Snowball diameter in studs for a given amount of snow.
 function Formulas.diameter(snow: number): number
 	local b = Config.Ball

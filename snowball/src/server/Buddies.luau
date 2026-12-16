@@ -16,13 +16,35 @@ local function earned(smashed: number): number
 	return math.max(0, 1 + math.floor((smashed - Config.FirstGlobe) / Config.GlobeInterval))
 end
 
+local function tierOf(b: any, id: string): number
+	return math.clamp(math.floor(tonumber(b.Tier and b.Tier[id]) or 1), 1, #Config.BuddyTiers)
+end
+Buddies.tierOf = tierOf
+
 local function publish(player: Player, b: any)
 	player:SetAttribute("EquippedBuddies", table.concat(b.Equipped, ","))
+	-- Tiers for the follower visuals: "Pip=2,Lumi=3" (only upgraded species are listed).
+	local tiers = {}
+	for _, row in Config.Buddies do
+		local t = tierOf(b, row.Id)
+		if t > 1 then
+			table.insert(tiers, row.Id .. "=" .. t)
+		end
+	end
+	player:SetAttribute("BuddyTiers", table.concat(tiers, ","))
 end
 
 -- Preserve existing saves and prevent duplicate, unknown or unowned slots granting bonuses.
 function Buddies.onPlayer(player: Player, data: any)
 	local b = data.Buddies
+	if type(b.Tier) ~= "table" then
+		b.Tier = {}
+	end
+	for id, t in b.Tier do
+		if not catalog[id] or type(t) ~= "number" then
+			b.Tier[id] = nil
+		end
+	end
 	local equipped = {}
 	for _, id in ipairs(b.Equipped) do
 		if catalog[id] and (b.Owned[id] or 0) > 0 and not table.find(equipped, id) then
@@ -34,12 +56,37 @@ function Buddies.onPlayer(player: Player, data: any)
 	publish(player, b)
 end
 
+local CAPS = { Snow = Config.BuddyBonusCap, Coins = Config.BuddyBonusCap, Battle = Config.BuddyBattleCap, Speed = Config.BuddySpeedCap }
 function Buddies.bonus(data: any, key: string): number
+	local b = data.Buddies
 	local sum = 0
-	for _, id in data.Buddies.Equipped do
-		sum += catalog[id][key]
+	for _, id in b.Equipped do
+		-- Tiers boost the battle stats only; Snow and Coins keep the tested economy.
+		local mult = if key == "Battle" or key == "Speed" then Config.BuddyTiers[tierOf(b, id)].Mult else 1
+		sum += catalog[id][key] * mult
 	end
-	return math.min(sum, Config.BuddyBonusCap)
+	return math.min(math.floor(sum * 10 + 0.5) / 10, CAPS[key])
+end
+
+-- Feed duplicates into a species to raise its tier for good (Normal -> Golden -> Rainbow).
+function Buddies.craft(player: Player, data: any, id: any): (boolean, string?)
+	local b = data.Buddies
+	if type(id) ~= "string" or not catalog[id] or (b.Owned[id] or 0) <= 0 then
+		return false, "Hatch that Buddy first!"
+	end
+	local tier = tierOf(b, id)
+	local nextTier = Config.BuddyTiers[tier + 1]
+	if not nextTier then
+		return false, "Already at the top tier!"
+	end
+	local have = b.Owned[id] - 1 -- duplicates beyond the one being upgraded
+	if have < nextTier.Cost then
+		return false, "Need " .. (nextTier.Cost - have) .. " more " .. catalog[id].Name .. " duplicates"
+	end
+	b.Owned[id] -= nextTier.Cost
+	b.Tier[id] = tier + 1
+	publish(player, b)
+	return true, nextTier.Name
 end
 
 function Buddies.snapshot(data: any)
@@ -53,6 +100,9 @@ function Buddies.snapshot(data: any)
 		Remaining = Config.FirstGlobe + count * Config.GlobeInterval - data.Smashed,
 		Snow = Buddies.bonus(data, "Snow"),
 		Coins = Buddies.bonus(data, "Coins"),
+		Battle = Buddies.bonus(data, "Battle"),
+		Speed = Buddies.bonus(data, "Speed"),
+		Tier = b.Tier,
 	}
 end
 

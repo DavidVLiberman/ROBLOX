@@ -15,6 +15,7 @@ local Formulas = Shared.Formulas
 local function fixture(rolls, saved)
 	local p = { attrs = {}, writes = 0 }
 	function p:SetAttribute(k, v)
+		if k == "BuddyTiers" then self.attrs[k] = v return end -- visual tiers, not a team write
 		assert(k == "EquippedBuddies")
 		self.attrs[k] = v
 		self.writes += 1
@@ -178,5 +179,39 @@ do
 	s = B.snapshot(d)
 	assert(s.Snow == 6 and s.Coins == 6)
 	print("PASS  best team only considers owned species and capped totals")
+end
+do
+	-- Crafting: duplicates become Golden then Rainbow; only Battle and Speed scale, within caps.
+	local p, d, fire, B, _, gameplay = fixture({})
+	local golden, rainbow = Config.BuddyTiers[2], Config.BuddyTiers[3]
+	d.Buddies.Owned = { Flake = 1 + golden.Cost - 1 }
+	assert(not fire("craftBuddy", "Flake"), "one duplicate short must fail")
+	assert(not fire("craftBuddy", "Nope") and not fire("craftBuddy", {}) and not fire("craftBuddy", "Pip"))
+	d.Buddies.Owned.Flake += 1
+	local ok, name = fire("craftBuddy", "Flake")
+	assert(ok and name == "Golden" and d.Buddies.Tier.Flake == 2 and d.Buddies.Owned.Flake == 1, "golden craft")
+	assert(p.attrs.BuddyTiers == "Flake=2", "tier published for the follower visuals")
+	assert(fire("equipBuddy", "Flake"))
+	local flake
+	for _, b in Config.Buddies do if b.Id == "Flake" then flake = b end end
+	local s = B.snapshot(d)
+	assert(s.Snow == flake.Snow and s.Coins == flake.Coins, "tiers never touch the economy")
+	assert(math.abs(s.Battle - flake.Battle * golden.Mult) < 1e-9 and math.abs(s.Speed - flake.Speed * golden.Mult) < 1e-9)
+	d.Buddies.Owned.Flake += rainbow.Cost
+	assert(fire("craftBuddy", "Flake") and d.Buddies.Tier.Flake == 3 and d.Buddies.Owned.Flake == 1)
+	d.Buddies.Owned.Flake += 50
+	assert(not fire("craftBuddy", "Flake"), "no tier past Rainbow")
+	-- Three top-tier legends still respect the caps.
+	d.Buddies.Owned = { Flake = 1, Lumi = 1, Sleet = 1 }
+	d.Buddies.Tier = { Flake = 3, Lumi = 3, Sleet = 3 }
+	d.Buddies.Equipped = { "Flake", "Lumi", "Sleet" }
+	s = B.snapshot(d)
+	assert(s.Battle <= Config.BuddyBattleCap and s.Speed <= Config.BuddySpeedCap, "battle/speed caps")
+	assert(gameplay.battlePower(d) > 0)
+	-- A corrupted save can't produce a tier outside the table.
+	local p2, d2 = fixture({}, { Owned = { Pip = 1 }, Equipped = { "Pip" }, Hatched = 1, Tier = { Pip = 99, Fake = 2 } })
+	assert(B.snapshot(d2).Speed >= 0)
+	assert(d2.Buddies.Tier.Fake == nil, "unknown species dropped from tiers")
+	print("PASS  golden/rainbow crafting, cost, top tier, caps, economy untouched, bad saves")
 end
 print("buddies: all passed")

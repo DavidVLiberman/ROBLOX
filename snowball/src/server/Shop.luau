@@ -57,6 +57,7 @@ actions.hatch = function(player, data)
 	local ok, result = Buddies.hatch(player, data)
 	if ok then
 		Gameplay.markDirty(player)
+		Gameplay.applyWalkSpeed(player)
 		Badges.award(player, "FirstBuddy")
 	end
 	return ok, result
@@ -64,19 +65,37 @@ end
 
 actions.bestTeam = function(player, data, focus)
 	local ok, message = Buddies.bestTeam(player, data, focus)
-	if ok then Gameplay.markDirty(player) end
+	if ok then
+		Gameplay.markDirty(player)
+		Gameplay.applyWalkSpeed(player)
+	end
 	return ok, message
+end
+
+actions.craftBuddy = function(player, data, id)
+	local ok, result = Buddies.craft(player, data, id)
+	if ok then
+		Gameplay.markDirty(player)
+		Gameplay.applyWalkSpeed(player)
+	end
+	return ok, result
 end
 
 actions.equipBuddy = function(player, data, id)
 	local ok, message = Buddies.setEquipped(player, data, id, true)
-	if ok then Gameplay.markDirty(player) end
+	if ok then
+		Gameplay.markDirty(player)
+		Gameplay.applyWalkSpeed(player)
+	end
 	return ok, message
 end
 
 actions.unequipBuddy = function(player, data, id)
 	local ok, message = Buddies.setEquipped(player, data, id, false)
-	if ok then Gameplay.markDirty(player) end
+	if ok then
+		Gameplay.markDirty(player)
+		Gameplay.applyWalkSpeed(player)
+	end
 	return ok, message
 end
 
@@ -292,6 +311,15 @@ actions.giftTimes = function(player, data)
 	return true, (os.clock() - joinTime[player]) :: any, claimed :: any
 end
 
+-- Other systems (duels, the fight event) add their own actions here.
+function Shop.register(name: string, handler: (Player, any, any) -> (boolean, string?))
+	actions[name] = handler
+end
+
+-- Actions that would pull you out of a snowball fight (set by Main once Combat exists).
+local FIGHT_BLOCKED = { teleport = true, unlockZone = true, rebirth = true, sell = true, hatch = true }
+Shop.isFighting = nil :: ((Player) -> boolean)?
+
 function Shop.onPlayer(player: Player)
 	joinTime[player] = os.clock()
 	claimedGifts[player] = {}
@@ -321,6 +349,9 @@ function Shop.init()
 		local data = Data.get(player)
 		if not handler or not data or not joinTime[player] then
 			return false, "Not ready"
+		end
+		if FIGHT_BLOCKED[action] and Shop.isFighting and Shop.isFighting(player) then
+			return false, "Finish your snowball fight first! ⚔️"
 		end
 		local ok, a, b, c = pcall(handler, player, data, arg)
 		if not ok then

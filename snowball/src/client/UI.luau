@@ -1804,6 +1804,7 @@ do
 		{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
 		{ "Settings", "⚙️", "Settings", C.grey },
 		{ "Buddies", "❄️", "Snow Buddies", Color3.fromRGB(145,120,255) },
+		{ "Duels", "⚔️", "Duels", Color3.fromRGB(230, 80, 100) },
 	}
 	for i, m in MENU do
 		local key, icon, title, color = m[1], m[2], m[3], m[4]
@@ -2270,7 +2271,7 @@ local function frame()
 		return
 	end
 
-	rebirthLabel.Text = "♻️ Rebirths: " .. state.Rebirths .. "  (x" .. Formulas.rebirthMult(state.Rebirths) .. " snow)"
+	rebirthLabel.Text = "♻️ " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   ⚔️ " .. Format.short(state.BattlePower or 0)
 	local boostLeft = state.BoostEnds - serverNow()
 	boostLabel.Text = if boostLeft > 0 then "⚡ 2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "👑 VIP" else "")
 	boostLabel.Parent.Visible = boostLabel.Text ~= ""
@@ -2381,6 +2382,32 @@ local function frame()
 		end
 	end
 	badges.Zones.Visible = nextZone ~= nil and state.Coins >= nextZone.Cost
+end
+
+-- Snowball fights (Fight.luau): while fighting, the rolling HUD steps aside for the fight HUD.
+-- (In a do block: UI.luau is near Luau's 200-locals-per-function limit.)
+do
+local Fight = require(script.Parent.Fight)
+Fight.init({
+	gui = gui, content = content, state = function() return state end, colors = C, new = new, label = label, button = button,
+	corner = corner, stroke = stroke, gradient = gradient, color = setButtonColor, clear = clear,
+	act = act, toast = UI.toast, banner = UI.banner, reward = UI.reward,
+	setRollingHud = function(show: boolean)
+		bottom.Visible = show
+		menu.Visible = show
+		rightRail.Visible = show
+		spirit.Visible = show
+		if not show then
+			closeWindow()
+			if AutoRoll.active then
+				AutoRoll.stop()
+			end
+		end
+	end,
+})
+renderers.Duels = function()
+	Fight.render()
+end
 end
 
 local function rescale()

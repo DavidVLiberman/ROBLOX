@@ -81,6 +81,11 @@ function Buddies.init(ui)
 		pending = false
 		if not success or not ok then
 			ui.toast(if success then response or "Try again" else "Connection hiccup, try again","warn")
+		elseif action == "craftBuddy" then
+			local buddy
+			for _,b in Config.Buddies do if b.Id == id then buddy = b end end
+			Effects.sound("Fanfare")
+			ui.toast((if response == "Rainbow" then "🌈 " else "✨ ") .. tostring(response) .. " " .. (buddy and buddy.Name or "Buddy") .. "! Battle stats boosted", "good")
 		elseif action == "hatch" then
 			for _,buddy in Config.Buddies do
 				if buddy.Id == response then
@@ -122,14 +127,28 @@ function Buddies.init(ui)
 		for i,buddy in Config.Buddies do
 			local tint = colors[buddy.Rarity]
 			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
-				Position=px(4+(i-1)%3*193,162+math.floor((i-1)/3)*155),Size=px(184,145)},
+				Position=px(4+(i-1)%3*193,162+math.floor((i-1)/3)*205),Size=px(184,196)},
 				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
 			local spec = {card=card}
 			text(card,78,4,101,24,buddy.Name)
 			text(card,71,30,111,19,buddy.Rarity .. " " .. buddy.Chance .. "%",tint)
-			text(card,80,53,96,21,"+" .. buddy.Snow .. "% ❄️  +" .. buddy.Coins .. "% 💰")
+			text(card,80,52,96,19,"+" .. buddy.Snow .. "% ❄️  +" .. buddy.Coins .. "% 💰")
+			spec.battle = text(card,80,72,96,19,"",Color3.fromRGB(255,190,150))
 			spec.amount = text(card,2,60,72,21,"",C.gold)
-			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,82),Size=px(170,58),Text="Locked"},
+			spec.craft = button({Parent=card,Name="Craft_"..buddy.Id,Position=px(7,148),Size=px(170,42),Text=""},C.cant,function()
+				local b = ui.state() and ui.state().Buddies
+				if not b then return end
+				local tier = (b.Tier and b.Tier[buddy.Id]) or 1
+				local nextTier = Config.BuddyTiers[tier+1]
+				if not nextTier then
+					ui.toast(buddy.Name .. " is already Rainbow! 🌈", "event")
+				elseif ((b.Owned[buddy.Id] or 0) - 1) < nextTier.Cost then
+					ui.toast("Feed " .. nextTier.Cost .. " spare " .. buddy.Name .. "s to make it " .. nextTier.Name .. " (x" .. nextTier.Mult .. " ⚔️ and 👟)", "event")
+				else
+					request("craftBuddy",buddy.Id)
+				end
+			end)
+			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,94),Size=px(170,50),Text="Locked"},
 				C.cant,function()
 					local b = ui.state() and ui.state().Buddies
 					if not b or not b.Owned[buddy.Id] then
@@ -148,7 +167,9 @@ function Buddies.init(ui)
 		-- Keep all three slot frames stable and only rebuild changed portraits.
 		for slot,ref in refs.slots do
 			local id = b.Equipped[slot]
-			if ref.id ~= id then
+			local key = if id then id .. "/" .. ((b.Tier and b.Tier[id]) or 1) else nil
+			if ref.key ~= key then
+				ref.key = key
 				if ref.portrait then
 					ref.portrait:Destroy()
 					ref.portrait = nil
@@ -157,7 +178,7 @@ function Buddies.init(ui)
 				ref.empty.Visible = id == nil
 				ref.frame.BackgroundColor3 = if id then C.panel2 else C.panel
 				if id then
-					ref.portrait = Models.portrait(ref.frame,id,px(1,0),px(67,63),false)
+					ref.portrait = Models.portrait(ref.frame,id,px(1,0),px(67,63),false,(b.Tier and b.Tier[id]) or 1)
 				end
 			end
 		end
@@ -167,17 +188,31 @@ function Buddies.init(ui)
 			local owned = b.Owned[buddy.Id] or 0
 			local card = refs.cards[i]
 			if owned > 0 then count += 1 end
-			if card.owned ~= owned then
+			local tier = (b.Tier and b.Tier[buddy.Id]) or 1
+			if card.owned ~= owned or card.tier ~= tier then
 				if card.portrait then card.portrait:Destroy() end
-				card.portrait = Models.portrait(card.card,buddy.Id,px(0,-3),px(80,76),owned == 0)
+				card.portrait = Models.portrait(card.card,buddy.Id,px(0,-3),px(80,76),owned == 0,tier)
 				card.amount.Text = if owned > 0 then "x"..owned else ""
 				card.owned = owned
+				card.tier = tier
 			end
+			local mult = Config.BuddyTiers[tier].Mult
+			card.battle.Text = "+" .. (buddy.Battle * mult) .. "% ⚔️  +" .. (buddy.Speed * mult) .. " 👟"
+			local nextTier = Config.BuddyTiers[tier+1]
+			local spare = math.max(0, owned - 1)
+			if not nextTier then
+				card.craft.Text = "🌈 RAINBOW"
+				ui.color(card.craft, Color3.fromRGB(255,120,200))
+			else
+				card.craft.Text = (if tier == 1 then "✨ Golden " else "🌈 Rainbow ") .. math.min(spare, nextTier.Cost) .. "/" .. nextTier.Cost
+				ui.color(card.craft, if spare >= nextTier.Cost then C.gold else C.cant)
+			end
+			card.craft.Parent.Visible = owned > 0
 			card.face.Text = if slot then "Remove  #"..slot elseif owned > 0 then "Equip" else "Locked"
 			ui.color(card.face,if slot then C.orange elseif owned > 0 then C.buy else C.cant)
 		end
 		refs.team.Text = "Index "..count.."/"..#Config.Buddies.."   Team "..#b.Equipped.."/"..Config.BuddySlots
-		refs.bonus.Text = "+"..b.Snow.."% snow    +"..b.Coins.."% coins"
+		refs.bonus.Text = "+"..b.Snow.."% ❄️  +"..b.Coins.."% 💰  +"..(b.Battle or 0).."% ⚔️  +"..(b.Speed or 0).." 👟"
 		refs.hatch.Text = if b.Ready > 0 then "Hatch globe  x"..b.Ready else "Globe in "..b.Remaining..(if b.Remaining==1 then " smash" else " smashes")
 		ui.color(refs.hatch,if b.Ready > 0 then C.buy else C.nav)
 	end

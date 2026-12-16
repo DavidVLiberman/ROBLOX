@@ -416,10 +416,15 @@ function Effects.init()
 		end
 	end)
 
-	knock.OnClientEvent:Connect(function(velocity: Vector3)
+	knock.OnClientEvent:Connect(function(velocity: Vector3, kind: string?)
 		local r = root(player)
 		if r then
 			r.AssemblyLinearVelocity = velocity
+			if kind == "hit" then
+				-- Snowball hit in a fight: a lighter thump (Fight.luau adds the hit effects).
+				Effects.shake(1.2)
+				return
+			end
 			Effects.shake(2)
 			Effects.sound("Whoosh")
 			Effects.sound("BigSmash", 0.8, 0.8)
