@@ -21,7 +21,6 @@ type Prop = {
 	radius: number,
 	req: number,
 	zone: number,
-	parts: { { part: BasePart, transparency: number, collide: boolean } },
 }
 
 local balls: { [Player]: Ball } = {}
@@ -265,7 +264,8 @@ local function smash(player: Player, data: any, prop: Prop)
 	if not mine then
 		return
 	end
-	mine[prop] = os.clock() + Config.PropRespawn
+	local deadline = os.clock() + Config.PropRespawn
+	mine[prop] = deadline
 	Remotes.Effect:FireClient(player, "crush", nil, prop.model, true)
 	local reward = prop.req * Config.PropRewardFraction * Formulas.rebirthMult(data.Rebirths)
 	if hasPass(player, "DoubleSnow") then
@@ -282,7 +282,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	-- popup shows what actually went into the ball (0 when it's full)
 	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(added))
 	task.delay(Config.PropRespawn, function()
-		if crushedBy[player] == mine and player.Parent then
+		if crushedBy[player] == mine and mine[prop] == deadline and player.Parent then
 			mine[prop] = nil
 			Remotes.Effect:FireClient(player, "crush", nil, prop.model, false)
 			Remotes.Effect:FireClient(player, "respawn", nil, prop.pos, prop.radius)
@@ -300,7 +300,7 @@ local function checkProps(player: Player, data: any, zone: number)
 	local now = os.clock()
 	local mine = crushedBy[player] or {}
 	for _, prop in props do
-		if (mine[prop] or 0) <= now and math.abs(prop.zone - zone) <= 1 and (prop.zone <= 0 or data.Zones[tostring(prop.zone)]) then
+		if (mine[prop] or 0) <= now and prop.zone == zone and data.Zones[tostring(zone)] then
 			local dx = prop.pos.X - center.X
 			local dz = prop.pos.Z - center.Z
 			local reach = r + prop.radius * 0.55
@@ -498,12 +498,6 @@ local function indexMap()
 	local propsFolder = m:WaitForChild("Props")
 	for _, model in propsFolder:GetDescendants() do
 		if model:IsA("Model") and model:GetAttribute("Req") then
-			local parts = {}
-			for _, d in model:GetDescendants() do
-				if d:IsA("BasePart") then
-					table.insert(parts, { part = d, transparency = d.Transparency, collide = d.CanCollide })
-				end
-			end
 			local pivot = model:GetPivot().Position
 			table.insert(props, {
 				model = model,
@@ -511,7 +505,6 @@ local function indexMap()
 				radius = (model:GetAttribute("Radius") :: number?) or 4,
 				req = model:GetAttribute("Req") :: number,
 				zone = Formulas.zoneAt(pivot.Z),
-				parts = parts,
 			})
 		end
 	end
