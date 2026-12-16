@@ -91,9 +91,11 @@ function Formulas.upcomingEvent(t: number): any
 	return best
 end
 
--- Battle Power: what a player brings to a snowball fight.
-function Formulas.battlePower(capacityLevel: number, rebirths: number, battlePercent: number?): number
-	return math.floor(Formulas.capacity(capacityLevel) * Formulas.rebirthMult(rebirths) * (1 + (battlePercent or 0) / 100))
+-- Actual snow at entry, with diminishing returns. An empty ball can still compete.
+function Formulas.battlePower(snow: number, rebirths: number, battlePercent: number?): number
+	local base = Config.BaseCapacity
+	local growth = 1 + 0.75 * math.log(1 + math.max(0, snow) / base, 2)
+	return math.floor(base * growth * Formulas.rebirthMult(rebirths) * (1 + (battlePercent or 0) / 100))
 end
 
 -- Shield damage of one hit from an attacker with power a on a defender with power d.

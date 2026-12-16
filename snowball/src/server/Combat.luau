@@ -40,6 +40,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Include
 
 local function publish(player: Player, f: Fighter?)
 	player:SetAttribute("Shield", if f then math.ceil(f.shield) else nil)
+	player:SetAttribute("FightArena", if f then f.ctx.arena.folder.Name else nil)
 	player:SetAttribute("Fight", if f then f.ctx.kind else nil)
 end
 
@@ -51,17 +52,22 @@ function Combat.fighter(player: Player): Fighter?
 	return fighters[player]
 end
 
+function Combat.ready(player: Player): boolean
+	local _, root, hum = Gameplay.character(player)
+	return root ~= nil and hum ~= nil and hum.Health > 0
+end
+
 -- Join a fight: the rolling ball is put away and the shield is full.
 function Combat.enter(player: Player, ctx: any): boolean
 	local data = Data.get(player)
-	if not data then
+	if not data or fighters[player] or not Combat.ready(player) then
 		return false
 	end
 	local f: Fighter = {
 		ctx = ctx,
 		shield = C.Shield,
 		power = math.max(1, Gameplay.battlePower(data)),
-		lastThrow = 0,
+		lastThrow = -math.huge,
 		out = false,
 		lastHitBy = nil,
 		lastHitAt = 0,
@@ -82,8 +88,10 @@ function Combat.leave(player: Player)
 	end
 	fighters[player] = nil
 	publish(player, nil)
+	player:SetAttribute("FightSafe", nil)
 	if player.Parent then
 		Gameplay.setBallHidden(player, false)
+		Gameplay.markDirty(player)
 	end
 end
 
@@ -134,6 +142,7 @@ function Combat.place(player: Player, cf: CFrame)
 		local _, hrp = Gameplay.character(player)
 		if hrp then
 			hrp.AssemblyLinearVelocity = Vector3.zero
+			Remotes.Fight:FireClient(player, "faceArena", cf)
 		end
 	end
 end
@@ -146,7 +155,10 @@ local function knockout(victim: Player, by: Player?, how: string)
 	f.out = true
 	f.shield = 0
 	publish(victim, f)
-	if by and by ~= victim and fighters[by] then
+	if by and (not fighters[by] or fighters[by].ctx ~= f.ctx or not f.ctx.enemies(by, victim)) then
+		by = nil
+	end
+	if by then
 		local d = Data.get(by)
 		if d then
 			d.Combat.KOs += 1
@@ -161,7 +173,7 @@ Combat.knockout = knockout
 
 local function hit(attacker: Player, victim: Player, travel: Vector3, point: Vector3)
 	local fa, fv = fighters[attacker], fighters[victim]
-	if not fa or not fv or fv.out then
+	if not fa or not fv or fv.out or fa.out or fa.ctx ~= fv.ctx then
 		return
 	end
 	if fv.safeUntil > os.clock() then
@@ -199,7 +211,8 @@ local function step(dt: number)
 	local now = os.clock()
 	for i = #shots, 1, -1 do
 		local s = shots[i]
-		if not s.ctx.live or not fighters[s.owner] then
+		local owner = fighters[s.owner]
+		if not s.ctx.live or not owner or owner.ctx ~= s.ctx or owner.out then
 			endShot(i, s, s.pos)
 			continue
 		end
@@ -222,6 +235,14 @@ local function step(dt: number)
 		local seg = pos - s.pos
 		local ray = if seg.Magnitude > 0 then Workspace:Raycast(s.pos, seg, rayParams) else nil
 		local rayT = if ray then (ray.Position - s.pos).Magnitude / seg.Magnitude else 2
+		if s.ctx.target then
+			local distance, t = segDistance(s.ctx.target, s.pos, pos)
+			if distance < C.HitRadius and t <= rayT then
+				endShot(i, s, s.pos:Lerp(pos, t))
+				s.ctx.onTarget(owner.power)
+				continue
+			end
+		end
 		if target and targetT <= rayT then
 			endShot(i, s, targetPoint)
 			hit(s.owner, target, s.vel, targetPoint)
@@ -256,8 +277,8 @@ local function onThrow(player: Player, origin: any, dir: any)
 	if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then
 		return
 	end
-	if dir.X ~= dir.X or dir.Y ~= dir.Y or dir.Z ~= dir.Z or dir.Magnitude < 0.1 then
-		return -- NaN or zero
+	if not (origin.Magnitude < math.huge and dir.Magnitude >= 0.1 and dir.Magnitude < math.huge) then
+		return
 	end
 	local now = os.clock()
 	if now - f.lastThrow < C.ThrowCooldown * 0.85 then
@@ -267,10 +288,11 @@ local function onThrow(player: Player, origin: any, dir: any)
 	if not hrp or not hum or hum.Health <= 0 then
 		return
 	end
-	-- The client throws from its own (newer) position; accept it only near the real one.
-	if origin.X ~= origin.X or (origin - hrp.Position).Magnitude > C.MaxAimError then
-		origin = hrp.Position + Vector3.new(0, 1.5, 0)
+	-- Start at the real character so even short cover cannot be bypassed with an offset.
+	if not Arenas.inside(f.ctx.arena, hrp.Position) then
+		return
 	end
+	origin = hrp.Position + Vector3.new(0, 1.5, 0)
 	f.lastThrow = now
 	nextId += 1
 	local shot: Shot = { id = nextId, owner = player, ctx = f.ctx, pos = origin, vel = dir.Unit * C.ProjectileSpeed, born = now }

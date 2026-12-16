@@ -182,6 +182,40 @@ function Arenas.build()
 end
 
 -- Inside an arena's fighting area? (Used for ring-outs.)
+-- A fixed, friendly target. Its parts are cosmetic. Combat handles the hit volume.
+function Arenas.target(arena)
+	local model = Instance.new("Model")
+	model.Name = "PracticeSnowman"
+	local base = arena.center + Vector3.new(-10, 0, 12)
+	local function piece(name, size, offset, color)
+		local p = part(model, {
+			Name = name, Size = Vector3.one, CFrame = CFrame.new(base + offset), Color = color,
+			Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false, CanTouch = false,
+		})
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = size
+		mesh.Parent = p
+	end
+	local v, navy, coral = Vector3.new, rgb(31, 43, 93), rgb(248, 63, 87)
+	piece("Body", v(5, 5, 5), v(0, 2.3, 0), SNOW)
+	piece("Head", v(3.9, 3.9, 3.9), v(0, 5.35, 0), SNOW)
+	piece("Scarf", v(4.4, 1, 4.4), v(0, 4, 0), coral)
+	piece("Beanie", v(4.15, 2.5, 4.15), v(0, 6.9, 0), navy)
+	piece("Pom", v(1.3, 1.3, 1.3), v(0, 8.4, 0), rgb(255, 194, 60))
+	for _, side in { -1, 1 } do
+		piece("Eye", v(.42, .54, .4), v(.74 * side, 5.55, -1.78), navy)
+		piece("Mittens", v(1.4, 1.6, 1.4), v(2.65 * side, 3.55, 0), coral)
+	end
+	piece("Nose", v(.56, .56, 1.5), v(0, 5.1, -2.23), rgb(255, 137, 29))
+	for i, color in { coral, SNOW, coral } do
+		local d = 4.22 - i * 1.1
+		piece("Bullseye", v(d, d, .66), v(0, 2.32, -2.31 - i * .15), color)
+	end
+	model.Parent = arena.folder
+	return model, base + v(0, 3, 0)
+end
+
 function Arenas.inside(arena: any, pos: Vector3): boolean
 	local d = Vector3.new(pos.X - arena.center.X, 0, pos.Z - arena.center.Z).Magnitude
 	return d <= arena.radius + 2.5 and pos.Y > arena.center.Y - 12

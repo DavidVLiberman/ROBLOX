@@ -317,7 +317,10 @@ function Shop.register(name: string, handler: (Player, any, any) -> (boolean, st
 end
 
 -- Actions that would pull you out of a snowball fight (set by Main once Combat exists).
-local FIGHT_BLOCKED = { teleport = true, unlockZone = true, rebirth = true, sell = true, hatch = true }
+local FIGHT_BLOCKED = {
+	teleport = true, unlockZone = true, rebirth = true, sell = true, hatch = true, upgrade = true,
+	craftBuddy = true, equipBuddy = true, unequipBuddy = true, bestTeam = true, pvp = true,
+}
 Shop.isFighting = nil :: ((Player) -> boolean)?
 
 function Shop.onPlayer(player: Player)

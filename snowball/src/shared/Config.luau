@@ -132,7 +132,7 @@ Config.BuddyBattleCap = 40 -- % Battle Power from a full team
 Config.BuddySpeedCap = 10 -- walk speed from a full team (16 -> 26 at most)
 
 -- Snowball fights -----------------------------------------------------------
--- Battle Power = ball capacity x rebirth multiplier x (1 + Buddy Battle %). A hit does
+-- Battle Power = rolling snow (diminishing returns) x rebirth multiplier x (1 + Buddy Battle %). A hit does
 -- BaseDamage x (attacker / defender power) ^ RatioExponent, clamped, so stronger players win
 -- faster but a weaker player is never one-shot and can still land hits.
 Config.Combat = {
@@ -150,7 +150,7 @@ Config.Combat = {
 	MaxFlight = 1.4, -- seconds before a snowball melts
 	HitRadius = 2.6, -- studs from the snowball centre to a character
 	Knockback = 38, -- base push on a hit, scaled by the same power ratio
-	MaxAimError = 30, -- studs: how far the client's aim origin may be from the real character
+	PracticeTime = 30, -- solo target drill, seconds
 }
 Config.Duel = {
 	WinsNeeded = 2, -- best of 3

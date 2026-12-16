@@ -1,6 +1,6 @@
 --!nonstrict
 -- Snowball fights on the client: throwing (mouse / F / gamepad R2 / THROW button with aim assist),
--- snowball flight and impacts, shield bars, the duel and Red vs Blue screens.
+-- snowball flight and impacts, shield bars, practice, duels and Red vs Blue.
 -- The server decides every hit; this file only asks to throw and draws what happened.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Format = require(Shared:WaitForChild("Format"))
+local Formulas = require(Shared:WaitForChild("Formulas"))
 local Effects = require(script.Parent.Effects)
 
 local player = Players.LocalPlayer
@@ -30,12 +31,20 @@ local function inFight(p: Player): boolean
 	return p:GetAttribute("Fight") ~= nil
 end
 
-local function isEnemy(p: Player): boolean
-	if p == player or not inFight(p) or not inFight(player) then
+local function sameArena(p: Player): boolean
+	local arena = player:GetAttribute("FightArena")
+	return p ~= player and arena ~= nil and arena == p:GetAttribute("FightArena") and inFight(player) and inFight(p)
+end
+
+local function isEnemy(p: Player, now: number): boolean
+	if not sameArena(p) or (p:GetAttribute("Shield") or 0) <= 0 or (p:GetAttribute("FightSafe") or 0) > now then
 		return false
 	end
-	local mine, theirs = player:GetAttribute("Team"), p:GetAttribute("Team")
-	return mine == nil or theirs == nil or mine ~= theirs
+	if player:GetAttribute("Fight") == "event" then
+		local mine, theirs = player:GetAttribute("Team"), p:GetAttribute("Team")
+		return mine ~= nil and theirs ~= nil and mine ~= theirs
+	end
+	return true
 end
 
 -- Snowball projectiles ----------------------------------------------------------------------
@@ -123,45 +132,48 @@ end
 
 -- Aiming and throwing -----------------------------------------------------------------------
 local lastThrow = 0
-local holding = false
+local heldInput: InputObject? = nil
+local heldConnection: RBXScriptConnection? = nil
+local practice = { pos = nil :: Vector3?, ends = 0, power = 0, hits = 0, kos = 0, shield = C.Shield, damage = 0 }
+local assistCos = math.cos(math.rad(25))
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function enemies(): { Player }
-	local list = {}
-	for _, p in Players:GetPlayers() do
-		if isEnemy(p) and root(p) then
-			table.insert(list, p)
-		end
-	end
-	return list
-end
-
--- Where the throw should land. Mouse: under the cursor, snapping to an enemy near it.
--- Touch/gamepad: the enemy closest to where the camera looks (generous aim assist).
+-- Mouse/F use the pointer. On touch or R2, assist the nearest visible opponent
+-- in the camera's 25-degree cone. Only consider active players in our own arena.
 local function aimTarget(): Vector3?
 	local cam = Workspace.CurrentCamera
 	local me = root(player)
-	if not me then
+	if not me or not cam then
 		return nil
 	end
-	local usesMouse = UserInputService.MouseEnabled and not UserInputService.TouchEnabled
+	local input = heldInput
+	local usesMouse = input and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F)
 	local screenPoint = if usesMouse then UserInputService:GetMouseLocation() else cam.ViewportSize / 2
+	local function scoreTarget(pos: Vector3): number
+		local dist = (pos - me.Position).Magnitude
+		local sp, onScreen = cam:WorldToViewportPoint(pos)
+		if not onScreen then
+			return math.huge
+		end
+		if usesMouse then
+			local px = (Vector2.new(sp.X, sp.Y) - screenPoint).Magnitude
+			return if px <= 90 and dist <= 150 then px + dist * 0.5 else math.huge
+		end
+		local towards = (pos - cam.CFrame.Position).Unit
+		return if dist <= 60 and cam.CFrame.LookVector:Dot(towards) >= assistCos then dist else math.huge
+	end
+	if practice.pos and scoreTarget(practice.pos) < math.huge then
+		return practice.pos
+	end
 	local best, bestScore = nil, math.huge
-	for _, p in enemies() do
-		local r = root(p) :: BasePart
-		local dist = (r.Position - me.Position).Magnitude
-		if dist < 150 then
-			local sp, onScreen = cam:WorldToViewportPoint(r.Position)
-			if onScreen then
-				local px = (Vector2.new(sp.X, sp.Y) - screenPoint).Magnitude
-				local limit = if usesMouse then 90 else cam.ViewportSize.X * 0.33
-				if px < limit then
-					local score = px + dist * 0.5
-					if score < bestScore then
-						best, bestScore = r, score
-					end
-				end
+	local now = Workspace:GetServerTimeNow()
+	for _, p in Players:GetPlayers() do
+		local r = if isEnemy(p, now) then root(p) else nil
+		if r then
+			local score = scoreTarget(r.Position)
+			if score < bestScore then
+				best, bestScore = r, score
 			end
 		end
 	end
@@ -198,7 +210,6 @@ local function throw()
 	local origin = me.Position + Vector3.new(0, 1.5, 0)
 	local flat = Vector3.new(target.X - origin.X, 0, target.Z - origin.Z)
 	if flat.Magnitude > 0.5 then
-		origin += flat.Unit * 1.6
 		-- Turn to face the throw.
 		me.CFrame = CFrame.lookAt(me.Position, me.Position + flat)
 	end
@@ -222,6 +233,30 @@ local function throw()
 	end
 end
 Fight.live = false
+
+local function releaseThrow()
+	if heldConnection then
+		heldConnection:Disconnect()
+		heldConnection = nil
+	end
+	heldInput = nil
+end
+
+local function beginThrow(input: InputObject)
+	if not canThrow() or heldInput or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	-- Follow this exact press, even if a finger slides off THROW or the button
+	-- disappears. Lifting the steering thumb must never end the other hold.
+	heldInput = input
+	heldConnection = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+		local state = input.UserInputState
+		if heldInput == input and (state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel) then
+			releaseThrow()
+		end
+	end)
+	throw()
+end
 
 -- Overhead shield bars and team outlines ------------------------------------------------------
 type Tag = { gui: BillboardGui, fill: Frame, name: TextLabel, highlight: Highlight?, conn: RBXScriptConnection? }
@@ -297,7 +332,7 @@ end
 
 local function refreshTags()
 	for _, p in Players:GetPlayers() do
-		local want = inFight(p) and p.Character ~= nil and (p ~= player)
+		local want = sameArena(p) and p.Character ~= nil
 		local t = tags[p]
 		if want and t and (not t.gui.Parent or t.gui.Adornee == nil or not t.gui.Adornee:IsDescendantOf(p.Character)) then
 			clearTag(p)
@@ -404,30 +439,24 @@ function Fight.init(ui: any)
 	new("UIScale", { Parent = throwFace })
 	throwFace.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			holding = true
-			throw()
-		end
-	end)
-	throwFace.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			holding = false
+			beginThrow(input)
 		end
 	end)
 
-	-- Hint for mouse players.
+	-- Hint for mouse and controller players.
 	local hint = label({
 		Parent = gui,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -88),
 		Size = UDim2.fromOffset(520, 26),
-		Text = "🖱️ Click (or F) to throw · knock them off the island!",
+		Text = "",
 		TextColor3 = Color3.fromRGB(255, 245, 180),
 		Visible = false,
 	})
 
 	-- Duel request card.
 	local requestCard = new("Frame", {
-		Parent = gui,
+		Parent = gui, Name = "DuelRequest", Active = true,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -110, 0.42, 0),
 		Size = UDim2.fromOffset(330, 176),
@@ -460,44 +489,95 @@ function Fight.init(ui: any)
 
 	-- Snowball Fight event: JOIN card.
 	local joinCard = new("Frame", {
-		Parent = gui,
+		Parent = gui, Name = "EventQueue", Active = true,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -150),
 		Size = UDim2.fromOffset(360, 74),
 		BackgroundColor3 = Col.panel,
 		Visible = false,
-		ZIndex = 20,
+		ZIndex = 8, -- below open shop and collection windows
 	}, { corner(16), stroke(nil, 3.5), gradient(Color3.fromRGB(150, 120, 255), Color3.fromRGB(70, 60, 200)) })
 	local joinText = label({ Parent = joinCard, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -160, 1, -12), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21 })
-	local joined = false
-	local joinFace
-	joinFace = button({ Parent = joinCard, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(136, 56), Text = "JOIN ⚔️", ZIndex = 22 }, Col.buy, function()
-		if joined then
-			if ui.act("fightLeave") then
-				joined = false
-			end
-		elseif ui.act("fightJoin") then
-			joined = true
+	local queueBusy = false
+	local function toggleQueue()
+		if queueBusy or inFight(player) or ReplicatedStorage:GetAttribute("FightState") ~= "joining" then
+			return
 		end
-		joinFace.Text = if joined then "LEAVE" else "JOIN ⚔️"
-		ui.color(joinFace, if joined then Col.close else Col.buy)
-	end)
+		queueBusy = true
+		ui.act(if player:GetAttribute("FightQueued") then "fightLeave" else "fightJoin")
+		queueBusy = false
+	end
+	local joinFace = button({
+		Parent = joinCard, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(136, 56), Text = "JOIN ⚔️", ZIndex = 22,
+	}, Col.buy, toggleQueue)
+	local function updateQueueButton(face, caption: string)
+		if face.Text ~= caption then
+			face.Text = caption
+			ui.color(face, if player:GetAttribute("FightQueued") then Col.close else Col.buy)
+		end
+	end
 
 	-- HUD mode: during a fight the snow-rolling HUD steps aside.
 	local mode: string? = nil
 	local duel = { name = "", wins = { 0, 0 }, round = 0, ends = 0 }
+	-- A second press confirms leaving a live team game. Never carry a
+	-- confirmation over to another game or place it near the touch controls.
+	local leaveUntil = 0
+	local leaving = false
+	local leaveFace, leaveHolder
+	leaveFace, leaveHolder = button({
+		Parent = gui, Name = "LeaveFight", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 15),
+		Size = UDim2.fromOffset(156, 66), Text = "Leave", Visible = false,
+	}, Col.close, function()
+		if leaving or (mode ~= "event" and mode ~= "practice") or not Fight.live then
+			return
+		end
+		if mode == "event" and os.clock() >= leaveUntil then
+			leaveUntil = os.clock() + 3
+			leaveFace.Text = "Leave now?"
+			return
+		end
+		leaveUntil = 0
+		leaving = true
+		releaseThrow()
+		ui.act(if mode == "practice" then "practiceEnd" else "fightLeave")
+		leaving = false
+	end)
+
+	local function updateControls()
+		local touch = isTouch()
+		local active = mode ~= nil
+		throwHolder.Visible = active and touch
+		hint.Visible = active and not touch
+		hint.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+			then "Hold R2 to throw · aim with the camera"
+			else "Hold click or F to throw · aim with the mouse"
+		leaveHolder.Visible = (mode == "event" or mode == "practice") and Fight.live
+		if leaveUntil <= os.clock() then
+			leaveFace.Text = if mode == "practice" then "End practice" else "Leave"
+		end
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateControls)
+
 	local function setMode(m: string?)
 		mode = m
+		if m ~= "practice" then
+			practice.pos = nil
+		end
 		local fighting = m ~= nil
 		ui.setRollingHud(not fighting)
 		top.Visible = fighting
 		shieldHolder.Visible = fighting
-		throwHolder.Visible = fighting and isTouch()
-		hint.Visible = fighting and not isTouch()
-		if not fighting then
+		leaveUntil = 0
+		releaseThrow()
+		if fighting then
+			closeRequest()
+			joinCard.Visible = false
+		else
 			Fight.live = false
-			holding = false
 		end
+		updateControls()
 	end
 
 	local function dots(n: number): string
@@ -508,21 +588,41 @@ function Fight.init(ui: any)
 		return s
 	end
 
-	-- Swing the camera behind the character (the server just placed us facing the action).
-	local function faceForward()
-		local r = root(player)
-		local cam = Workspace.CurrentCamera
-		if r and cam.CameraType == Enum.CameraType.Custom then
-			local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 40)
-			cam.CFrame = CFrame.lookAt(r.Position - r.CFrame.LookVector * dist + Vector3.new(0, dist * 0.35, 0), r.Position)
-		end
+	-- Teleport replication can lag behind the fight HUD on phones. Wait for the actual
+	-- spawn and use the announced facing, independent of movement or the old camera.
+	local placement = 0
+	local function faceArena(spawn: CFrame)
+		placement += 1
+		local token = placement
+		local deadline = os.clock() + 4
+		local frames = 0
+		repeat
+			RunService.RenderStepped:Wait()
+			if token ~= placement then return end
+			local r, cam = root(player), Workspace.CurrentCamera
+			if mode and r and (r.Position - spawn.Position).Magnitude < 14 and cam and cam.CameraType == Enum.CameraType.Custom then
+				local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 10, 24)
+				local focus = r.Position + Vector3.new(0, 1.8, 0)
+				cam.CFrame = CFrame.lookAt(focus - spawn.LookVector * dist + Vector3.new(0, dist * 0.29, 0), focus)
+				frames += 1
+			end
+		until frames >= 3 or os.clock() > deadline
 	end
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local fightRemote = remotes:WaitForChild("Fight") :: RemoteEvent
 	fightRemote.OnClientEvent:Connect(function(kind: string, data: any)
 		data = data or {}
-		if kind == "request" then
+		if kind == "faceArena" then
+			faceArena(data)
+		elseif kind == "requestClosed" then
+			if type(data) ~= "table" or not data.from or data.from == pendingFrom then
+				closeRequest()
+			end
+		elseif kind == "request" then
+			if mode or inFight(player) or player:GetAttribute("DuelsOff") then
+				return
+			end
 			reqToken += 1
 			local token = reqToken
 			pendingFrom = data.from
@@ -540,19 +640,46 @@ function Fight.init(ui: any)
 					closeRequest()
 				end
 			end)
+		elseif kind == "practiceStart" then
+			practice.pos, practice.ends, practice.power = data.pos, data.ends, data.power
+			practice.hits, practice.kos, practice.damage, practice.shield = 0, 0, 0, C.Shield
+			Fight.live = true
+			setMode("practice")
+
+		elseif kind == "practiceHit" and mode == "practice" and practice.pos then
+			local cleared = data.kos > practice.kos
+			practice.hits, practice.kos = data.hits, data.kos
+			practice.damage += data.damage
+			practice.shield = if cleared and data.shield <= 0 then C.Shield else data.shield
+			local point = practice.pos
+			Effects.burst(point, if cleared then 5 else 2)
+			Effects.floatText(point + Vector3.new(0, 3, 0), "-" .. math.floor(data.damage + 0.5), Col.gold, 1.1)
+			Effects.sound(if cleared then "BigSmash" else "Smash", 0.85, 1.2)
+			if cleared then
+				shout("TARGET DOWN!", Col.gold, 0.7)
+			end
+		elseif kind == "practiceEnd" then
+			releaseThrow()
+			Fight.live = false
+			practice.pos = nil
+			updateControls()
+			ui.banner("Practice complete · " .. data.hits .. " hits · " .. data.kos .. " KOs", Col.nav, 3)
 		elseif kind == "duelStart" then
 			closeRequest()
 			duel.name, duel.wins, duel.round = data.name or "?", { 0, 0 }, 0
 			setMode("duel")
 			ui.banner("⚔️ DUEL vs " .. duel.name .. " · ⚔️ " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
 		elseif kind == "round" then
+			releaseThrow()
 			Fight.live = false
-			task.delay(0.2, faceForward)
 			duel.round, duel.wins = data.round, data.wins or duel.wins
 			duel.ends = 0
 			local n = data.countdown or 3
 			task.spawn(function()
 				for i = n, 1, -1 do
+					if mode ~= "duel" or Fight.live or duel.round ~= data.round or duel.ends ~= 0 then
+						return
+					end
 					shout(tostring(i), Color3.fromRGB(255, 230, 120), 0.8)
 					Effects.sound("Click", 1, 1)
 					task.wait(1)
@@ -564,7 +691,9 @@ function Fight.init(ui: any)
 			shout("FIGHT!", Color3.fromRGB(255, 120, 90), 0.8)
 			Effects.sound("Whoosh", 1, 0.9)
 		elseif kind == "roundEnd" then
+			releaseThrow()
 			Fight.live = false
+			duel.ends = 0
 			duel.wins = data.wins or duel.wins
 			if data.draw then
 				shout("DRAW!", Color3.fromRGB(220, 220, 255), 1.6)
@@ -575,7 +704,9 @@ function Fight.init(ui: any)
 				shout("ROUND LOST", Color3.fromRGB(255, 120, 120), 1.6)
 			end
 		elseif kind == "duelEnd" then
+			releaseThrow()
 			Fight.live = false
+			duel.ends = -1
 			local lines = {}
 			if data.won and (data.streak or 0) >= 2 then
 				table.insert(lines, { icon = "🔥", text = data.streak .. " win streak! Bigger rewards" })
@@ -583,34 +714,37 @@ function Fight.init(ui: any)
 			if data.forfeit and data.won then
 				table.insert(lines, { icon = "🏃", text = "Your opponent left" })
 			end
+			local title = if data.draw then "DRAW!" elseif data.won then "VICTORY!" else "GOOD FIGHT!"
+			shout(title, if data.won then Color3.fromRGB(255, 215, 80) else Color3.fromRGB(200, 225, 255), 2)
 			if data.won then
-				shout("VICTORY!", Color3.fromRGB(255, 215, 80), 2)
 				Effects.sound("Fanfare")
-			else
-				shout("GOOD FIGHT!", Color3.fromRGB(200, 225, 255), 2)
 			end
 			task.delay(1.8, function()
-				ui.reward({ title = if data.won then "VICTORY!" else "GOOD FIGHT!", icon = if data.won then "🏆" else "❄️", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
+				if mode and (mode ~= "duel" or duel.ends ~= -1) then return end
+				ui.reward({ title = title, icon = if data.won then "🏆" else "❄️", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
 			end)
 		elseif kind == "eventOpen" then
-			joined = false
-			joinFace.Text = "JOIN ⚔️"
-			ui.color(joinFace, Col.buy)
-			joinCard.Visible = not inFight(player)
-			ui.banner("❄️ SNOWBALL FIGHT! Red vs Blue · tap JOIN", Color3.fromRGB(110, 90, 230), 3)
-			Effects.sound("Fanfare", 0.6, 1.1)
+			if not mode and not inFight(player) then
+				ui.banner("❄️ SNOWBALL FIGHT! Red vs Blue · tap JOIN", Color3.fromRGB(110, 90, 230), 3)
+				Effects.sound("Fanfare", 0.6, 1.1)
+			end
 		elseif kind == "eventStart" then
-			joinCard.Visible = false
-			task.delay(0.2, faceForward)
-			setMode("event")
 			Fight.live = true
+			setMode("event")
 			local color = TEAM_COLORS[data.team] or Col.nav
 			shout("YOU'RE ON " .. string.upper(data.team or "?") .. "!", color, 1.6)
 		elseif kind == "eventCancel" then
 			joinCard.Visible = false
+			if mode == "event" then
+				bigToken += 1
+				big.Visible = false
+				setMode(nil)
+			end
 			ui.toast(data.reason or "The Snowball Fight was called off", "warn")
 		elseif kind == "eventEnd" then
+			releaseThrow()
 			Fight.live = false
+			updateControls()
 			local title = if data.winner == nil then "DRAW!" elseif data.won then "YOUR TEAM WINS!" else string.upper(data.winner) .. " WINS!"
 			shout(title, if data.won then Color3.fromRGB(255, 215, 80) else Color3.fromRGB(220, 230, 255), 2)
 			if data.won then
@@ -692,6 +826,12 @@ function Fight.init(ui: any)
 		end
 	end)
 
+	player:GetAttributeChangedSignal("DuelsOff"):Connect(function()
+		if player:GetAttribute("DuelsOff") then
+			closeRequest()
+		end
+	end)
+
 	-- Leaving a fight (the server clears our Fight attribute) brings the normal HUD back.
 	player:GetAttributeChangedSignal("Fight"):Connect(function()
 		local f = player:GetAttribute("Fight")
@@ -702,43 +842,28 @@ function Fight.init(ui: any)
 		end
 	end)
 
-	-- The server places us facing the action, but the camera keeps its old angle and can end up
-	-- staring off the island. Rounds and the event start call faceForward(); event respawns have
-	-- no message, so a big jump in one frame during a fight swings the camera too.
-	local lastPos: Vector3? = nil
-	RunService.RenderStepped:Connect(function()
-		local r = root(player)
-		if not r or not inFight(player) then
-			lastPos = nil
-			return
-		end
-		local pos = r.Position
-		if lastPos and (pos - lastPos).Magnitude > 25 then
-			faceForward() -- event respawns
-		end
-		lastPos = pos
-	end)
-
 	-- Input ------------------------------------------------------------------------------------
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not inFight(player) then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holding = true
-			throw()
+			beginThrow(input)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR2 then
-			holding = false
+		if heldInput == input then
+			releaseThrow()
 		end
 	end)
+	UserInputService.WindowFocusReleased:Connect(releaseThrow)
+	UserInputService.TextBoxFocused:Connect(releaseThrow)
+	game:GetService("GuiService").MenuOpened:Connect(releaseThrow)
 
-	-- Challenge prompts on nearby players (hold E / tap), only outside fights.
+	-- Challenge prompts on nearby players (hold G / Y / tap), only outside fights.
 	local prompts: { [Player]: ProximityPrompt } = {}
 	local function refreshPrompts()
-		local free = not inFight(player)
+		local free = not mode and not inFight(player) and not requestCard.Visible and not ui.content.Parent.Visible
 		for _, p in Players:GetPlayers() do
 			if p == player then
 				continue
@@ -769,7 +894,7 @@ function Fight.init(ui: any)
 				prompts[p] = prompt
 			end
 			if prompt then
-				prompt.Enabled = free and not inFight(p)
+				prompt.Enabled = free and not inFight(p) and not p:GetAttribute("DuelsOff")
 			end
 		end
 		for p, prompt in prompts do
@@ -783,31 +908,106 @@ function Fight.init(ui: any)
 	-- "⚔️ Duels" window: your record, the request toggle, and everyone you can challenge.
 	local px = UDim2.fromOffset
 	local winRefs: any = nil
+	local function unavailable(p: Player): string?
+		if not p.Parent then return "Left the game" end
+		if player:GetAttribute("FightQueued") then return "Leave queue first" end
+		if p:GetAttribute("FightQueued") then return "Queued for teams" end
+		if p:GetAttribute("DuelsOff") then return "Not taking duels" end
+		if inFight(p) then return "Fighting…" end
+		return nil
+	end
+
+	-- Refresh in place so changing power never moves the row under a finger.
+	local function refreshDuels()
+		local refs = winRefs
+		if not refs or not refs.next.Parent or not ui.content.Parent.Visible then
+			return
+		end
+		local state = ui.state()
+		local mine = player:GetAttribute("BattlePower") or (state and state.BattlePower) or 0
+		refs.power.Text = "⚔️ " .. Format.short(mine) .. " Battle Power"
+		refs.snow.Text = if state and state.Levels then "❄️ Snow rolled  " .. Format.short(state.Snow or 0)
+			.. " / " .. Format.short(Formulas.capacity(state.Levels.Capacity)) else "❄️ Loading snow…"
+		for p, row in refs.rows do
+			local power = p:GetAttribute("BattlePower") or 0
+			local ratio = if mine > 0 and power > 0 then power / mine else 1
+			local note = if ratio >= C.UnevenRatio then "  ⚠️ much stronger" elseif ratio <= 1 / C.UnevenRatio then "  much weaker" else "  fair fight"
+			row.power.Text = if power > 0 then "⚔️ " .. Format.short(power) .. note else "Loading power…"
+			local why = unavailable(p)
+			row.face.Text = why or "⚔️ Challenge"
+			ui.color(row.face, if why then Col.cant else Col.purple)
+		end
+
+		local fs = ReplicatedStorage:GetAttribute("FightState")
+		local now = Workspace:GetServerTimeNow()
+		local nextAt = ReplicatedStorage:GetAttribute("FightNext") or 0
+		local joining = fs == "joining" and not mode and not inFight(player)
+		refs.queueHolder.Visible = joining
+		refs.next.Visible = not joining
+		if joining then
+			local left = math.max(0, math.ceil((ReplicatedStorage:GetAttribute("FightEnds") or 0) - now))
+			local caption = if player:GetAttribute("FightQueued") then "Leave queue" else "Join Red vs Blue"
+			updateQueueButton(refs.queue, caption .. " · " .. left .. "s")
+		else
+			refs.next.Text = if fs == "live" then "❄️ Snowball Fight on now"
+				else "❄️ Next Snowball Fight in " .. Format.time(nextAt - now)
+		end
+	end
+
 	function Fight.render()
 		ui.clear()
 		local body = ui.content
 		local state = ui.state()
 		local rec = (state and state.Combat) or {}
 		local top = new("Frame", { Parent = body, Position = px(4, 3), Size = px(570, 150), BackgroundColor3 = Col.dark }, { corner(14) })
-		label({ Parent = top, Position = px(14, 8), Size = px(300, 34), Text = "⚔️ " .. Format.short(player:GetAttribute("BattlePower") or 0) .. " Battle Power", TextColor3 = Col.gold, TextXAlignment = Enum.TextXAlignment.Left })
-		label({ Parent = top, Position = px(14, 44), Size = px(300, 24), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
+		local powerLabel = label({ Parent = top, Position = px(14, 6), Size = px(300, 30), Text = "", TextColor3 = Col.gold, TextXAlignment = Enum.TextXAlignment.Left })
+		local snowLabel = label({ Parent = top, Position = px(14, 38), Size = px(300, 24), Text = "", TextColor3 = SHIELD_COLOR, TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = top, Position = px(14, 66), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
 			Text = "🏆 " .. (rec.Wins or 0) .. " wins · " .. (rec.Losses or 0) .. " losses · best streak " .. (rec.BestStreak or 0) })
-		label({ Parent = top, Position = px(14, 70), Size = px(300, 24), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
+		label({ Parent = top, Position = px(14, 91), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
 			Text = "💥 " .. (rec.KOs or 0) .. " knockouts · " .. (rec.EventWins or 0) .. " team wins" })
-		label({ Parent = top, Position = px(14, 100), Size = px(300, 40), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = Col.text,
-			Text = "Bigger snowball + Buddies = more power. Best of 3, nothing is ever bet: everyone earns coins." })
-		local on = not (state and state.Settings and state.Settings.Duels == false)
+		label({ Parent = top, Position = px(14, 118), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.text,
+			Text = "Best of 3 · Both earn coins · No bets" })
+		local off = player:GetAttribute("DuelsOff")
+		local on = if off == nil then not (state and state.Settings and state.Settings.Duels == false) else not off
+		local saving = false
 		local toggle
 		toggle = button({ Parent = top, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = px(230, 60), Text = if on then "Requests: ON" else "Requests: OFF" }, if on then Col.buy else Col.cant, function()
-			on = not on
-			if ui.act("duelRequests", on) then
+			if saving then return end
+			saving = true
+			local ok = ui.act("duelRequests", not on)
+			saving = false
+			if ok and toggle.Parent then
+				on = not on
+				if not on then closeRequest() end
 				toggle.Text = if on then "Requests: ON" else "Requests: OFF"
 				ui.color(toggle, if on then Col.buy else Col.cant)
-			else
-				on = not on
 			end
 		end)
-		winRefs = { next = label({ Parent = top, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 80), Size = px(230, 60), Text = "", TextWrapped = true, TextColor3 = Color3.fromRGB(200, 185, 255) }) }
+		local queue, queueHolder = button({
+			Parent = top, Name = "EventToggle", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 80),
+			Size = px(230, 60), Text = "", Visible = false,
+		}, Col.buy, toggleQueue)
+		winRefs = {
+			power = powerLabel, snow = snowLabel, rows = {}, queue = queue, queueHolder = queueHolder,
+			next = label({ Parent = top, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 80), Size = px(230, 60), Text = "", TextWrapped = true, TextColor3 = Color3.fromRGB(200, 185, 255) }),
+		}
+		local practiceRow = new("Frame", {
+			Parent = body, Position = px(4, 162), Size = px(570, 76), BackgroundColor3 = Col.panel2,
+		}, { corner(12), stroke(nil, 2.5) })
+		label({ Parent = practiceRow, Position = px(14, 6), Size = px(300, 32), Text = "🎯 Solo practice", TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = practiceRow, Position = px(14, 40), Size = px(320, 26), Text = "Roll more snow for stronger hits.", TextColor3 = Col.sub, TextXAlignment = Enum.TextXAlignment.Left })
+		local starting = false
+		button({
+			Parent = practiceRow, Name = "Practice", AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0), Size = px(200, 60), Text = "Practice",
+		}, Col.nav, function()
+			if not starting and not inFight(player) then
+				starting = true
+				ui.act("practice")
+				starting = false
+			end
+		end)
 		local others = {}
 		for _, p in Players:GetPlayers() do
 			if p ~= player then
@@ -818,20 +1018,16 @@ function Fight.init(ui: any)
 			return (a:GetAttribute("BattlePower") or 0) > (b:GetAttribute("BattlePower") or 0)
 		end)
 		if #others == 0 then
-			label({ Parent = body, Position = px(4, 170), Size = px(570, 60), TextWrapped = true, TextColor3 = Col.sub, Text = "Nobody else is here yet. Invite a friend to duel! ❄️" })
+			label({ Parent = body, Position = px(4, 254), Size = px(570, 60), TextWrapped = true, TextColor3 = Col.sub, Text = "Nobody else is here yet. Invite a friend to duel! ❄️" })
 		end
-		local mine = player:GetAttribute("BattlePower") or 0
 		for i, p in others do
-			local row = new("Frame", { Parent = body, Position = px(4, 162 + (i - 1) * 84), Size = px(570, 76), BackgroundColor3 = Col.panel2 },
+			local row = new("Frame", { Parent = body, Position = px(4, 246 + (i - 1) * 84), Size = px(570, 76), BackgroundColor3 = Col.panel2 },
 				{ corner(12), stroke(nil, 2.5), gradient(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 215, 235)) })
-			local power = p:GetAttribute("BattlePower") or 0
 			label({ Parent = row, Position = px(14, 6), Size = px(300, 32), Text = p.DisplayName, TextXAlignment = Enum.TextXAlignment.Left })
-			local ratio = if mine > 0 and power > 0 then power / mine else 1
-			local note = if ratio >= C.UnevenRatio then "  ⚠️ much stronger" elseif ratio <= 1 / C.UnevenRatio then "  much weaker" else "  fair fight"
-			label({ Parent = row, Position = px(14, 40), Size = px(300, 26), Text = "⚔️ " .. Format.short(power) .. note, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.gold })
-			local why = if p:GetAttribute("DuelsOff") then "Not taking duels" elseif inFight(p) then "Fighting…" else nil
+			local power = label({ Parent = row, Position = px(14, 40), Size = px(300, 26), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.gold })
 			local target = p
-			button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = px(200, 60), Text = why or "⚔️ Challenge" }, if why then Col.cant else Col.purple, function()
+			local face = button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = px(200, 60), Text = "⚔️ Challenge" }, Col.purple, function()
+				local why = unavailable(target)
 				if why then
 					ui.toast(target.DisplayName .. ": " .. why, "warn")
 				elseif inFight(player) then
@@ -840,15 +1036,28 @@ function Fight.init(ui: any)
 					ui.act("challenge", target.UserId)
 				end
 			end)
+			winRefs.rows[p] = { power = power, face = face }
 		end
+		refreshDuels()
 	end
+
+	-- A new arrival can be challenged without closing and reopening Duels.
+	Players.PlayerAdded:Connect(function()
+		if winRefs and winRefs.next.Parent and ui.content.Parent.Visible then
+			Fight.render()
+		end
+	end)
 
 	-- Per-frame work: snowballs, held throws. 4 Hz: tags, prompts, HUD text.
 	local acc = 0
 	RunService.RenderStepped:Connect(function(dt)
 		stepProjectiles(dt)
-		if holding then
-			throw()
+		if heldInput then
+			if canThrow() then
+				throw()
+			else
+				releaseThrow()
+			end
 		end
 		acc += dt
 		if acc < 0.25 then
@@ -857,33 +1066,31 @@ function Fight.init(ui: any)
 		acc = 0
 		refreshTags()
 		refreshPrompts()
-		if winRefs and winRefs.next.Parent then
-			local fsNow = ReplicatedStorage:GetAttribute("FightState")
-			local nextAt = ReplicatedStorage:GetAttribute("FightNext") or 0
-			winRefs.next.Text = if fsNow == "joining" then "❄️ Snowball Fight: JOIN NOW!"
-				elseif fsNow == "live" then "❄️ Snowball Fight on now"
-				else "❄️ Next Snowball Fight in " .. Format.time(math.max(0, nextAt - Workspace:GetServerTimeNow()))
-		end
-		-- Event join card.
-		local fs = ReplicatedStorage:GetAttribute("FightState")
-		if fs ~= "joining" then
-			joinCard.Visible = false
-		elseif joinCard.Visible then
+		refreshDuels()
+		-- Replicated state also covers late arrivals and players returning from a duel.
+		joinCard.Visible = ReplicatedStorage:GetAttribute("FightState") == "joining"
+			and not mode and not inFight(player) and not requestCard.Visible
+		if joinCard.Visible then
 			local left = (ReplicatedStorage:GetAttribute("FightEnds") or 0) - Workspace:GetServerTimeNow()
 			joinText.Text = "❄️ Snowball Fight in " .. math.max(0, math.ceil(left)) .. "s\n" .. (ReplicatedStorage:GetAttribute("FightQueued") or 0) .. " joined"
+			updateQueueButton(joinFace, if player:GetAttribute("FightQueued") then "LEAVE" else "JOIN ⚔️")
+			joinCard.Position = UDim2.new(0.5, 0, 1, if isTouch() then -240 else -150)
 		end
-		joinCard.Position = UDim2.new(0.5, 0, 1, if isTouch() then -240 else -150)
 		if not mode then
 			return
 		end
-		-- Input can change mid-fight (a tablet keyboard, a controller): keep THROW vs the click hint right.
-		throwHolder.Visible = isTouch()
-		hint.Visible = not isTouch()
-		local shield = player:GetAttribute("Shield") or 0
+		updateControls()
+		local training = mode == "practice"
+		local shield = if training then practice.shield else player:GetAttribute("Shield") or 0
+		local power = if training then practice.power else player:GetAttribute("BattlePower") or 0
 		shieldFill.Size = UDim2.fromScale(math.clamp(shield / C.Shield, 0, 1), 1)
-		shieldText.Text = "🛡️ Shield " .. math.ceil(shield) .. " / " .. C.Shield .. "   ·   ⚔️ " .. Format.short(player:GetAttribute("BattlePower") or 0)
+		local title = if training then "🎯 Target " else "🛡️ Shield "
+		shieldText.Text = title .. math.ceil(shield) .. " / " .. C.Shield .. "   ·   ⚔️ " .. Format.short(power)
 		local now = Workspace:GetServerTimeNow()
-		if mode == "duel" then
+		if training then
+			topTitle.Text = "🎯 PRACTICE  ·  " .. Format.time(math.ceil(practice.ends - now))
+			topLine.Text = practice.hits .. " hits  ·  " .. practice.kos .. " KOs  ·  " .. math.floor(practice.damage + 0.5) .. " damage"
+		elseif mode == "duel" then
 			topTitle.Text = "⚔️ ROUND " .. duel.round .. (if duel.ends > now then "  ·  " .. Format.time(duel.ends - now) else "")
 			topLine.Text = "You " .. dots(duel.wins[1]) .. "   vs   " .. dots(duel.wins[2]) .. " " .. duel.name
 		else

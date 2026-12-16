@@ -76,7 +76,7 @@ function Gameplay.friendMult(player: Player): number
 end
 
 function Gameplay.battlePower(data: any): number
-	return Formulas.battlePower(data.Levels.Capacity, data.Rebirths, Buddies.bonus(data, "Battle"))
+	return Formulas.battlePower(math.clamp(data.Snow, 0, Gameplay.capacity(data)), data.Rebirths, Buddies.bonus(data, "Battle"))
 end
 
 function Gameplay.rate(player: Player, data: any, zone: number): number
@@ -169,7 +169,7 @@ local function makeBall(player: Player, char: Model)
 	removeBall(player)
 	local hrp = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
-	if not hrp or not hum or not Data.get(player) or player.Character ~= char then
+	if not hrp or not hum or not Data.get(player) or player.Character ~= char or ballHidden[player] then
 		return
 	end
 	removeBall(player) -- another makeBall may have finished while we waited

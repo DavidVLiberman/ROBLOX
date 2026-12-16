@@ -32,6 +32,9 @@ for _, ratio in { 0.1, 0.5, 1, 2, 4, 10 } do
 end
 check(Formulas.hitDamage(0, 0) == C.BaseDamage, "zero power on both sides is a fair fight")
 
+local empty, full = Formulas.battlePower(0, 0), Formulas.battlePower(Config.BaseCapacity, 0)
+check(empty == Config.BaseCapacity and full == 70, "first full ball takes power from 40 to 70")
+check(Formulas.hitDamage(full, empty) > C.BaseDamage, "actual snow raises damage")
 check(Formulas.battlePower(5, 0) > Formulas.battlePower(0, 0), "bigger snowball = more Battle Power")
 check(Formulas.battlePower(0, 2) > Formulas.battlePower(0, 0), "rebirths raise Battle Power")
 check(Formulas.battlePower(3, 1, 40) > Formulas.battlePower(3, 1, 0), "Buddy battle % raises Battle Power")

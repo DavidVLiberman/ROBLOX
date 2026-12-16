@@ -53,18 +53,26 @@ local function onKO(victim: Player, by: Player?)
 		kos[by] = (kos[by] or 0) + 1
 	end
 	publish(ReplicatedStorage:GetAttribute("FightEnds"))
+	local current = ctx
 	task.delay(E.RespawnDelay, function()
-		if state == "live" and team[victim] == side and victim.Parent then
-			Combat.refill(victim)
-			Combat.place(victim, spawnPoint(side))
-			Combat.protect(victim, 2)
+		while current.live and ctx == current and team[victim] == side and victim.Parent do
+			if Combat.ready(victim) then
+				Combat.place(victim, spawnPoint(side))
+				Combat.refill(victim)
+				Combat.protect(victim, 2)
+				return
+			end
+			task.wait(0.25)
 		end
 	end)
 end
 
-local function finish()
-	ctx.live = false
-	state = "idle"
+local function finish(current)
+	if current ~= ctx or not current.live then
+		return
+	end
+	current.live = false
+	state = "results"
 	local winner = if score.Red > score.Blue then "Red" elseif score.Blue > score.Red then "Blue" else nil
 	local mvp, best = nil, 0
 	for p, n in kos do
@@ -112,6 +120,8 @@ local function finish()
 		end
 		table.clear(team)
 		table.clear(kos)
+		state = "idle"
+		publish()
 	end)
 end
 
@@ -119,7 +129,8 @@ local function start()
 	-- Balance: strongest first, each to the team with less total power so far.
 	local list = {}
 	for p in queued do
-		if p.Parent and Data.get(p) and not Combat.isFighting(p) then
+		p:SetAttribute("FightQueued", nil)
+		if p.Parent and Data.get(p) and not Combat.isFighting(p) and Combat.ready(p) then
 			table.insert(list, { p = p, power = Gameplay.battlePower(Data.get(p)) })
 		end
 	end
@@ -168,7 +179,7 @@ local function start()
 		end
 	end
 	publish(endsAt)
-	task.delay(E.Duration, finish)
+	task.delay(E.Duration, finish, ctx)
 end
 
 local function open()
@@ -191,20 +202,47 @@ local function join(player: Player): (boolean, string?)
 		return false, "Finish your duel first!"
 	end
 	queued[player] = true
+	player:SetAttribute("FightQueued", true)
 	publish(ReplicatedStorage:GetAttribute("FightEnds"))
 	return true, "❄️ You're in! The fight starts soon"
 end
 
-local function leave(player: Player): (boolean, string?)
+local function drop(player: Player)
 	if queued[player] then
 		queued[player] = nil
+		player:SetAttribute("FightQueued", nil)
 		publish(ReplicatedStorage:GetAttribute("FightEnds"))
+	end
+	if not team[player] then return end
+	team[player], kos[player] = nil, nil
+	player:SetAttribute("Team", nil)
+	if state == "live" then
+		local remaining = {}
+		for _, side in team do remaining[side] = true end
+		if not (remaining.Red and remaining.Blue) then
+			-- No opponents left. End without paying out for arranged walkouts.
+			ctx.live = false
+			for p in team do
+				p:SetAttribute("Team", nil)
+				Combat.leave(p)
+				Gameplay.teleport(p, 0)
+				Remotes.Fight:FireClient(p, "eventCancel", { reason = "The other team left the fight" })
+			end
+			table.clear(team)
+			table.clear(kos)
+			state = "idle"
+			publish()
+		end
+	end
+end
+
+local function leave(player: Player): (boolean, string?)
+	if queued[player] then
+		drop(player)
 		return true, "You left the Snowball Fight queue"
 	end
 	if team[player] and state == "live" then
-		team[player] = nil
-		kos[player] = nil
-		player:SetAttribute("Team", nil)
+		drop(player)
 		Combat.leave(player)
 		Gameplay.teleport(player, 0)
 		return true, "You left the Snowball Fight"
@@ -226,11 +264,7 @@ function FightEvent.init()
 	Shop.register("fightLeave", function(player)
 		return leave(player)
 	end)
-	Players.PlayerRemoving:Connect(function(player)
-		queued[player] = nil
-		team[player] = nil
-		kos[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(drop)
 	publish()
 	-- On the UTC clock (every :00, :20, :40), so every server fights at the same time and players
 	-- learn when to come back. A server younger than FirstAfter skips that slot.
