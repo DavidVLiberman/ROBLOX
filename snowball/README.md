@@ -15,8 +15,7 @@ also works together to wake the **Giant Snowman**, which triggers a ×3 Blizzard
 2. Double-click it. Studio opens with the map, scripts and UI already in place.
 3. Press **Play** (F5) to test. You spawn in the village. Walk forward through the arch into the Meadow and your
    snowball starts growing.
-4. To save player data while testing in Studio, go to **File → Game Settings → Security** and turn on
-   **Enable Studio Access to API Services**. Without it, the game still runs; it just won't save.
+4. An unpublished local place runs without persistent saves. For persistence tests use a separate published test experience with a separate DataStore. See [mechanics checks](docs/mechanics-checks.md) for local tests.
 
 ## Turn on the sound (one upload)
 
@@ -65,30 +64,34 @@ The build checks the source map and rebuilt place against `tools/test/mapSafety.
 
 ## Performance notes
 
-- Smash effects, confetti and snowfall are pooled particle emitters, not physics parts.
-- Lighting is baked into the place: **ShadowMap**, with shadows only on parts 14 studs or bigger. Touch events are off on every map part.
-- The HUD refreshes 10 times a second; only small pulse animations run every frame.
-- Smashed props replicate as one attribute, and each client hides the parts itself.
-- Snowfall drops to about 30% on 🥔 Low graphics, and particle bursts to 40%.
+- Physical snow shards use a fixed pool. Low graphics turns them off and reduces snowfall, burst counts and local trail emission.
+- Nearby remote snowballs use half the normal trail rate. Distant trails and all remote trails on Low stop emitting.
+- Lighting uses Realistic with quality priority and a per-zone atmosphere. The build also sets legacy Future lighting.
+- The HUD refreshes at 10 Hz. Companions cache their models and cull distant teams.
+- The server tracks personal prop cooldowns. Only the player who smashed the prop hides it for 25 seconds.
 
 ## How the game works
 
 | System | Where | What it does |
 |---|---|---|
-| Rolling | `server/Gameplay.luau` | Moving on snow fills your ball: `2 × 1.3^RollPower × zone × rebirth × boosts` snow/sec, up to your capacity. The server is fully in charge of this, so there are no exploitable remotes. |
+| Rolling | `server/Gameplay.luau` | The server credits grounded movement in an unlocked zone. The first fill earns 20% extra snow until the first sale. |
+| Snow Buddies | `server/Buddies.luau` | Smash 3 props for your first globe, then 10 more per globe. Collect six species and equip up to three distinct companions. Snow and coin bonuses each cap at 6%. The collection survives rebirth. |
+| Auto-roll | `client/AutoRoll.luau` | Steer a circle inside a snow zone. Move or jump to cancel. Filling the ball, selling, getting stuck, changing zones or enabling Avalanche in a PvP area ends the lap. |
+| Daily quests | `server/Quests.luau` | Rewards shows three daily objectives. Each pays half the current capacity rounded down. They reset at midnight UTC independently of the streak. |
+| Next goal | `client/UI.luau` | Tap the active goal to inspect the collection, view the next zone or preview a rebirth. Spending requires a separate action. |
 | Selling | `Gameplay.sell` | Step on any glowing **SELL** pad (2 per zone + the Snow Factory) and your snow becomes coins. |
-| Smashing | `Gameplay.checkProps` | Roll into a prop when your ball holds enough snow: it explodes, gives snow, and respawns after 25 s. There are about 160 props across 5 zones (fences → cabins → crashed plane → observatory). |
-| Avalanche (PvP) | `checkAvalanche` | Only in Glacier and Summit. A ball at least 1.5× bigger flattens yours and takes 30% of your snow (you keep 70% and get 4 s of protection). |
+| Smashing | `Gameplay.checkProps` | Roll into a prop when your ball holds enough snow: it explodes, gives snow, and respawns after 25 s. There are 163 props across 5 zones (fences → cabins → crashed plane → observatory). |
+| Avalanche (PvP) | `checkAvalanche` | Opt in from Settings in Glacier and Summit. Both players must opt in. Collect 15% more rolling snow in those zones. A ball holding at least 1.5× your snow can take 30%. The first 50 studs of each zone are safe and shields last 8 seconds. |
 | Zones | `Config.Zones` | Meadow (free) → Pine Forest 500 → Frozen Lake 8K → Glacier 120K → Summit 2.5M. Ice gates block locked zones, and the server pushes back anyone who slips past. |
 | Upgrades | `server/Shop.luau` | Bigger Ball (capacity), Roll Power, Fast Boots. |
 | Rebirth | `actions.rebirth` | Costs 30M (×6 each time) and gives +50% snow forever. Keeps the first two zones, skins and codes. |
-| Giant Snowman | `server/Event.luau` | Every sell fills the server meter. When it's full, the snowman's eyes glow and a ×3 Blizzard runs for 90 s, plus a coin gift for everyone. |
+| Giant Snowman | `server/Event.luau` | Sell at least half a ball for one point or smash for 0.2. When it's full, the snowman's eyes glow and a ×3 Blizzard runs for 90 s, plus a coin gift for everyone. |
 | Retention | `Shop.luau` | 7-day daily streak (missed days pause it, never reset it), playtime gifts at 5/10/15/25/40 min, codes, a global "Biggest Sell" leaderboard. |
 | Skins | `Config.Skins` | Classic, Frost and Candy (daily streak), Gold, Lava and Rainbow (rebirths 1/3/5), Galaxy (VIP). |
 | Saving | `server/Data.luau` | DataStore with retries, autosave every 90 s, and a save on leave and on shutdown. |
 
 All numbers are in `src/shared/Config.luau`. `tools/test/pacing.luau` simulates a player so you can check
-pacing after changing them (`lune run tools/test/pacing.luau`). The current result: first sell at 30 s,
+pacing after changing them (`lune run tools/test/pacing.luau`). The baseline reaches the first sell in 29 s,
 Pine Forest at about 6 min, Summit at about 27 min, first rebirth at about 35 min.
 
 ## Codes built in

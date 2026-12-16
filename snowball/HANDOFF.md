@@ -39,7 +39,9 @@ If `docs/art-direction-v2.md` or `docs/mechanics-v2.md` doesn't exist or is unfi
   - C11 props are crushed per player.
   - C12 Avalanche is opt-in from ⚙️ Settings (+15% snow in Glacier/Summit when on; 30 s toggle cooldown).
   - C13 remote trails are halved and culled (A3); Max Players is still an owner setting.
-- **Still open:** D (Studio playtest of everything above), E (real gameplay clips), then audit items F2, R2, R4, R6, R7.
+- **Integrated after the merge:** visible Buddy team portraits, Best snow and Best coins, duplicate counts, tappable first-globe/next-zone/rebirth goals (F2), fixed quest payouts, stale-claim protection, idle UTC refresh, faster laps, Auto Sell stopping, personal prop timers, shield checks and session-specific save locks.
+- **D local checks done:** see [mechanics and Studio checks](docs/mechanics-checks.md). Use a published test environment for live persistence and two real accounts for multiplayer, social and paid access verification.
+- **Deferred by owner:** E (social). Keep owner tasks below separate. Other audit ideas R2, R4, R6 and R7 remain backlog.
 
 ### A. The game looks old: visual quality pass (highest priority)
 1. **Look first.** Playtest and screenshot the hub, the Meadow, a smash, Pine Forest, the HUD with a menu open, and the Glacier. Save the shots to `snowball/screenshots/`. Compare them with the trending simulators (Grow a Garden, Steal a Brainrot, Snipe For Animals, Throw An Egg Into Space, Chop a Tree and Grow an Egg, Grow Wings!).
