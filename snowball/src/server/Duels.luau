@@ -213,8 +213,9 @@ local function challenge(player: Player, data: any, userId: any): (boolean, stri
 		mine = {}
 		lastAsk[player] = mine
 	end
-	if now - (mine[target] or -math.huge) < D.RequestCooldown then
-		return false, "Give " .. target.DisplayName .. " a moment to answer"
+	local wait = D.RequestCooldown - (now - (mine[target] or -math.huge))
+	if wait > 0 then
+		return false, "You can challenge " .. target.DisplayName .. " again in " .. math.ceil(wait) .. "s"
 	end
 	local pending = requests[target]
 	if pending and pending.expires > now and pending.from ~= player then

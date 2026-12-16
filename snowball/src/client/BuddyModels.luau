@@ -98,8 +98,15 @@ local function create(id: string, silhouette: boolean, tier: number?)
 			local a = i/10*math.pi*2
 			oval("Halo",math.cos(a)*.42,top,math.sin(a)*.42,.16,.1,.16,rgb(255,250,200))
 		end
+		-- Spread the tinted parts round the colour wheel so a still portrait (which never
+		-- animates) reads as rainbow instead of one flat hue; followers keep cycling in init().
+		local n = 0
 		for _,p in model:GetChildren() do
 			if p.Name == "Halo" then p.Material = Enum.Material.Neon end
+			if p:GetAttribute("Tint") then
+				p.Color = rainbowAt(0, n*.17)
+				n += 1
+			end
 		end
 	end
 	model.WorldPivot = CFrame.identity
@@ -193,7 +200,7 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 	view.Position, view.Size = pos,size
 	view.ZIndex = 2
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 31
+	camera.FieldOfView = if tier == 3 then 38 else 31 -- leave room for the Rainbow halo above Bramble's ears
 	camera.CFrame = CFrame.lookAt(Vector3.new(1.25,.8,-4.85), Vector3.new(0,.2,0))
 	camera.Parent = view
 	view.CurrentCamera = camera
