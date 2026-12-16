@@ -334,7 +334,7 @@ function Fight.init(ui: any)
 	local gui = ui.gui
 
 	local function isTouch(): boolean
-		return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch -- same test as UI.luau
 	end
 
 	-- Top panel: round / score / timer.
@@ -508,6 +508,16 @@ function Fight.init(ui: any)
 		return s
 	end
 
+	-- Swing the camera behind the character (the server just placed us facing the action).
+	local function faceForward()
+		local r = root(player)
+		local cam = Workspace.CurrentCamera
+		if r and cam.CameraType == Enum.CameraType.Custom then
+			local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 8, 40)
+			cam.CFrame = CFrame.lookAt(r.Position - r.CFrame.LookVector * dist + Vector3.new(0, dist * 0.35, 0), r.Position)
+		end
+	end
+
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local fightRemote = remotes:WaitForChild("Fight") :: RemoteEvent
 	fightRemote.OnClientEvent:Connect(function(kind: string, data: any)
@@ -537,6 +547,7 @@ function Fight.init(ui: any)
 			ui.banner("⚔️ DUEL vs " .. duel.name .. " · ⚔️ " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
 		elseif kind == "round" then
 			Fight.live = false
+			task.delay(0.2, faceForward)
 			duel.round, duel.wins = data.round, data.wins or duel.wins
 			duel.ends = 0
 			local n = data.countdown or 3
@@ -590,6 +601,7 @@ function Fight.init(ui: any)
 			Effects.sound("Fanfare", 0.6, 1.1)
 		elseif kind == "eventStart" then
 			joinCard.Visible = false
+			task.delay(0.2, faceForward)
 			setMode("event")
 			Fight.live = true
 			local color = TEAM_COLORS[data.team] or Col.nav
@@ -688,6 +700,23 @@ function Fight.init(ui: any)
 		elseif mode == nil then
 			setMode(f)
 		end
+	end)
+
+	-- The server places us facing the action, but the camera keeps its old angle and can end up
+	-- staring off the island. Rounds and the event start call faceForward(); event respawns have
+	-- no message, so a big jump in one frame during a fight swings the camera too.
+	local lastPos: Vector3? = nil
+	RunService.RenderStepped:Connect(function()
+		local r = root(player)
+		if not r or not inFight(player) then
+			lastPos = nil
+			return
+		end
+		local pos = r.Position
+		if lastPos and (pos - lastPos).Magnitude > 25 then
+			faceForward() -- event respawns
+		end
+		lastPos = pos
 	end)
 
 	-- Input ------------------------------------------------------------------------------------
@@ -847,6 +876,9 @@ function Fight.init(ui: any)
 		if not mode then
 			return
 		end
+		-- Input can change mid-fight (a tablet keyboard, a controller): keep THROW vs the click hint right.
+		throwHolder.Visible = isTouch()
+		hint.Visible = not isTouch()
 		local shield = player:GetAttribute("Shield") or 0
 		shieldFill.Size = UDim2.fromScale(math.clamp(shield / C.Shield, 0, 1), 1)
 		shieldText.Text = "🛡️ Shield " .. math.ceil(shield) .. " / " .. C.Shield .. "   ·   ⚔️ " .. Format.short(player:GetAttribute("BattlePower") or 0)

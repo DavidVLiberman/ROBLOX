@@ -2399,6 +2399,7 @@ Fight.init({
 		spirit.Visible = show
 		if not show then
 			closeWindow()
+			closeReward() -- e.g. the last duel's card is still up when the next challenge is accepted
 			if AutoRoll.active then
 				AutoRoll.stop()
 			end
