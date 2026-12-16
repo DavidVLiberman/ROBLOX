@@ -19,7 +19,7 @@ function Buddies.init(ui)
 	local function text(parent,x,y,w,h,value,color)
 		return label({Parent=parent,Position=px(x,y),Size=px(w,h),Text=value,TextColor3=color or C.text,ZIndex=3})
 	end
-	local function reveal(buddy)
+	local function reveal(buddy, previousCount)
 		local layer = new("TextButton",{Parent=ui.gui,Name="HatchReveal",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1.6,1.6), -- oversized like WindowDim so it also covers the top-bar inset
 			Text="",BackgroundColor3=C.dark,BackgroundTransparency=.17,AutoButtonColor=false,ZIndex=45})
 		overlay = layer
@@ -40,10 +40,14 @@ function Buddies.init(ui)
 			globe:Destroy()
 			Effects.sound("Gift")
 			local tint = colors[buddy.Rarity]
-			text(center,10,0,400,40,buddy.Rarity:upper(),tint)
+			local discovery = if previousCount == 0 then "NEW!" else "DUPLICATE"
+			text(center,10,0,400,40,discovery .. "  •  " .. buddy.Rarity:upper(),tint)
 			Models.portrait(center,buddy.Id,px(96,35),px(228,218),false)
 			text(center,0,247,420,57, buddy.Name, buddy.Color)
-			prompt.Text = "Tap to continue"
+			prompt.Text = if previousCount == 0 then "Added to your index!" else "Now owned  x" .. (previousCount + 1)
+			prompt.Position = px(30,306)
+			prompt.Size = px(360,24)
+			text(center,80,335,260,22,"Tap to continue",C.sub)
 		end
 		layer.Activated:Connect(function()
 			if not shown then show(); return end
@@ -65,6 +69,13 @@ function Buddies.init(ui)
 
 	local function request(action,id)
 		if pending or overlay then return end
+		-- A replication update may arrive before InvokeServer returns.
+		local previous = nil
+		if action == "hatch" then
+			local state = ui.state()
+			if not state or not state.Buddies then return end
+			previous = table.clone(state.Buddies.Owned)
+		end
 		pending = true
 		local success,ok,response = pcall(ui.action.InvokeServer,ui.action,action,id)
 		pending = false
@@ -72,7 +83,10 @@ function Buddies.init(ui)
 			ui.toast(if success then response or "Try again" else "Connection hiccup, try again","warn")
 		elseif action == "hatch" then
 			for _,buddy in Config.Buddies do
-				if buddy.Id == response then reveal(buddy); break end
+				if buddy.Id == response then
+					reveal(buddy, previous[response] or 0)
+					break
+				end
 			end
 		else
 			Effects.sound("Upgrade")
@@ -82,11 +96,24 @@ function Buddies.init(ui)
 	function Buddies.render()
 		ui.clear()
 		local body = ui.content
-		refs = {cards={}}
-		local band = new("Frame",{Parent=body,BackgroundColor3=C.dark,Size=px(570,67),Position=px(4,3)},{corner(14)})
-		refs.team = text(band,8,4,274,28,"",C.gold)
-		refs.bonus = text(band,8,34,274,25,"")
-		refs.hatch = button({Parent=band,Name="Globe",Position=px(292,4),Size=px(271,60),Text="Loading"},C.ice,function()
+		refs = {cards={},slots={}}
+		local band = new("Frame",{Parent=body,Name="Team",BackgroundColor3=C.dark,Size=px(570,150),
+			Position=px(4,3)},{corner(14)})
+		for slot=1,Config.BuddySlots do
+			local frame = new("Frame",{Parent=band,Name="Slot"..slot,Size=px(69,63),
+				Position=px(11+(slot-1)*81,9),BackgroundColor3=C.panel},{corner(13),stroke(C.ice,2)})
+			local empty = text(frame,5,18,59,24,"#"..slot,C.sub)
+			refs.slots[slot] = {frame=frame,empty=empty}
+		end
+		refs.team = text(band,253,10,306,28,"",C.gold)
+		refs.bonus = text(band,253,42,306,25,"")
+		button({Parent=band,Name="BestSnow",Position=px(10,83),Size=px(142,60),Text="Best snow"},C.ice,function()
+			request("bestTeam","Snow")
+		end)
+		button({Parent=band,Name="BestCoins",Position=px(164,83),Size=px(142,60),Text="Best coins"},C.gold,function()
+			request("bestTeam","Coins")
+		end)
+		refs.hatch = button({Parent=band,Name="Globe",Position=px(318,83),Size=px(242,60),Text="Loading"},C.ice,function()
 			local b = ui.state() and ui.state().Buddies
 			if b and b.Ready > 0 then request("hatch") else
 				ui.toast("Smash props to earn free snow globes!", "event")
@@ -95,14 +122,14 @@ function Buddies.init(ui)
 		for i,buddy in Config.Buddies do
 			local tint = colors[buddy.Rarity]
 			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
-				Position=px(4+(i-1)%3*193,80+math.floor((i-1)/3)*149),Size=px(184,139)},
+				Position=px(4+(i-1)%3*193,162+math.floor((i-1)/3)*155),Size=px(184,145)},
 				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
 			local spec = {card=card}
 			text(card,78,4,101,24,buddy.Name)
 			text(card,71,30,111,19,buddy.Rarity .. " " .. buddy.Chance .. "%",tint)
 			text(card,80,53,96,21,"+" .. buddy.Snow .. "% ❄️  +" .. buddy.Coins .. "% 💰")
 			spec.amount = text(card,2,60,72,21,"",C.gold)
-			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,82),Size=px(170,52),Text="Locked"},
+			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,82),Size=px(170,58),Text="Locked"},
 				C.cant,function()
 					local b = ui.state() and ui.state().Buddies
 					if not b or not b.Owned[buddy.Id] then
@@ -118,6 +145,22 @@ function Buddies.init(ui)
 	function Buddies.refresh()
 		local b = ui.state() and ui.state().Buddies
 		if not refs or not refs.team.Parent or not b then return end
+		-- Keep all three slot frames stable and only rebuild changed portraits.
+		for slot,ref in refs.slots do
+			local id = b.Equipped[slot]
+			if ref.id ~= id then
+				if ref.portrait then
+					ref.portrait:Destroy()
+					ref.portrait = nil
+				end
+				ref.id = id
+				ref.empty.Visible = id == nil
+				ref.frame.BackgroundColor3 = if id then C.panel2 else C.panel
+				if id then
+					ref.portrait = Models.portrait(ref.frame,id,px(1,0),px(67,63),false)
+				end
+			end
+		end
 		local count = 0
 		for i,buddy in Config.Buddies do
 			local slot = table.find(b.Equipped,buddy.Id)

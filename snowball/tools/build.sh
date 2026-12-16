@@ -11,3 +11,4 @@ $ROJO build default.project.json -o SnowballSmash.rbxl
 $LUNE run tools/postbuild.luau
 $LUNE run tools/test/inspect.luau
 $LUNE run tools/test/quests.luau
+$LUNE run tools/test/buddies.luau

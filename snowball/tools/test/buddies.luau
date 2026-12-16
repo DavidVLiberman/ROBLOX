@@ -1,0 +1,181 @@
+-- From snowball/: lune run tools/test/buddies.luau
+-- Run production handlers against per-test, memory-only players and deterministic rolls.
+local fs, luau, roblox = require("@lune/fs"), require("@lune/luau"), require("@lune/roblox")
+local function load(path, env)
+	return luau.load(fs.readFile("src/" .. path .. ".luau"), {
+		debugName = path, environment = env, injectGlobals = true,
+	})()
+end
+local Config = load("shared/Config", { Color3 = roblox.Color3, Enum = roblox.Enum })
+local function resolve(mod) return assert(mod, "missing dependency") end
+local Shared = { Config = Config }
+Shared.Formulas = load("shared/Formulas", { script = { Parent = Shared }, require = resolve })
+local Formulas = Shared.Formulas
+
+local function fixture(rolls, saved)
+	local p = { attrs = {}, writes = 0 }
+	function p:SetAttribute(k, v)
+		assert(k == "EquippedBuddies")
+		self.attrs[k] = v
+		self.writes += 1
+	end
+	function p:GetAttribute(k) return self.attrs[k] end
+	local d = { Smashed = 0, Rebirths = 0, BestSell = 1, Snow = 0, Coins = 0,
+		Levels = { Capacity = 0, Power = 0, Speed = 0 }, Tutorial = 4,
+		Buddies = saved or { Owned = {}, Equipped = {}, Hatched = 0 } }
+	local server = {
+		Remotes = { Action = {}, Effect = { FireAllClients = function() end } },
+		Data = { get = function(who) if who == p then return d end end },
+		Event = { active = function() return false end, add = function() end },
+		Quests = { add = function() return false end }, Codes = {},
+	}
+	local rng = { calls = 0 }
+	function rng:NextInteger(lo, hi)
+		assert(lo == 1 and hi == 100, "draw must use 1..100")
+		self.calls += 1
+		return assert(rolls[self.calls], "unexpected draw")
+	end
+	local env = {
+		require = resolve, script = { Parent = server }, workspace = {},
+		game = { GetService = function(_, name)
+			assert(name == "ReplicatedStorage")
+			return { Shared = { Config = Config, Formulas = Formulas, Format = {} } }
+		end },
+		Random = { new = function() return rng end },
+		Instance = { new = function(class) assert(class == "Folder") return {} end },
+		os = { clock = function() return 100 end, time = function() return 123456 end },
+		warn = function(_, action, err) error(tostring(action) .. " " .. tostring(err)) end,
+	}
+	server.Buddies = load("server/Buddies", env)
+	server.Gameplay = load("server/Gameplay", env)
+	local shop = load("server/Shop", env)
+	shop.init()
+	server.Buddies.onPlayer(p, d)
+	shop.onPlayer(p)
+	local function fire(action, arg) return server.Remotes.Action.OnServerInvoke(p, action, arg) end
+	return p, d, fire, server.Buddies, rng, server.Gameplay
+end
+local function team(p, d, expected)
+	assert(table.concat(d.Buddies.Equipped, ",") == expected, "wrong equipped team")
+	assert(p.attrs.EquippedBuddies == expected, "wrong published team")
+end
+
+do
+	local p, d, fire, B, rng = fixture({1, 46})
+	local function check(smashes, ready, left)
+		d.Smashed = smashes
+		local s = B.snapshot(d)
+		assert(s.Ready == ready and s.Remaining == left, "wrong milestones at " .. smashes)
+	end
+	check(0, 0, 3)
+	check(2, 0, 1)
+	assert(not fire("hatch") and rng.calls == 0)
+	check(3, 1, 10)
+	local ok, id = fire("hatch", "Flake")
+	assert(ok and id == "Pip" and d.Buddies.Hatched == 1)
+	assert(not fire("hatch") and rng.calls == 1)
+	check(12, 0, 1)
+	assert(not fire("hatch") and rng.calls == 1)
+	check(13, 1, 10)
+	assert(fire("hatch") and d.Buddies.Hatched == 2)
+	assert(not fire("hatch") and rng.calls == 2)
+	team(p, d, "Pip,Tuck")
+	d.Coins = Formulas.rebirthCost(0)
+	assert(fire("rebirth") and d.Rebirths == 1 and d.Smashed == 13)
+	assert(not fire("hatch") and rng.calls == 2)
+	team(p, d, "Pip,Tuck")
+	local other, profile, rejoin, fresh = fixture({}, d.Buddies)
+	profile.Smashed = d.Smashed
+	assert(fresh.snapshot(profile).Ready == 0 and not rejoin("hatch"))
+	team(other, profile, "Pip,Tuck")
+	print("PASS  3, 12, 13, replay, client choice ignored, rebirth and rejoin")
+end
+
+do
+	local p, d, fire, B = fixture({45, 1, 46, 74, 100})
+	d.Smashed = 43
+	assert(B.snapshot(d).Ready == 5)
+	assert(fire("hatch") and fire("hatch"))
+	team(p, d, "Pip")
+	assert(d.Buddies.Owned.Pip == 2 and B.bonus(d, "Snow") == 2)
+	assert(fire("hatch") and fire("hatch") and fire("hatch"))
+	team(p, d, "Pip,Tuck,Bramble")
+	assert(d.Buddies.Owned.Flake == 1 and B.snapshot(d).Ready == 0)
+	local count = p.writes
+	assert(not fire("equipBuddy", "Flake") and not fire("equipBuddy", "Tuck"))
+	assert(p.writes == count)
+	assert(fire("unequipBuddy", "Pip") and not fire("unequipBuddy", "Pip"))
+	assert(fire("equipBuddy", "Flake"))
+	team(p, d, "Tuck,Bramble,Flake")
+	print("PASS  legacy progress, duplicate, fourth slot, repeated equip/remove, swap")
+end
+
+do
+	local p, d, fire, B = fixture({}, {
+		Owned = { Pip = 2, Tuck = 0, Bramble = 1, Flake = 1, Sleet = 1, Unknown = 9 },
+		Equipped = { 42, "Unknown", "Pip", "Pip", "Tuck", "Lumi", "Bramble", "Flake", "Sleet" },
+		Hatched = 5,
+	})
+	team(p, d, "Pip,Bramble,Flake")
+	assert(B.snapshot(d).Ready == 0 and fire("unequipBuddy", "Pip"))
+	for _, id in { "Unknown", "Tuck", "Lumi", false, 7, {} } do
+		assert(not fire("equipBuddy", id), "invalid or unowned ID accepted")
+	end
+	team(p, d, "Bramble,Flake")
+	assert(B.bonus(d, "Coins") == 5 and B.bonus(d, "Snow") == 5)
+	print("PASS  invalid saved slots, unknown IDs, zero ownership, malformed input")
+end
+
+do
+	local expected = { Pip = 45, Tuck = 28, Bramble = 15, Sleet = 8, Lumi = 3, Flake = 1 }
+	local total, rolls = 0, {}
+	for _, row in Config.Buddies do
+		assert(row.Chance == expected[row.Id])
+		total += row.Chance
+	end
+	assert(#Config.Buddies == 6 and total == 100)
+	for n = 1, 100 do rolls[n] = n end
+	local p, d, _, B, rng = fixture(rolls)
+	d.Smashed = 993
+	for roll = 1, 100 do
+		local ok, id = B.hatch(p, d)
+		assert(ok and expected[id], "invalid roll " .. roll)
+		expected[id] -= 1
+	end
+	for id, missing in expected do assert(missing == 0, "odds mismatch " .. id) end
+	assert(not B.hatch(p, d) and rng.calls == 100 and d.Buddies.Hatched == 100)
+	print("PASS  all 100 rolls match 45/28/15/8/3/1 odds")
+end
+
+do
+	assert(Config.BuddyBonusCap == 6 and Config.BuddySlots == 3)
+	local p, d, fire, B, _, gameplay = fixture({89, 97, 100})
+	d.Smashed = 23
+	assert(fire("hatch") and fire("hatch") and fire("hatch"))
+	team(p, d, "Sleet,Lumi,Flake")
+	local s = B.snapshot(d)
+	assert(s.Snow == 6 and s.Coins == 6)
+	local base = Formulas.rollRate(0, 1, 0, false, false, false)
+	assert(math.abs(gameplay.rate(p, d, 1) - base * 1.06) < 1e-9)
+	assert(Formulas.sellValue(100, false, false, s.Coins) == 106)
+	assert(Formulas.sellValue(37, true, true, s.Coins) == 98)
+	p.attrs.Pass_DoubleCoins, p.attrs.Pass_VIP = true, true
+	d.Snow = 37
+	assert(gameplay.sell(p) and d.Coins == 98 and d.Snow == 0)
+	print("PASS  capped +6% snow and coins applied once, VIP and double coins round down")
+end
+do
+	local p, d, fire, B = fixture({})
+	assert(not fire("bestTeam", "Snow"))
+	d.Buddies.Owned = { Pip = 2, Tuck = 1, Sleet = 1, Bramble = 1 }
+	assert(not fire("bestTeam", {}) and not fire("bestTeam", "Fake"))
+	assert(fire("bestTeam", "Coins"))
+	local s = B.snapshot(d)
+	assert(s.Coins == 6 and s.Snow == 6)
+	d.Buddies.Owned = { Pip = 2, Tuck = 1, Bramble = 1, Lumi = 1 }
+	assert(fire("bestTeam", "Snow"))
+	s = B.snapshot(d)
+	assert(s.Snow == 6 and s.Coins == 6)
+	print("PASS  best team only considers owned species and capped totals")
+end
+print("buddies: all passed")

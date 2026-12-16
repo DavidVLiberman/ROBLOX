@@ -96,4 +96,39 @@ function Buddies.setEquipped(player: Player, data: any, id: any, equip: boolean)
 	return true
 end
 
+-- Only an explicit request may replace the team. Compare actual capped bonuses,
+-- with the secondary bonus breaking ties, then keep the first catalog match.
+function Buddies.bestTeam(player: Player, data: any, focus: any): (boolean, string?)
+	if focus ~= "Snow" and focus ~= "Coins" then return false, "Choose snow or coins" end
+	local b = data.Buddies
+	local owned = {}
+	for _, row in Config.Buddies do
+		if (b.Owned[row.Id] or 0) > 0 then table.insert(owned, row) end
+	end
+	if #owned == 0 then return false, "Hatch a Buddy first!" end
+	local size = math.min(#owned, Config.BuddySlots)
+	local best, team = {}, {}
+	local primary, secondary = -1, -1
+	local other = if focus == "Snow" then "Coins" else "Snow"
+	local function consider(start, a, c)
+		if #team == size then
+			a, c = math.min(a, Config.BuddyBonusCap), math.min(c, Config.BuddyBonusCap)
+			if a > primary or (a == primary and c > secondary) then
+				primary, secondary, best = a, c, table.clone(team)
+			end
+			return
+		end
+		for i = start, #owned - (size - #team) + 1 do
+			local row = owned[i]
+			table.insert(team, row.Id)
+			consider(i + 1, a + row[focus], c + row[other])
+			table.remove(team)
+		end
+	end
+	consider(1, 0, 0)
+	b.Equipped = best
+	publish(player, b)
+	return true
+end
+
 return Buddies

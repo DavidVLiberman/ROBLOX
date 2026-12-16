@@ -58,6 +58,12 @@ actions.hatch = function(player, data)
 	return ok, result
 end
 
+actions.bestTeam = function(player, data, focus)
+	local ok, message = Buddies.bestTeam(player, data, focus)
+	if ok then Gameplay.markDirty(player) end
+	return ok, message
+end
+
 actions.equipBuddy = function(player, data, id)
 	local ok, message = Buddies.setEquipped(player, data, id, true)
 	if ok then Gameplay.markDirty(player) end
