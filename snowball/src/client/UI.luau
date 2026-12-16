@@ -966,7 +966,7 @@ local function questKey(s: any): string
 	if not s or not s.Quests then
 		return ""
 	end
-	local k = { tostring(s.Quests.Day) }
+	local k = { tostring(s.Quests.Day), tostring(s.Levels.Capacity) }
 	for _, q in s.Quests.List do
 		table.insert(k, if q.Claimed then "c" elseif q.Progress >= q.Goal then "r" else "p")
 	end
@@ -976,7 +976,7 @@ local function questCoins(): number
 	if not state then
 		return 0
 	end
-	return math.floor(Formulas.capacity(state.Levels.Capacity) * Config.QuestReward * Formulas.rebirthMult(state.Rebirths))
+	return math.floor(Formulas.capacity(state.Levels.Capacity) * Config.QuestReward)
 end
 local function updateQuestBars()
 	local r = rewardsRefs
@@ -991,7 +991,7 @@ local function updateQuestBars()
 		end
 	end
 	if r.questReset and r.questReset.Parent then
-		r.questReset.Text = "New quests in " .. Format.time(math.max(0, state.Quests.Resets - serverNow()))
+		r.questReset.Text = questsReady() .. " ready · " .. Format.time(math.max(0, state.Quests.Resets - serverNow())) .. " UTC reset"
 	end
 end
 

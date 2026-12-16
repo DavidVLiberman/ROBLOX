@@ -122,7 +122,7 @@ Config.Buddies = {
 }
 
 -- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.
--- Each claim pays QuestReward x ball capacity in coins (x rebirth multiplier, like the daily gift).
+-- Each claim pays QuestReward x ball capacity in coins, rounded down.
 -- A brand-new player's first ball fills 20% faster (until their first sell). See docs/mechanics-v2.md.
 Config.FirstFillBoost = 1.2
 Config.QuestReward = 0.5

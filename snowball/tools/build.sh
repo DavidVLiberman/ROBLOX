@@ -12,3 +12,4 @@ $LUNE run tools/postbuild.luau
 $LUNE run tools/test/inspect.luau
 $LUNE run tools/test/quests.luau
 $LUNE run tools/test/buddies.luau
+$LUNE run tools/test/spirit.luau

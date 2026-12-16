@@ -86,7 +86,11 @@ actions.quest = function(player, data, request)
 	if not ok then
 		return false, message
 	end
-	return true, "Quest reward: " .. grantCoinsAndBoost(player, data, { Coins = Config.QuestReward })
+	-- A fixed share of capacity. Streak and pass multipliers do not apply.
+	local coins = math.floor(Gameplay.capacity(data) * Config.QuestReward)
+	data.Coins += coins
+	Gameplay.markDirty(player)
+	return true, "Quest reward: +" .. Format.short(coins) .. " 💰"
 end
 
 actions.upgrade = function(player, data, name)
