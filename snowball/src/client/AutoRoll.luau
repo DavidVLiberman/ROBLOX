@@ -2,7 +2,7 @@
 -- Free, session-only Auto-roll (docs/mechanics-v2.md §2). The character walks a small circle
 -- inside the current zone with Humanoid:MoveTo. It only asks to move: the server still decides
 -- how much snow you get, exactly like walking by hand. Any input, a jump, death, a zone change,
--- a full ball (without Auto Sell), a teleport or getting stuck turns it off.
+-- a full ball, a teleport or getting stuck turns it off.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,7 +17,6 @@ local AutoRoll = {}
 AutoRoll.active = false
 AutoRoll.onChange = nil :: ((on: boolean, why: string?) -> ())?
 AutoRoll.getState = nil :: (() -> any)?
-AutoRoll.hasPass = nil :: ((name: string) -> boolean)?
 
 local controls: any = nil
 -- Resolve controls once, outside Heartbeat. Never steer without a manual override.
@@ -96,9 +95,6 @@ local function full(): boolean
 	local s = AutoRoll.getState and AutoRoll.getState()
 	if not s then
 		return false
-	end
-	if AutoRoll.hasPass and AutoRoll.hasPass("AutoSell") then
-		return false -- the server sells for you, so keep rolling
 	end
 	return s.Snow >= Formulas.capacity(s.Levels.Capacity)
 end

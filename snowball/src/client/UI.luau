@@ -577,8 +577,7 @@ do
 	AutoRoll.getState = function()
 		return state
 	end
-	AutoRoll.hasPass = hasPass
-	AutoRoll.onChange = function(on: boolean, why: string?)
+		AutoRoll.onChange = function(on: boolean, why: string?)
 		autoFace.Text = if on then "🔁 ON" else "🔁 AUTO"
 		setButtonColor(autoFace, if on then C.buy else C.nav)
 		if on then
@@ -2381,6 +2380,8 @@ function UI.init()
 		end
 	end)
 	Effects.onSell = function(coins: number, pos: Vector3?)
+		-- Auto Sell may clear the ball between two state snapshots.
+		AutoRoll.stop("Auto-roll off · sold your snow")
 		coinFly(coins, pos)
 		if state and state.Tutorial == 3 then
 			task.delay(20, function()
