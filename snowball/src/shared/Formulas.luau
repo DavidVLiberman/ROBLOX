@@ -70,6 +70,27 @@ function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean, bu
 	return math.floor(v * (100 + (buddyPercent or 0)) / 100)
 end
 
+-- The holiday event running at unix time t, if any.
+function Formulas.eventAt(t: number): any
+	for _, e in Config.Events do
+		if t >= e.Start and t < e.End then
+			return e
+		end
+	end
+	return nil
+end
+
+-- The next event starting within the teaser window, if any.
+function Formulas.upcomingEvent(t: number): any
+	local best = nil
+	for _, e in Config.Events do
+		if e.Start > t and e.Start - t <= Config.EventTeaserHours * 3600 and (not best or e.Start < best.Start) then
+			best = e
+		end
+	end
+	return best
+end
+
 -- Snowball diameter in studs for a given amount of snow.
 function Formulas.diameter(snow: number): number
 	local b = Config.Ball

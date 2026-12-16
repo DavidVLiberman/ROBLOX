@@ -121,6 +121,27 @@ Config.Buddies = {
 	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Color = Color3.fromRGB(239, 250, 255) },
 }
 
+-- Badges: create each in Creator Hub (Engagement → Badges), then paste its numeric ID here. 0 = off.
+Config.Badges = {
+	Welcome = 0, -- joined the game
+	FirstSmash = 0, -- smashed a prop
+	FirstBuddy = 0, -- hatched a Snow Buddy
+	Zone2 = 0, -- unlocked Pine Forest
+	Zone3 = 0, -- unlocked Frozen Lake
+	Zone4 = 0, -- unlocked Glacier Peaks
+	Zone5 = 0, -- unlocked Blizzard Summit
+	FirstRebirth = 0, -- first rebirth
+	WokeSnowman = 0, -- online when the Giant Snowman awoke
+}
+
+-- Holiday events: server-wide snow multiplier between two UTC unix times (Start inclusive, End exclusive).
+-- Matches the post queue: SNOWDAY drops Dec 24, NEWYEAR2027 on Dec 31. Add new rows for later events.
+Config.Events = {
+	{ Id = "Christmas", Name = "🎄 Christmas Snow Days", Start = 1798070400, End = 1798329600, SnowMult = 2, Color = Color3.fromRGB(220, 60, 70) }, -- Dec 24 00:00 to Dec 27 00:00 UTC
+	{ Id = "NewYear", Name = "🎆 New Year Snow Party", Start = 1798740000, End = 1798848000, SnowMult = 2, Color = Color3.fromRGB(150, 95, 235) }, -- Dec 31 18:00 UTC to Jan 2 00:00 UTC
+}
+Config.EventTeaserHours = 48 -- show "starts in" this long before an event
+
 -- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.
 -- Each claim pays QuestReward x ball capacity in coins, rounded down.
 -- A brand-new player's first ball fills 20% faster (until their first sell). See docs/mechanics-v2.md.

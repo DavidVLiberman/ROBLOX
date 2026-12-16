@@ -41,6 +41,10 @@ If `docs/art-direction-v2.md` or `docs/mechanics-v2.md` doesn't exist or is unfi
   - C13 remote trails are halved and culled (A3); Max Players is still an owner setting.
 - **Integrated after the merge:** visible Buddy team portraits, Best snow and Best coins, duplicate counts, tappable first-globe/next-zone/rebirth goals (F2), fixed quest payouts, stale-claim protection, idle UTC refresh, faster laps, Auto Sell stopping, personal prop timers, shield checks and session-specific save locks.
 - **D local checks done:** see [mechanics and Studio checks](docs/mechanics-checks.md). Use a published test environment for live persistence and two real accounts for multiplayer, social and paid access verification.
+- **Added Dec 16 (Claude):**
+  - R6 holiday events: Christmas (Dec 24–26 UTC) and New Year (Dec 31 18:00 UTC to Jan 1) give 2x snow, with a HUD pill, a 48 h "starts in" teaser and a banner. The dates are in `Config.Events`; test `tools/test/events.luau`.
+  - R4: the favorite prompt fires once, after Frozen Lake is unlocked; the notification opt-in after the first daily claim. Neither is ever rewarded.
+  - R2: 9 badges wired in `src/server/Badges.luau`. Each ID in `Config.Badges` is 0 (off) until the owner creates the badge.
 - **Deferred by owner:** E (social). Keep owner tasks below separate. Other audit ideas R2, R4, R6 and R7 remain backlog.
 
 ### A. The game looks old: visual quality pass (highest priority)

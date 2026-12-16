@@ -428,6 +428,7 @@ local function rewardFromMessage(action: string, msg: string): any
 	return spec
 end
 
+local promptNotifications: () -> () -- defined further down
 local function act(action: string, arg: any?): (boolean, any, any)
 	local ok, a, b, c = pcall(Action.InvokeServer, Action, action, arg)
 	if not ok then
@@ -442,6 +443,9 @@ local function act(action: string, arg: any?): (boolean, any, any)
 		UI.toast(b, if a then "good" else "warn", true)
 	end
 	if a then
+		if action == "daily" then
+			promptNotifications() -- "get pinged when your daily is ready"
+		end
 		if action == "upgrade" or action == "equipSkin" then
 			Effects.sound("Upgrade", 1, 0.95 + math.random() * 0.1)
 		elseif (action == "redeem" or action == "daily" or action == "playtime" or action == "quest") and not rewardModal then
@@ -535,6 +539,24 @@ local spiritTitle = label({ Parent = spirit, Position = UDim2.fromOffset(10, 4),
 local spiritBg = new("Frame", { Parent = spirit, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 24), BackgroundColor3 = C.dark }, { corner(10) })
 local spiritFill = new("Frame", { Parent = spiritBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(10), gradient(Color3.fromRGB(170, 235, 255), Color3.fromRGB(70, 160, 255)) })
 local spiritText = label({ Parent = spiritBg, Size = UDim2.fromScale(1, 1), Text = "0 / 38", ZIndex = 3 })
+-- Holiday event pill under the Spirit bar: "2x SNOW · ends in" while live, "starts in" just before.
+local eventPill = new("Frame", {
+	Parent = spirit,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 1, 6),
+	Size = UDim2.new(0.9, 0, 0, 30),
+	BackgroundColor3 = C.purple,
+	Visible = false,
+}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 2.5) })
+local eventText = label({ Parent = eventPill, Position = UDim2.fromOffset(10, 3), Size = UDim2.new(1, -20, 1, -6), Text = "" })
+local eventSeen: { [string]: boolean } = {}
+local function countdown(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	if seconds >= 86400 then
+		return string.format("%dd %dh", seconds // 86400, (seconds % 86400) // 3600)
+	end
+	return Format.time(seconds)
+end
 
 -- Snow bar (bottom centre) ---------------------------------------------------
 local bottom = new("Frame", {
@@ -1976,8 +1998,36 @@ end
 local function darken(c: Color3, f: number): Color3
 	return c:Lerp(Color3.new(0, 0, 0), f)
 end
+-- Platform prompts (audit R4). Asking is fine; we never reward a favorite or an opt-in.
+local function promptFavorite()
+	task.delay(4, function()
+		if openName then
+			return -- don't stack it on top of a window the player opened
+		end
+		local AvatarEditorService = game:GetService("AvatarEditorService")
+		pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService, game.PlaceId, Enum.AvatarItemType.Asset, true)
+	end)
+end
+local notifyAsked = false
+promptNotifications = function()
+	if notifyAsked then
+		return
+	end
+	notifyAsked = true
+	task.delay(2.5, function()
+		local ENS = game:GetService("ExperienceNotificationService")
+		local ok, can = pcall(ENS.CanPromptOptInAsync, ENS)
+		if ok and can then
+			pcall(ENS.PromptOptIn, ENS)
+		end
+	end)
+end
+
 local function onBigMoment(kind: string, a: any)
 	if kind == "zone" then
+		if tonumber(a) == 3 then
+			promptFavorite() -- after reaching Frozen Lake (about 12 min in), once per account
+		end
 		local zone = Config.Zones[tonumber(a) or 0]
 		if zone then
 			UI.banner("🗺️ NEW ZONE: " .. zone.Name .. " (x" .. Format.short(zone.Mult) .. " snow)", darken(zone.Color, 0.2))
@@ -2160,6 +2210,27 @@ local spiritWarned = false
 local function frame()
 	-- Spirit bar / blizzard
 	local now = Workspace:GetServerTimeNow()
+	-- Holiday events
+	local live = Formulas.eventAt(now)
+	local soon = if live then nil else Formulas.upcomingEvent(now)
+	local ev = live or soon
+	if eventPill.Visible ~= (ev ~= nil) then
+		eventPill.Visible = ev ~= nil
+		toastHolder.Position = UDim2.new(0.5, 0, 0, if ev then 128 else 92) -- keep toasts clear of the pill
+	end
+	if ev then
+		eventPill.BackgroundColor3 = ev.Color
+		local text = if live
+			then ev.Name .. " · " .. ev.SnowMult .. "x SNOW · " .. countdown(ev.End - now)
+			else ev.Name .. " starts in " .. countdown(ev.Start - now)
+		if eventText.Text ~= text then
+			eventText.Text = text
+		end
+		if live and not eventSeen[ev.Id] then
+			eventSeen[ev.Id] = true
+			UI.banner(ev.Name .. ": " .. ev.SnowMult .. "x SNOW FOR EVERYONE!", ev.Color, 3)
+		end
+	end
 	local bEnd = ReplicatedStorage:GetAttribute("BlizzardEnd") or 0
 	local blizzard = bEnd > now
 	if blizzard then

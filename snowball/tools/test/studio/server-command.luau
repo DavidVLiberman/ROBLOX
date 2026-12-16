@@ -53,6 +53,7 @@ local function world()
     w.deps.Remotes={Notify=fx,Effect=fx,Knockback={FireClient=function() w.pushes+=1 end},Action={}}
     w.deps.Event={active=function()return false end,add=no}
     w.deps.Codes=require(s.Codes)
+    w.deps.Badges={award=no,onLeave=no} -- badge IDs are 0 until the owner creates them
     local function dep(mod)
         assert(mod,"unresolved dependency")
         if mod==shared.Config then return w.cfg end

@@ -9,6 +9,7 @@ local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
 local Buddies = require(script.Parent.Buddies)
 local Quests = require(script.Parent.Quests)
+local Badges = require(script.Parent.Badges)
 local Codes = require(script.Parent.Codes)
 local Remotes = require(script.Parent.Remotes)
 local Gameplay = require(script.Parent.Gameplay)
@@ -54,7 +55,10 @@ local actions: { [string]: (Player, any, any) -> (boolean, string?) } = {}
 
 actions.hatch = function(player, data)
 	local ok, result = Buddies.hatch(player, data)
-	if ok then Gameplay.markDirty(player) end
+	if ok then
+		Gameplay.markDirty(player)
+		Badges.award(player, "FirstBuddy")
+	end
 	return ok, result
 end
 
@@ -139,6 +143,7 @@ actions.unlockZone = function(player, data, index)
 	Gameplay.markDirty(player)
 	Gameplay.teleport(player, index)
 	Remotes.Effect:FireAllClients("zone", player, index)
+	Badges.award(player, "Zone" .. index)
 	return true, "Unlocked " .. zone.Name .. "! (x" .. zone.Mult .. " snow)"
 end
 
@@ -169,6 +174,7 @@ actions.rebirth = function(player, data)
 	Gameplay.applyWalkSpeed(player)
 	Gameplay.teleport(player, 0)
 	Remotes.Effect:FireAllClients("rebirth", player, data.Rebirths)
+	Badges.award(player, "FirstRebirth")
 	return true, "♻️ REBIRTH " .. data.Rebirths .. "! Snow is now x" .. Formulas.rebirthMult(data.Rebirths)
 end
 

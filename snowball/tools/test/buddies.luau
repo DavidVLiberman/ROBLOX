@@ -28,6 +28,7 @@ local function fixture(rolls, saved)
 		Data = { get = function(who) if who == p then return d end end },
 		Event = { active = function() return false end, add = function() end },
 		Quests = { add = function() return false end }, Codes = {},
+		Badges = { award = function() end, onLeave = function() end },
 	}
 	local rng = { calls = 0 }
 	function rng:NextInteger(lo, hi)

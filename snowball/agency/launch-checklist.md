@@ -38,6 +38,8 @@ The Saturday eligibility check is at 11 AM. Thursday evening leaves less than 48
 | Products | `InstantFill` | Instant Fill | 19 |
 | Products | `ServerBlizzard` | Server Blizzard | 59 |
 
+- [ ] Optional, any time: **Creator Dashboard → Snowball Smash → Engagement → Badges → Create a badge** for each key in `Config.Badges` (Welcome, FirstSmash, FirstBuddy, Zone2–Zone5, FirstRebirth, WokeSnowman). The first 5 badges each day are free. Send the IDs with the pass and product IDs. Badges show on the game page and give players goals to hunt.
+
 ## 4. Check launch materials
 
 - [ ] Dec 15–18, secure handles and prepare real Studio recordings. Follow the [current gameplay queue](post-queue.md) for the five edits. Review privacy, music rights and accurate feature claims. Confirm a real gameplay video, icon and thumbnails in Creator Dashboard. Put the scale comparison first. Save verified channel links in [outreach.md](outreach.md).

@@ -9,6 +9,7 @@ local Format = require(Shared.Format)
 local Data = require(script.Parent.Data)
 local Buddies = require(script.Parent.Buddies)
 local Quests = require(script.Parent.Quests)
+local Badges = require(script.Parent.Badges)
 local Remotes = require(script.Parent.Remotes)
 local Event = require(script.Parent.Event)
 
@@ -80,6 +81,10 @@ function Gameplay.rate(player: Player, data: any, zone: number): number
 	end
 	if data.PvP and Config.Zones[zone] and Config.Zones[zone].PvP then
 		bonus *= 1 + Config.PvP.OptInBonus
+	end
+	local holiday = Formulas.eventAt(os.time())
+	if holiday then
+		bonus *= holiday.SnowMult
 	end
 	return bonus * Gameplay.friendMult(player) * Formulas.rollRate(
 		data.Levels.Power,
@@ -274,6 +279,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
+	Badges.award(player, "FirstSmash")
 	if Quests.add(data, "Smash", 1) then
 		Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
 	end

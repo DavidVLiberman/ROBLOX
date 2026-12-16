@@ -10,6 +10,7 @@ local Shop = require(script.Parent.Shop)
 local Monetization = require(script.Parent.Monetization)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Social = require(script.Parent.Social)
+local Badges = require(script.Parent.Badges)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
@@ -24,6 +25,7 @@ Event.onStart = function(duration: number)
 			local gift = math.floor(Formulas.capacity(data.Levels.Capacity) * Config.Snowman.GiftCapacityFraction)
 			data.Coins += gift
 			Gameplay.markDirty(player)
+			Badges.award(player, "WokeSnowman")
 			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " 💰 gift!", "event")
 		end
 	end
@@ -50,6 +52,7 @@ local function onPlayerAdded(player: Player)
 	Shop.onPlayer(player)
 	Monetization.onPlayer(player)
 	Social.onPlayer(player)
+	Badges.award(player, "Welcome")
 	player:SetAttribute("Loaded", true)
 end
 
@@ -62,6 +65,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Gameplay.onLeave(player)
 	Shop.onLeave(player)
 	Social.onLeave(player)
+	Badges.onLeave(player)
 	Data.release(player)
 end)
 
