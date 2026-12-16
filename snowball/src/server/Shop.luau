@@ -70,8 +70,13 @@ actions.unequipBuddy = function(player, data, id)
 	return ok, message
 end
 
-actions.quest = function(player, data, id)
-	local ok, message = Quests.claim(data, id)
+actions.quest = function(player, data, request)
+	Quests.roll(data)
+	if type(request) ~= "table" or request.Day ~= data.Quests.Day then
+		Gameplay.markDirty(player)
+		return false, "Quests refreshed. Check today’s goals!"
+	end
+	local ok, message = Quests.claim(data, request.Id)
 	if not ok then
 		return false, message
 	end

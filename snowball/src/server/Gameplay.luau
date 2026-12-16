@@ -525,6 +525,15 @@ end
 
 function Gameplay.init()
 	indexMap()
+	-- Send new goals at midnight even when the player is standing still.
+	task.spawn(function()
+		while true do
+			task.wait(86400 - os.time() % 86400)
+			for player in warned do
+				Gameplay.markDirty(player)
+			end
+		end
+	end)
 	task.spawn(function()
 		local last = os.clock()
 		while true do

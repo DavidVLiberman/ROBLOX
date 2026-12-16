@@ -546,38 +546,43 @@ local zoneLabel = label({ Parent = bottom, Size = UDim2.new(1, 0, 0, 24), Positi
 local barBg = new("Frame", { Parent = bottom, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.dark }, { corner(14), stroke(nil, 3.5) })
 local barFill = new("Frame", { Parent = barBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(14), gradient(Color3.fromRGB(240, 252, 255), Color3.fromRGB(100, 185, 255)) })
 shine(barFill, 12)
-local barIcon = new("Frame", {
-	Parent = barBg,
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0, 4, 0.5, 0),
-	Size = UDim2.fromOffset(64, 64),
-	BackgroundColor3 = Color3.fromRGB(150, 220, 255),
-	ZIndex = 4,
-}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 190, 255)) })
-label({ Parent = barIcon, Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), Text = "❄️", ZIndex = 5 })
+do
+	local barIcon = new("Frame", {
+		Parent = barBg,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(64, 64),
+		BackgroundColor3 = Color3.fromRGB(150, 220, 255),
+		ZIndex = 4,
+	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 190, 255)) })
+	label({ Parent = barIcon, Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), Text = "❄️", ZIndex = 5 })
+end
+
 local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Position = UDim2.fromOffset(40, 6), Text = "0 / 40", ZIndex = 3 })
 local _, sellHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "💰 SELL", Visible = false }, C.robux, function()
 	act("sell")
 end)
 -- Auto-roll toggle, mirrored on the other side of the snow bar.
-local autoFace, _autoHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "🔁 AUTO" }, C.nav, function()
-	local ok, why = AutoRoll.toggle()
-	if not ok and why then
-		UI.toast(why, "warn", true)
-		Effects.sound("Error")
+do
+	local autoFace = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -46, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "🔁 AUTO" }, C.nav, function()
+		local ok, why = AutoRoll.toggle()
+		if not ok and why then
+			UI.toast(why, "warn", true)
+			Effects.sound("Error")
+		end
+	end)
+	AutoRoll.getState = function()
+		return state
 	end
-end)
-AutoRoll.getState = function()
-	return state
-end
-AutoRoll.hasPass = hasPass
-AutoRoll.onChange = function(on: boolean, why: string?)
-	autoFace.Text = if on then "🔁 ON" else "🔁 AUTO"
-	setButtonColor(autoFace, if on then C.buy else C.nav)
-	if on then
-		UI.toast("🔁 Auto-roll ON · move or jump to stop", "good", true)
-	elseif why then
-		UI.toast(why, "warn", true)
+	AutoRoll.hasPass = hasPass
+	AutoRoll.onChange = function(on: boolean, why: string?)
+		autoFace.Text = if on then "🔁 ON" else "🔁 AUTO"
+		setButtonColor(autoFace, if on then C.buy else C.nav)
+		if on then
+			UI.toast("🔁 Auto-roll ON · move or jump to stop", "good", true)
+		elseif why then
+			UI.toast(why, "warn", true)
+		end
 	end
 end
 
@@ -617,12 +622,15 @@ local window = new("Frame", {
 	ZIndex = 11,
 }, { corner(18), stroke(nil, 4.5), gradient(Color3.fromRGB(110, 180, 255), Color3.fromRGB(40, 100, 205)) })
 local windowScale = new("UIScale", { Parent = window })
-local header = new("Frame", {
-	Parent = window,
-	Size = UDim2.new(1, 0, 0, 60),
-	BackgroundColor3 = Color3.fromRGB(255, 200, 60),
-}, { corner(18), gradient(Color3.fromRGB(255, 230, 120), Color3.fromRGB(250, 165, 30)) })
-new("Frame", { Parent = header, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(250, 170, 35), BorderSizePixel = 0 })
+do
+	local header = new("Frame", {
+		Parent = window,
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = Color3.fromRGB(255, 200, 60),
+	}, { corner(18), gradient(Color3.fromRGB(255, 230, 120), Color3.fromRGB(250, 165, 30)) })
+	new("Frame", { Parent = header, Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(250, 170, 35), BorderSizePixel = 0 })
+end
+
 local windowTitle = label({ Parent = window, Position = UDim2.fromOffset(20, 8), Size = UDim2.new(1, -100, 0, 44), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 local content = new("ScrollingFrame", {
 	Parent = window,
@@ -1024,6 +1032,7 @@ renderers.Rewards = function()
 	local questResetLabel: TextLabel? = nil
 	if state.Quests then
 		local list = state.Quests.List
+		local day = state.Quests.Day
 		local qc = card(0, 52 + #list * 62)
 		label({ Parent = qc, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 0, 30), Text = "📜 Daily Quests", TextXAlignment = Enum.TextXAlignment.Left })
 		questResetLabel = label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.new(0.45, -14, 0, 22), Text = "", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
@@ -1040,8 +1049,8 @@ renderers.Rewards = function()
 				label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 6), Size = UDim2.fromOffset(160, 40), Text = "Claimed ✅", TextColor3 = C.green })
 			else
 				local id = q.Id
-				button({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 2), Size = UDim2.fromOffset(160, 50), Text = if done then "CLAIM 💰" .. coins else "💰 " .. coins }, if done then C.buy else C.cant, function()
-					if act("quest", id) then
+				button({ Parent = qc, Name = "Claim_" .. id, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 2), Size = UDim2.fromOffset(160, 50), Text = if done then "CLAIM 💰" .. coins else "💰 " .. coins }, if done then C.buy else C.cant, function()
+					if act("quest", { Id = id, Day = day }) then
 						rerender()
 					end
 				end)
@@ -1760,30 +1769,32 @@ Buddies.init({
 	action=Action, toast=UI.toast, clear=clear, corner=corner, stroke=stroke, gradient=gradient, color=setButtonColor,
 })
 renderers.Buddies = Buddies.render
-local MENU = {
-	{ "Upgrades", "🛒", "Upgrades", C.green },
-	{ "Zones", "🗺️", "Zones", C.ice },
-	{ "Rebirth", "♻️", "Rebirth", C.purple },
-	{ "Skins", "🎨", "Ball Skins", C.orange },
-	{ "Rewards", "🎁", "Rewards", C.gold },
-	{ "Codes", "🎟️", "Codes", Color3.fromRGB(255, 110, 170) },
-	{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
-	{ "Settings", "⚙️", "Settings", C.grey },
-	{ "Buddies", "❄️", "Snow Buddies", Color3.fromRGB(145,120,255) },
-}
-for i, m in MENU do
-	local key, icon, title, color = m[1], m[2], m[3], m[4]
-	WINDOW_TITLES[key] = icon .. " " .. title
-	local b, holder = button({ Parent = menu, LayoutOrder = i, Size = UDim2.fromOffset(78, 78), Text = "" }, color, function()
-		if key == "Rewards" then
-			refreshGiftTimes()
-		end
-		openWindow(key)
-	end)
-	label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
-	label({ Parent = b, Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
-	menuHolders[key] = holder
-	badges[key] = badge(b)
+do
+	local MENU = {
+		{ "Upgrades", "🛒", "Upgrades", C.green },
+		{ "Zones", "🗺️", "Zones", C.ice },
+		{ "Rebirth", "♻️", "Rebirth", C.purple },
+		{ "Skins", "🎨", "Ball Skins", C.orange },
+		{ "Rewards", "🎁", "Rewards", C.gold },
+		{ "Codes", "🎟️", "Codes", Color3.fromRGB(255, 110, 170) },
+		{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
+		{ "Settings", "⚙️", "Settings", C.grey },
+		{ "Buddies", "❄️", "Snow Buddies", Color3.fromRGB(145,120,255) },
+	}
+	for i, m in MENU do
+		local key, icon, title, color = m[1], m[2], m[3], m[4]
+		WINDOW_TITLES[key] = icon .. " " .. title
+		local b, holder = button({ Parent = menu, LayoutOrder = i, Size = UDim2.fromOffset(78, 78), Text = "" }, color, function()
+			if key == "Rewards" then
+				refreshGiftTimes()
+			end
+			openWindow(key)
+		end)
+		label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+		label({ Parent = b, Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
+		menuHolders[key] = holder
+		badges[key] = badge(b)
+	end
 end
 
 -- Right rail (P0-5): free gift timer, daily, starter offer -------------------------------

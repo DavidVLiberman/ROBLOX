@@ -20,23 +20,13 @@ AutoRoll.getState = nil :: (() -> any)?
 AutoRoll.hasPass = nil :: ((name: string) -> boolean)?
 
 local controls: any = nil
-local function moveInput(): Vector3
-	if not controls then
-		local ok, pm = pcall(function()
-			return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: ModuleScript)
-		end)
-		if ok and pm then
-			controls = pm:GetControls()
-		end
-	end
-	if controls then
-		local ok, v = pcall(controls.GetMoveVector, controls)
-		if ok and typeof(v) == "Vector3" then
-			return v
-		end
-	end
-	return Vector3.zero
-end
+-- Resolve controls once, outside Heartbeat. Never steer without a manual override.
+task.spawn(function()
+	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)
+	if not module then return end
+	local ok, result = pcall(function() return require(module):GetControls() end)
+	if ok then controls = result end
+end)
 
 local function parts(): (BasePart?, Humanoid?)
 	local char = player.Character
@@ -82,6 +72,7 @@ local graceFor = 0
 local reissue = 0
 local progressFor = 0
 local progressFrom = Vector3.zero
+local excursion = 0
 
 function AutoRoll.stop(why: string?)
 	if not AutoRoll.active then
@@ -119,7 +110,8 @@ local function step(dt: number)
 		return
 	end
 	local pos = hrp.Position
-	if moveInput().Magnitude > 0.15 then
+	local ok, move = pcall(controls.GetMoveVector, controls)
+	if not ok or typeof(move) ~= "Vector3" or move.Magnitude > 0.15 then
 		AutoRoll.stop("Auto-roll off: you took control")
 		return
 	end
@@ -128,7 +120,7 @@ local function step(dt: number)
 		AutoRoll.stop("Auto-roll off")
 		return
 	end
-	if Formulas.zoneAt(pos.Z) ~= zone or (pos - lastPos).Magnitude > 40 then
+	if blocked(pos) or Formulas.zoneAt(pos.Z) ~= zone or (pos - lastPos).Magnitude > 40 then
 		AutoRoll.stop("Auto-roll off: new area")
 		return
 	end
@@ -148,16 +140,15 @@ local function step(dt: number)
 	else
 		stallFor = 0
 	end
-	-- Sliding along a wall or wedged in a corner keeps the speed up without getting anywhere,
-	-- so also check net progress: a free lap covers about 30 studs in this window.
+	-- A fast lap can end where it started. Count the farthest point reached.
 	progressFor += dt
+	excursion = math.max(excursion, Vector3.new(pos.X-progressFrom.X, 0, pos.Z-progressFrom.Z).Magnitude)
 	if progressFor >= Config.AutoRoll.StallSeconds then
-		local moved = Vector3.new(pos.X - progressFrom.X, 0, pos.Z - progressFrom.Z).Magnitude
-		if moved < 6 and graceFor <= 0 then
+		if excursion < 6 and graceFor <= 0 then
 			AutoRoll.stop("Auto-roll off: stuck")
 			return
 		end
-		progressFor, progressFrom = 0, pos
+		progressFor, progressFrom, excursion = 0, pos, 0
 	end
 	lastPos = pos
 
@@ -181,6 +172,7 @@ function AutoRoll.start(): (boolean, string?)
 		return false, "Wait for your character to spawn"
 	end
 	local pos = hrp.Position
+	if not controls then return false, "Wait for movement controls to load" end
 	local why = blocked(pos)
 	if why then
 		return false, why
@@ -237,7 +229,7 @@ function AutoRoll.start(): (boolean, string?)
 	angle = if off.Magnitude > 0.5 then math.atan2(off.Z, off.X) else 0
 	lastPos = pos
 	stallFor, graceFor, reissue = 0, 1.5, 0
-	progressFor, progressFrom = -1.5, pos -- same grace as the speed check
+	progressFor, progressFrom, excursion = -1.5, pos, 0 -- same grace as the speed check
 	AutoRoll.active = true
 	conn = RunService.Heartbeat:Connect(step)
 	if AutoRoll.onChange then
