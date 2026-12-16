@@ -949,8 +949,10 @@ function Fight.init(ui: any)
 			local caption = if player:GetAttribute("FightQueued") then "Leave queue" else "Join Red vs Blue"
 			updateQueueButton(refs.queue, caption .. " · " .. left .. "s")
 		else
+			-- The fight only opens with enough players: say so instead of counting down to nothing.
 			refs.next.Text = if fs == "live" then "❄️ Snowball Fight on now"
-				else "❄️ Next Snowball Fight in " .. Format.time(nextAt - now)
+				elseif #Players:GetPlayers() < Config.FightEvent.MinPlayers then "❄️ Snowball Fights need " .. Config.FightEvent.MinPlayers .. "+ players: invite a friend!"
+				else "❄️ Next Snowball Fight in " .. Format.time(math.max(0, nextAt - now))
 		end
 	end
 

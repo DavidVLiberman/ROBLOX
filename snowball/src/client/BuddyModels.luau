@@ -190,6 +190,8 @@ Models.myTier = function(id: string): number
 	return parseTiers(Players.LocalPlayer:GetAttribute("BuddyTiers"))[id] or 1
 end
 
+local rainbowViews: {any} = {}
+local rainbowConn: RBXScriptConnection? = nil
 function Models.portrait(parent, id, pos, size, hidden, tier)
 	local view = Instance.new("ViewportFrame")
 	view.Name = id
@@ -204,8 +206,34 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 	camera.CFrame = CFrame.lookAt(Vector3.new(1.25,.8,-4.85), Vector3.new(0,.2,0))
 	camera.Parent = view
 	view.CurrentCamera = camera
-	create(id,hidden,tier).Parent = view
+	local model = create(id,hidden,tier)
+	model.Parent = view
 	view.Parent = parent
+	if tier == 3 and not hidden then
+		-- Rainbow portraits cycle colour like followers do, so the card never reads as one flat hue.
+		local tinted = {}
+		for _,p in model:GetChildren() do
+			if p:GetAttribute("Tint") then table.insert(tinted,p) end
+		end
+		table.insert(rainbowViews,{view=view,parts=tinted})
+		if not rainbowConn then
+			rainbowConn = RunService.Heartbeat:Connect(function()
+				local t = os.clock()
+				for i = #rainbowViews,1,-1 do
+					local r = rainbowViews[i]
+					if not r.view.Parent then
+						table.remove(rainbowViews,i)
+					elseif r.view.Visible then
+						for k,p in r.parts do p.Color = rainbowAt(t,k*.17) end
+					end
+				end
+				if #rainbowViews == 0 then
+					rainbowConn:Disconnect()
+					rainbowConn = nil
+				end
+			end)
+		end
+	end
 	return view
 end
 

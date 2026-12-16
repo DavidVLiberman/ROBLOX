@@ -45,4 +45,6 @@ end
 assert(total == 163 and pads == 11)
 print("sell pads:", pads)
 print("script classes:", need("ServerScriptService.Server.Main").ClassName, need("StarterPlayer.StarterPlayerScripts.Client.Main").ClassName, need("ServerScriptService.Server.Data").ClassName)
+-- Legacy chat throws a ChatScript error per player and ignores the VIP prefix (OnIncomingMessage).
+assert(tostring(game:GetService("TextChatService").ChatVersion) == "Enum.ChatVersion.TextChatService", "TextChatService must be the chat version")
 print("OK")
