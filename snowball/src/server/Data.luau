@@ -1,6 +1,7 @@
 --!nonstrict
 -- Player save data: load, autosave, save on leave and shutdown.
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -17,7 +18,7 @@ if not ok then
 end
 
 local profiles: { [Player]: any } = {}
-local canSave: { [Player]: boolean } = {}
+local sessions: { [Player]: string } = {}
 
 local function defaults()
 	return {
@@ -70,34 +71,40 @@ function Data.load(player: Player): any
 	local profile = nil
 	local loaded = false
 	if store then
-		local jobId = game.JobId
+		-- A player can leave and rejoin the same server before their final save completes.
+		local session = HttpService:GenerateGUID(false)
 		for attempt = 1, 6 do
 			local lockedElsewhere = false
 			local success, result = pcall(function()
-				return (store :: DataStore):UpdateAsync(key(player), function(old)
+				return (store :: DataStore):UpdateAsync(key(player), function(old, info)
+					-- UpdateAsync can call the transform again after a conflict.
+					lockedElsewhere = false
 					local now = os.time()
-					if type(old) == "table" and type(old._lock) == "table" and old._lock.job ~= jobId and now - (old._lock.t or 0) < LOCK_STALE and attempt < 6 then
+					if type(old) == "table" and type(old._lock) == "table" and old._lock.session ~= session and now - (old._lock.t or 0) < LOCK_STALE then
 						lockedElsewhere = true
 						return nil -- don't write; wait for the other server to release
 					end
 					old = type(old) == "table" and old or defaults()
-					old._lock = { job = jobId, t = now }
-					return old
+					old._lock = { job = game.JobId, session = session, t = now }
+					return old, if info then info:GetUserIds() else { player.UserId }, if info then info:GetMetadata() else {}
 				end)
 			end)
-			if success and not lockedElsewhere then
+			if success and not lockedElsewhere and type(result) == "table" then
+				sessions[player] = session
 				profile = result
 				loaded = true
 				break
 			end
 			warn("[Data] load attempt", attempt, lockedElsewhere and "waiting for other server's save" or "failed:", result)
-			task.wait(attempt * 1.5)
+			if attempt < 6 then
+				task.wait(attempt * 1.5)
+			end
 			if not player.Parent then
 				return nil
 			end
 		end
 	else
-		loaded = true -- Studio without API access: play on defaults, nothing persists
+		loaded = RunService:IsStudio() -- only local play may proceed without saving
 	end
 	if not loaded then
 		return nil
@@ -107,7 +114,6 @@ function Data.load(player: Player): any
 	else
 		reconcile(profile, defaults())
 	end
-	canSave[player] = store ~= nil
 	profiles[player] = profile
 	return profile
 end
@@ -117,20 +123,28 @@ function Data.get(player: Player): any
 end
 
 local function write(player: Player, profile: any, release: boolean): boolean
-	if not store or not canSave[player] then
-		return not store
+	local session = sessions[player]
+	if not store or not session then
+		return not store and RunService:IsStudio()
 	end
 	inflight += 1
 	local okAll = false
 	for attempt = 1, 3 do
+		local owns = false
 		local success, e = pcall(function()
-			(store :: DataStore):UpdateAsync(key(player), function()
-				profile._lock = if release then nil else { job = game.JobId, t = os.time() }
-				return profile
+			return (store :: DataStore):UpdateAsync(key(player), function(old, info)
+				-- Never overwrite a successor, even on a late autosave or shutdown.
+				owns = type(old) == "table" and type(old._lock) == "table" and old._lock.session == session
+				if not owns then
+					return nil
+				end
+				local snapshot = table.clone(profile)
+				snapshot._lock = if release then nil else { job = game.JobId, session = session, t = os.time() }
+				return snapshot, if info then info:GetUserIds() else { player.UserId }, if info then info:GetMetadata() else {}
 			end)
 		end)
 		if success then
-			okAll = true
+			okAll = owns and e ~= nil
 			break
 		end
 		warn("[Data] save attempt", attempt, "failed:", e)
@@ -156,7 +170,7 @@ function Data.release(player: Player)
 		write(player, profile, true)
 	end
 	profiles[player] = nil
-	canSave[player] = nil
+	sessions[player] = nil
 end
 
 task.spawn(function()
