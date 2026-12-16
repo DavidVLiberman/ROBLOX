@@ -80,6 +80,8 @@ local lastPos = Vector3.zero
 local stallFor = 0
 local graceFor = 0
 local reissue = 0
+local progressFor = 0
+local progressFrom = Vector3.zero
 
 function AutoRoll.stop(why: string?)
 	if not AutoRoll.active then
@@ -146,6 +148,17 @@ local function step(dt: number)
 	else
 		stallFor = 0
 	end
+	-- Sliding along a wall or wedged in a corner keeps the speed up without getting anywhere,
+	-- so also check net progress: a free lap covers about 30 studs in this window.
+	progressFor += dt
+	if progressFor >= Config.AutoRoll.StallSeconds then
+		local moved = Vector3.new(pos.X - progressFrom.X, 0, pos.Z - progressFrom.Z).Magnitude
+		if moved < 6 and graceFor <= 0 then
+			AutoRoll.stop("Auto-roll off: stuck")
+			return
+		end
+		progressFor, progressFrom = 0, pos
+	end
 	lastPos = pos
 
 	-- Advance the target around the circle at about walking pace, a little ahead of us.
@@ -181,16 +194,42 @@ function AutoRoll.start(): (boolean, string?)
 	local zMin = (zone - 1) * Config.ZoneLength + r + m
 	local zMax = zone * Config.ZoneLength - r - m
 	local xMax = Config.ZoneWidth / 2 - r - m
-	local c = Vector3.new(math.clamp(pos.X, -xMax, xMax), pos.Y, math.clamp(pos.Z, zMin, zMax))
-	-- Stay off sell pads (they'd sell every lap).
-	for _, pad in sellPads() do
-		local d = Vector3.new(c.X - pad.Position.X, 0, c.Z - pad.Position.Z)
-		local clear = r + math.max(pad.Size.Y, pad.Size.Z) / 2 + 6 -- pads are cylinders
-		if d.Magnitude < clear then
-			local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.new(0, 0, 1)
-			c = Vector3.new(pad.Position.X, c.Y, pad.Position.Z) + dir * clear
-			c = Vector3.new(math.clamp(c.X, -xMax, xMax), c.Y, math.clamp(c.Z, zMin, zMax))
+	local function inside(x: number, z: number): Vector3
+		return Vector3.new(math.clamp(x, -xMax, xMax), pos.Y, math.clamp(z, zMin, zMax))
+	end
+	-- Stay off sell pads (they'd sell every lap). Pads sit near the zone corners, so pushing a
+	-- circle off one and then clamping it back inside the zone can land it on the pad again.
+	-- Search outward from the wanted centre for the nearest spot that clears every pad.
+	local pads = sellPads()
+	local function clearOfPads(c: Vector3): boolean
+		for _, pad in pads do
+			local d = Vector3.new(c.X - pad.Position.X, 0, c.Z - pad.Position.Z)
+			if d.Magnitude < r + math.max(pad.Size.Y, pad.Size.Z) / 2 + 6 then -- pads are cylinders
+				return false
+			end
 		end
+		return true
+	end
+	local c = inside(pos.X, pos.Z)
+	if not clearOfPads(c) then
+		local found: Vector3? = nil
+		for dist = 4, 160, 4 do
+			for i = 0, 15 do
+				local a = i * math.pi / 8
+				local cand = inside(c.X + math.cos(a) * dist, c.Z + math.sin(a) * dist)
+				if clearOfPads(cand) then
+					found = cand
+					break
+				end
+			end
+			if found then
+				break
+			end
+		end
+		if not found then
+			return false, "Move away from the sell pad, then try Auto-roll again"
+		end
+		c = found
 	end
 	center = c
 	-- Start on the circle at the point nearest to us.
@@ -198,6 +237,7 @@ function AutoRoll.start(): (boolean, string?)
 	angle = if off.Magnitude > 0.5 then math.atan2(off.Z, off.X) else 0
 	lastPos = pos
 	stallFor, graceFor, reissue = 0, 1.5, 0
+	progressFor, progressFrom = -1.5, pos -- same grace as the speed check
 	AutoRoll.active = true
 	conn = RunService.Heartbeat:Connect(step)
 	if AutoRoll.onChange then

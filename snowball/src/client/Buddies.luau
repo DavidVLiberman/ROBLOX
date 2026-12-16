@@ -20,7 +20,7 @@ function Buddies.init(ui)
 		return label({Parent=parent,Position=px(x,y),Size=px(w,h),Text=value,TextColor3=color or C.text,ZIndex=3})
 	end
 	local function reveal(buddy)
-		local layer = new("TextButton",{Parent=ui.gui,Name="HatchReveal",Size=UDim2.fromScale(1,1),
+		local layer = new("TextButton",{Parent=ui.gui,Name="HatchReveal",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1.6,1.6), -- oversized like WindowDim so it also covers the top-bar inset
 			Text="",BackgroundColor3=C.dark,BackgroundTransparency=.17,AutoButtonColor=false,ZIndex=45})
 		overlay = layer
 		local center = new("Frame",{Parent=layer,BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),
