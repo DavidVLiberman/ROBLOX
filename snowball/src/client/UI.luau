@@ -497,15 +497,18 @@ local coinIcon = new("Frame", {
 label({ Parent = coinIcon, Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = "💰", ZIndex = 4 })
 local coinsLabel = label({ Parent = coinPill, Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -118, 1, -12), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 -- "+" opens the Store on the Coins tab.
-local plusFace = button({ Parent = coinPill, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(38, 39), Text = "+", ZIndex = 4 }, C.buy, function()
-	storeTab = "Coins"
-	showWindow("Store")
-end, { radius = UDim.new(1, 0) })
-local plusPad = plusFace:FindFirstChildOfClass("UIPadding")
-if plusPad then
-	plusPad.PaddingTop = UDim.new(0, 1)
-	plusPad.PaddingBottom = UDim.new(0, 1)
+do
+	local plusFace = button({ Parent = coinPill, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(38, 39), Text = "+", ZIndex = 4 }, C.buy, function()
+		storeTab = "Coins"
+		showWindow("Store")
+	end, { radius = UDim.new(1, 0) })
+	local plusPad = plusFace:FindFirstChildOfClass("UIPadding")
+	if plusPad then
+		plusPad.PaddingTop = UDim.new(0, 1)
+		plusPad.PaddingBottom = UDim.new(0, 1)
+	end
 end
+
 local function smallPill(y: number, color: Color3): (Frame, TextLabel)
 	local f = new("Frame", {
 		Parent = stats,
@@ -1815,45 +1818,47 @@ local railLayout = new("UIListLayout", {
 })
 type RailTile = { face: TextButton, holder: Frame, sub: TextLabel, badge: Frame, badgeText: TextLabel, wobble: boolean, phase: number }
 local rail: { [string]: RailTile } = {}
-local function railTile(key: string, order: number, icon: string, color: Color3, onClick: () -> ())
-	local face, holder = button({ Parent = rightRail, LayoutOrder = order, Size = UDim2.fromOffset(78, 78), Text = "" }, color, onClick)
-	local pad = face:FindFirstChildOfClass("UIPadding")
-	if pad then
-		pad.PaddingTop = UDim.new(0, 2)
-		pad.PaddingBottom = UDim.new(0, 2)
+do
+	local function railTile(key: string, order: number, icon: string, color: Color3, onClick: () -> ())
+		local face, holder = button({ Parent = rightRail, LayoutOrder = order, Size = UDim2.fromOffset(78, 78), Text = "" }, color, onClick)
+		local pad = face:FindFirstChildOfClass("UIPadding")
+		if pad then
+			pad.PaddingTop = UDim.new(0, 2)
+			pad.PaddingBottom = UDim.new(0, 2)
+		end
+		label({ Parent = face, Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+		local sub = label({ Parent = face, Size = UDim2.new(1, 4, 0.32, 0), Position = UDim2.new(0, -2, 0.64, 0), Text = "", ZIndex = 3 })
+		local bf, bt = badge(face)
+		rail[key] = { face = face, holder = holder, sub = sub, badge = bf, badgeText = bt, wobble = false, phase = order * 0.7 }
 	end
-	label({ Parent = face, Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
-	local sub = label({ Parent = face, Size = UDim2.new(1, 4, 0.32, 0), Position = UDim2.new(0, -2, 0.64, 0), Text = "", ZIndex = 3 })
-	local bf, bt = badge(face)
-	rail[key] = { face = face, holder = holder, sub = sub, badge = bf, badgeText = bt, wobble = false, phase = order * 0.7 }
-end
-railTile("Gift", 1, "🎁", C.gold, function()
-	refreshGiftTimes()
-	showWindow("Rewards")
-end)
-railTile("Daily", 2, "📅", C.nav, function()
-	refreshGiftTimes()
-	showWindow("Rewards")
-end)
-railTile("Starter", 3, "⭐", C.robux, function()
-	openStarterOffer()
-end)
-rail.Starter.holder.Visible = false
-railTile("Invite", 4, "👋", C.buy, function()
-	local SocialService = game:GetService("SocialService")
-	local okCan, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
-	if okCan and can then
-		pcall(SocialService.PromptGameInvite, SocialService, player)
-	else
-		UI.toast("Invites aren't available on this account", "warn")
+	railTile("Gift", 1, "🎁", C.gold, function()
+		refreshGiftTimes()
+		showWindow("Rewards")
+	end)
+	railTile("Daily", 2, "📅", C.nav, function()
+		refreshGiftTimes()
+		showWindow("Rewards")
+	end)
+	railTile("Starter", 3, "⭐", C.robux, function()
+		openStarterOffer()
+	end)
+	rail.Starter.holder.Visible = false
+	railTile("Invite", 4, "👋", C.buy, function()
+		local SocialService = game:GetService("SocialService")
+		local okCan, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+		if okCan and can then
+			pcall(SocialService.PromptGameInvite, SocialService, player)
+		else
+			UI.toast("Invites aren't available on this account", "warn")
+		end
+	end)
+	local function refreshInviteTile()
+		local n = math.min(player:GetAttribute("FriendsHere") or 0, Config.Friends.MaxFriends)
+		rail.Invite.sub.Text = if n > 0 then ("+" .. math.floor(n * Config.Friends.BoostPerFriend * 100 + 0.5) .. "%") else "INVITE"
 	end
-end)
-local function refreshInviteTile()
-	local n = math.min(player:GetAttribute("FriendsHere") or 0, Config.Friends.MaxFriends)
-	rail.Invite.sub.Text = if n > 0 then ("+" .. math.floor(n * Config.Friends.BoostPerFriend * 100 + 0.5) .. "%") else "INVITE"
+	refreshInviteTile()
+	player:GetAttributeChangedSignal("FriendsHere"):Connect(refreshInviteTile)
 end
-refreshInviteTile()
-player:GetAttributeChangedSignal("FriendsHere"):Connect(refreshInviteTile)
 
 -- Guide beam: to a sell pad when full, or briefly to a newly smashable prop --------------
 local beam: Beam? = nil
@@ -2103,7 +2108,8 @@ local function frame()
 	local blizzard = bEnd > now
 	if blizzard then
 		spiritTitle.Text = "🌨️ BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW"
-		spiritFill.Size = UDim2.fromScale(math.clamp((bEnd - now) / Config.Snowman.BlizzardDuration, 0, 1), 1)
+		local started = ReplicatedStorage:GetAttribute("BlizzardStart") or bEnd - Config.Snowman.BlizzardDuration
+		spiritFill.Size = UDim2.fromScale(math.clamp((bEnd - now) / math.max(1, bEnd - started), 0, 1), 1)
 		spiritFill.BackgroundColor3 = C.purple
 		spiritText.Text = Format.time(bEnd - now)
 		spiritWarned = false
@@ -2111,14 +2117,14 @@ local function frame()
 		local p = ReplicatedStorage:GetAttribute("SpiritPoints") or 0
 		local g = ReplicatedStorage:GetAttribute("SpiritGoal") or 30
 		local you = player:GetAttribute("SpiritMine") or 0
-		spiritTitle.Text = "⛄ Team Spirit · sell +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
+		spiritTitle.Text = "⛄ Team Spirit · sell half +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
 		spiritFill.Size = UDim2.fromScale(math.clamp(p / g, 0, 1), 1)
 		spiritText.Text = string.format("%g / %d  ·  you +%g", math.floor(p * 10 + 0.5) / 10, g, math.floor(you * 10 + 0.5) / 10)
 		spiritFill.BackgroundColor3 = C.ice
 		local frac = if g > 0 then p / g else 0
 		if frac >= (UIC.SnowmanAlmostAwake or 0.8) and frac < 1 and not spiritWarned then
 			spiritWarned = true
-			UI.banner("⛄ The Giant Snowman is almost awake! SELL to wake him!", C.nav)
+			UI.banner("⛄ The Giant Snowman is almost awake! Sell half a ball or smash!", C.nav)
 		elseif frac < 0.5 then
 			spiritWarned = false
 		end
