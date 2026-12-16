@@ -271,6 +271,7 @@ actions.pvp = function(player, data, on)
 	end
 	pvpToggled[player] = os.clock()
 	data.PvP = on
+	if on then Gameplay.shield(player) end
 	Gameplay.markDirty(player)
 	return true, if on
 		then "⚔️ Avalanche ON: +" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Avalanche zones. Big balls can flatten you!"

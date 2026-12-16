@@ -328,7 +328,10 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 		return
 	end
 	local center = b.part.Position
-	if inSafeStrip(center.Z) then
+	local _, root = character(attacker)
+	-- A protected player cannot use a large ball to reach out of a safe strip.
+	if not root or inSafeStrip(root.Position.Z) or inSafeStrip(center.Z)
+		or Formulas.zoneAt(center.Z) ~= zone or (protectedUntil[attacker] or 0) >= os.clock() then
 		return
 	end
 	local r = b.diameter / 2
@@ -339,11 +342,11 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 			local _, vhrp = character(victim)
 			if vdata and vdata.PvP and vhrp and vdata.Snow > 0 and data.Snow >= vdata.Snow * Config.PvP.SizeRatio then
 				local vzone = Formulas.zoneAt(vhrp.Position.Z)
-				if Config.Zones[vzone] and Config.Zones[vzone].PvP and not inSafeStrip(vhrp.Position.Z) and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
+				if vzone == zone and not inSafeStrip(vhrp.Position.Z) and not inSafeStrip(vb.part.Position.Z) and (vhrp.Position - center).Magnitude < r + vb.diameter * 0.3 then
 					local tiny = vdata.Snow < data.Snow * Config.PvP.MinKnockbackFraction
 					local steal = vdata.Snow * Config.PvP.StealFraction
 					vdata.Snow -= steal
-					steal = addSnow(attacker, data, steal)
+					local gained = addSnow(attacker, data, steal)
 					protectedUntil[victim] = now + Config.PvP.VictimCooldown
 					updateBall(victim)
 					Gameplay.markDirty(victim)
@@ -352,8 +355,8 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 					if not tiny then
 						Remotes.Knockback:FireClient(victim, push * 90 + Vector3.new(0, 60, 0))
 					end
-					Remotes.Effect:FireAllClients("smash", attacker, vhrp.Position, 6, math.floor(steal))
-					Gameplay.notify(attacker, "🌨️ AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(steal) .. " ❄️)", "good")
+					Remotes.Effect:FireAllClients("smash", attacker, vhrp.Position, 6, math.floor(gained))
+					Gameplay.notify(attacker, "🌨️ AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(gained) .. " ❄️)", "good")
 					Gameplay.notify(victim, "💥 " .. attacker.DisplayName .. "'s snowball flattened you! (-" .. Format.short(steal) .. " ❄️)", "warn")
 				end
 			end

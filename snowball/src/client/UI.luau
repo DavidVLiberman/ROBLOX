@@ -1304,8 +1304,8 @@ renderers.Settings = function()
 	local pvpOn = state ~= nil and state.PvP == true
 	local f = card(#rows + 1, 96)
 	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = "⚔️ Avalanche mode", TextXAlignment = Enum.TextXAlignment.Left })
-	label({ Parent = f, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -200, 0, 32), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit, but bigger balls can flatten you", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
-	button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 52), Text = if pvpOn then "ON" else "OFF" }, if pvpOn then C.buy else C.cant, function()
+	label({ Parent = f, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -200, 0, 32), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit. Lose 30% if flattened. 30s switch delay.", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
+	button({ Parent = f, Name = "Avalanche", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 52), Text = if pvpOn then "ON" else "OFF" }, if pvpOn then C.buy else C.cant, function()
 		if act("pvp", not pvpOn) then
 			state.PvP = not pvpOn
 			rerender()
