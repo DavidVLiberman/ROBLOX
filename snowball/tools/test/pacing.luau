@@ -76,3 +76,8 @@ while t < 4 * 3600 and d.Rebirths < 3 do
 	end
 end
 print(string.format("end at %.0f min: coins %.3g, cap lvl %d, pow lvl %d, cap %.3g, diameter %.1f", t / 60, d.Coins, d.Levels.Capacity, d.Levels.Power, Formulas.capacity(d.Levels.Capacity), Formulas.diameter(Formulas.capacity(d.Levels.Capacity))))
+
+-- Regression limits for the no-purchases, no-smash baseline.
+assert(events["first sell"] < 30, "First sale took 30 seconds or longer")
+assert(events["unlock Pine Forest"] >= 240 and events["unlock Pine Forest"] <= 360, "Pine outside 4–6 minutes")
+assert(math.abs(events["rebirth 1"] / 60 - 35) <= 3, "First rebirth outside 35 ± 3 minutes")
