@@ -78,6 +78,7 @@ function Combat.enter(player: Player, ctx: any): boolean
 	Gameplay.setBallHidden(player, true)
 	player:SetAttribute("BattlePower", f.power)
 	publish(player, f)
+	Gameplay.applyWalkSpeed(player) -- fight speed: the same for everyone
 	return true
 end
 
@@ -90,6 +91,7 @@ function Combat.leave(player: Player)
 	publish(player, nil)
 	player:SetAttribute("FightSafe", nil)
 	if player.Parent then
+		Gameplay.applyWalkSpeed(player) -- boosts back on
 		Gameplay.setBallHidden(player, false)
 		Gameplay.markDirty(player)
 	end

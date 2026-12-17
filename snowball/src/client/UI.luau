@@ -1319,7 +1319,7 @@ renderers.Store = function()
 end
 
 -- Settings ----------------------------------------------------------------------
-local settings = { Music = true, Sfx = true, LowGfx = false }
+local settings = { Music = true, Sfx = true, LowGfx = false, OtherBalls = true }
 function UI.applySettings(s: any)
 	for k, v in s do
 		if settings[k] ~= nil and type(v) == "boolean" then
@@ -1330,6 +1330,7 @@ function UI.applySettings(s: any)
 	Audio.setSfx(settings.Sfx)
 	Effects.quality = if settings.LowGfx then 0.4 else 1
 	Balls.setLowGraphics(settings.LowGfx)
+	Balls.setHideOthers(not settings.OtherBalls)
 	if settings.LowGfx and blur then
 		blur.Size = 0
 	end
@@ -1342,6 +1343,7 @@ renderers.Settings = function()
 		{ "Music", "Music" },
 		{ "Sfx", "Sound effects" },
 		{ "LowGfx", "Low graphics (less snow & particles)" },
+		{ "OtherBalls", "Show other players' snowballs" },
 	}
 	for i, r in rows do
 		local key, text = r[1], r[2]

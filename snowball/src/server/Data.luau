@@ -43,7 +43,7 @@ local function defaults()
 		BoughtOnce = {},
 		Tutorial = 0,
 		PvP = false, -- avalanche mode opt-in
-		Settings = { Music = true, Sfx = true, LowGfx = false, Duels = true },
+		Settings = { Music = true, Sfx = true, LowGfx = false, Duels = true, OtherBalls = true },
 	}
 end
 

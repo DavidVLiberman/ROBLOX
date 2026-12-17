@@ -278,7 +278,7 @@ actions.settings = function(player, data, s)
 	if type(s) ~= "table" then
 		return false
 	end
-	for _, k in { "Music", "Sfx", "LowGfx" } do
+	for _, k in { "Music", "Sfx", "LowGfx", "OtherBalls" } do
 		if type(s[k]) == "boolean" then
 			data.Settings[k] = s[k]
 		end

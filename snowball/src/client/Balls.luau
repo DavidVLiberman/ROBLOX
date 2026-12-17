@@ -113,6 +113,13 @@ local function dressBall(ball, fx)
 	end
 end
 
+-- Settings > "Other players' snowballs": off hides everyone else's ball (and its snow trail)
+-- on this client only. Hitboxes, smashing and avalanches are server-side and unchanged.
+local hideOthers = false
+function Balls.setHideOthers(on: boolean)
+	hideOthers = on
+end
+
 local function rollAll(dt: number)
 	local folder = Workspace:FindFirstChild("Snowballs")
 	if not folder then
@@ -137,7 +144,10 @@ local function rollAll(dt: number)
 			fx.angle = (fx.angle + forward * dt / math.max(ball.Size.X / 2, 0.5)) % (2 * math.pi)
 			weld.C1 = CFrame.Angles(fx.angle, 0, 0)
 		end
-		updateTrail(ball, fx, mine, v)
+		if not mine then
+			ball.LocalTransparencyModifier = if hideOthers then 1 else 0
+		end
+		updateTrail(ball, fx, mine, if hideOthers and not mine then Vector3.zero else v)
 		if mine then
 			dressBall(ball, fx)
 		end

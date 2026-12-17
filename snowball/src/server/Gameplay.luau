@@ -115,6 +115,10 @@ function Gameplay.applyWalkSpeed(player: Player)
 	local data = Data.get(player)
 	local _, _, hum = character(player)
 	if data and hum then
+		if player:GetAttribute("Fight") ~= nil then
+			hum.WalkSpeed = Config.Combat.WalkSpeed -- no speed boosts in duels or fights
+			return
+		end
 		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")
 	end
 end
@@ -137,7 +141,7 @@ function Gameplay.applySkin(player: Player)
 	local skin = skinById(data.Skin)
 	b.part.Color = skin.Color
 	b.part.Material = skin.Material
-	b.part.MaterialVariant = if skin.Id == "Classic" then "PackedPowder" else ""
+	b.part.MaterialVariant = ""
 	b.part.Transparency = if skin.Id == "Frost" then 0.15 else 0
 	b.part:SetAttribute("Skin", skin.Id)
 end

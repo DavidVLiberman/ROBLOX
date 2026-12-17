@@ -176,6 +176,9 @@ Config.BuddySpeedCap = 10 -- walk speed from a full team (16 -> 26 at most)
 -- BaseDamage x (attacker / defender power) ^ RatioExponent, clamped, so stronger players win
 -- faster but a weaker player is never one-shot and can still land hits.
 Config.Combat = {
+	-- Everyone walks at the same speed in fights: Fast Boots, the Speed pass and Buddy speed
+	-- don't count there (owner feedback: speed boosts made 1v1s unfair).
+	WalkSpeed = 16,
 	Shield = 100, -- snow shield (health). 0 = knocked out (a puff of snow, never "dead")
 	-- Research (docs/research-combat-pets.md): sqrt of the power ratio, clamped, so a knockout
 	-- takes 6 to 17 hits whoever you fight: being stronger matters, nobody is one-shot.
@@ -262,7 +265,8 @@ Config.AutoRoll = { Radius = 16, Margin = 14, StallSeconds = 2.5 }
 
 -- Ball skins -------------------------------------------------------------
 Config.Skins = {
-	{ Id = "Classic", Name = "Classic Snow", Color = Color3.fromRGB(248, 252, 255), Material = Enum.Material.Snow, Rebirths = 0 },
+	-- Bright white (owner feedback: the textured snow looked grey-black under the lighting).
+	{ Id = "Classic", Name = "Classic Snow", Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Rebirths = 0 },
 	{ Id = "Frost", Name = "Frost Ice", Color = Color3.fromRGB(150, 220, 255), Material = Enum.Material.Ice, Daily = true },
 	{ Id = "Gold", Name = "Golden", Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Foil, Rebirths = 1 },
 	{ Id = "Candy", Name = "Candy Cane", Color = Color3.fromRGB(255, 80, 90), Material = Enum.Material.SmoothPlastic, Daily = true },
