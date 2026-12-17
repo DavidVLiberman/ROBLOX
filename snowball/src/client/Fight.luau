@@ -545,6 +545,24 @@ function Fight.init(ui: any)
 		leaving = false
 	end)
 
+	-- Where the fight HUD sits: HudLayout's plan, applied by UI.luau's rescale() (phones get
+	-- their own numbers; tools/hud/coverage.py checks them against the touch controls).
+	local joinPos = UDim2.new(0.5, 0, 1, -150)
+	function Fight.layout(p: any)
+		local function put(obj: GuiObject, e: any)
+			obj.AnchorPoint = Vector2.new(e.ax, e.ay)
+			obj.Position = UDim2.new(e.sx, e.ox, e.sy, e.oy)
+			obj.Size = UDim2.fromOffset(e.w, e.h)
+		end
+		put(top, p.fight.top)
+		put(shieldHolder, p.fight.shield)
+		put(throwHolder, p.fight.throw)
+		put(leaveHolder, p.fight.leave)
+		joinCard.AnchorPoint = Vector2.new(p.join.ax, p.join.ay)
+		joinPos = UDim2.new(p.join.sx, p.join.ox, p.join.sy, p.join.oy)
+		joinCard.Position = joinPos
+	end
+
 	local function updateControls()
 		local touch = isTouch()
 		local active = mode ~= nil
@@ -1091,7 +1109,7 @@ function Fight.init(ui: any)
 			local left = (ReplicatedStorage:GetAttribute("FightEnds") or 0) - Workspace:GetServerTimeNow()
 			joinText.Text = "Snowball Fight in " .. math.max(0, math.ceil(left)) .. "s\n" .. (ReplicatedStorage:GetAttribute("FightQueued") or 0) .. " joined"
 			updateQueueButton(joinFace, if player:GetAttribute("FightQueued") then "LEAVE" else "JOIN")
-			joinCard.Position = UDim2.new(0.5, 0, 1, if isTouch() then -240 else -150)
+			joinCard.Position = joinPos
 		end
 		if not mode then
 			return

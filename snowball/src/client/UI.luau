@@ -127,7 +127,7 @@ end
 -- A holder Frame (takes Parent/Position/Size/AnchorPoint/LayoutOrder/Visible) with a darker
 -- "lip" underneath and the TextButton face on top. Pressing pushes the face down onto the lip.
 -- Returns the face (so callers can add labels to it) and the holder (to move/show/hide it).
-type ButtonOpts = { cost: number?, radius: UDim?, onCant: (() -> ())? }
+type ButtonOpts = { cost: number?, radius: UDim?, onCant: (() -> ())?, hit: boolean? }
 local HOLDER_KEYS = { "AnchorPoint", "Position", "Size", "LayoutOrder", "Visible", "Parent", "Name", "Rotation" }
 local LIP = 5
 
@@ -273,7 +273,7 @@ local function button(props: { [string]: any }, color: Color3, onClick: () -> ()
 			TweenService:Create(hscale, TweenInfo.new(0.1), { Scale = 1 }):Play()
 		end
 	end)
-	b.Activated:Connect(function()
+	local function activate()
 		if o.cost and state and state.Coins < o.cost then
 			cantAfford(holder, faceStroke, o.cost)
 			if o.onCant then
@@ -285,7 +285,17 @@ local function button(props: { [string]: any }, color: Color3, onClick: () -> ()
 		TweenService:Create(hscale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		Effects.sound("Click")
 		onClick()
-	end)
+	end
+	b.Activated:Connect(activate)
+	if o.hit then
+		-- Invisible hit frame around a small icon (HUD tiles on phones): rescale() sizes it
+		-- so every tap target is at least 44pt while the drawn icon stays small.
+		local hit = new("TextButton", {
+			Parent = holder, Name = "Hit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z,
+		})
+		hit.Activated:Connect(activate)
+	end
 	if o.cost and state and state.Coins >= o.cost and Effects.quality >= 1 then
 		addSheen(b, radius, z)
 	end
@@ -350,7 +360,7 @@ function UI.toast(text: string, kind: string?, silent: boolean?)
 			frames += 1
 		end
 	end
-	if frames > (if isTouch() then 3 else 4) then
+	if frames > (toastHolder:GetAttribute("Max") or 4) then
 		for _, k in kids do
 			if k:IsA("Frame") and k ~= t then
 				k:Destroy()
@@ -1780,7 +1790,7 @@ local function pumpBanner()
 			banner.Visible = false
 			bannerBusy = false
 			if #bannerQueue == 0 then
-				TweenService:Create(toastHolder, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, 92) }):Play()
+				TweenService:Create(toastHolder, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute(if eventPill.Visible then "YEvent" else "Y") or 92) }):Play()
 			end
 			pumpBanner()
 		end)
@@ -1820,18 +1830,31 @@ do
 			if key == "Rewards" then
 				refreshGiftTimes()
 			end
+			menuHolders.MoreFlyout.Visible = false
 			openWindow(key)
-		end)
+		end, { hit = true })
 		if key == "Buddies" then
 			-- Display an original companion on the collection tile.
 			require(script.Parent.BuddyModels).portrait(b, "Pip", UDim2.fromScale(.15,-.06), UDim2.fromScale(.7,.73), false)
 		else
 			label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
 		end
-		label({ Parent = b, Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
+		label({ Parent = b, Name = "Caption", Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
 		menuHolders[key] = holder
 		badges[key] = badge(b)
 	end
+	-- Phones show only the most-used tiles (HudLayout.PHONE.menu.show); the "More" tile pops the
+	-- rest out beside the menu. rescale() moves the tiles between the menu and the flyout.
+	local flyout = new("Frame", { Parent = gui, Name = "MoreFlyout", BackgroundTransparency = 1, Visible = false, ZIndex = 5 })
+	new("UIGridLayout", { Parent = flyout, SortOrder = Enum.SortOrder.LayoutOrder, CellSize = UDim2.fromOffset(56, 56), FillDirectionMaxCells = 3 })
+	local moreFace, moreHolder = button({ Parent = menu, Name = "More", LayoutOrder = 99, Size = UDim2.fromOffset(78, 78), Text = "", Visible = false }, C.grey, function()
+		flyout.Visible = not flyout.Visible
+	end, { hit = true })
+	label({ Parent = moreFace, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = "•••", ZIndex = 3 })
+	label({ Parent = moreFace, Name = "Caption", Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = "More", ZIndex = 3 })
+	menuHolders.More = moreHolder
+	menuHolders.MoreFlyout = flyout
+	badges.More = badge(moreFace)
 end
 
 -- Right rail (P0-5): free gift timer, daily, starter offer -------------------------------
@@ -1854,14 +1877,14 @@ type RailTile = { face: TextButton, holder: Frame, sub: TextLabel, badge: Frame,
 local rail: { [string]: RailTile } = {}
 do
 	local function railTile(key: string, order: number, icon: string, color: Color3, onClick: () -> ())
-		local face, holder = button({ Parent = rightRail, LayoutOrder = order, Size = UDim2.fromOffset(78, 78), Text = "" }, color, onClick)
+		local face, holder = button({ Parent = rightRail, LayoutOrder = order, Size = UDim2.fromOffset(78, 78), Text = "" }, color, onClick, { hit = true })
 		local pad = face:FindFirstChildOfClass("UIPadding")
 		if pad then
 			pad.PaddingTop = UDim.new(0, 2)
 			pad.PaddingBottom = UDim.new(0, 2)
 		end
 		label({ Parent = face, Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
-		local sub = label({ Parent = face, Size = UDim2.new(1, 4, 0.32, 0), Position = UDim2.new(0, -2, 0.64, 0), Text = "", ZIndex = 3 })
+		local sub = label({ Parent = face, Name = "Caption", Size = UDim2.new(1, 4, 0.32, 0), Position = UDim2.new(0, -2, 0.64, 0), Text = "", ZIndex = 3 })
 		local bf, bt = badge(face)
 		rail[key] = { face = face, holder = holder, sub = sub, badge = bf, badgeText = bt, wobble = false, phase = order * 0.7 }
 	end
@@ -2226,7 +2249,7 @@ local function frame()
 	local ev = live or soon
 	if eventPill.Visible ~= (ev ~= nil) then
 		eventPill.Visible = ev ~= nil
-		toastHolder.Position = UDim2.new(0.5, 0, 0, if ev then 128 else 92) -- keep toasts clear of the pill
+		toastHolder.Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute(if ev then "YEvent" else "Y") or 92) -- keep toasts clear of the pill
 	end
 	if ev then
 		eventPill.BackgroundColor3 = ev.Color
@@ -2248,7 +2271,7 @@ local function frame()
 		local started = ReplicatedStorage:GetAttribute("BlizzardStart") or bEnd - Config.Snowman.BlizzardDuration
 		spiritFill.Size = UDim2.fromScale(math.clamp((bEnd - now) / math.max(1, bEnd - started), 0, 1), 1)
 		spiritFill.BackgroundColor3 = C.purple
-		spiritText.Text = Format.time(bEnd - now)
+		spiritText.Text = (if spiritTitle.Visible then "" else "BLIZZARD!  ") .. Format.time(bEnd - now)
 		spiritWarned = false
 	else
 		local p = ReplicatedStorage:GetAttribute("SpiritPoints") or 0
@@ -2256,7 +2279,7 @@ local function frame()
 		local you = player:GetAttribute("SpiritMine") or 0
 		spiritTitle.Text = "Team Spirit · sell half +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
 		spiritFill.Size = UDim2.fromScale(math.clamp(p / g, 0, 1), 1)
-		spiritText.Text = string.format("%g / %d  ·  you +%g", math.floor(p * 10 + 0.5) / 10, g, math.floor(you * 10 + 0.5) / 10)
+		spiritText.Text = (if spiritTitle.Visible then "" else "Spirit ") .. string.format("%g / %d  ·  you +%g", math.floor(p * 10 + 0.5) / 10, g, math.floor(you * 10 + 0.5) / 10)
 		spiritFill.BackgroundColor3 = C.ice
 		local frac = if g > 0 then p / g else 0
 		if frac >= (UIC.SnowmanAlmostAwake or 0.8) and frac < 1 and not spiritWarned then
@@ -2280,10 +2303,12 @@ local function frame()
 		return
 	end
 
-	rebirthLabel.Text = "Rebirth " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   Power " .. Format.short(state.BattlePower or 0)
+	rebirthLabel.Text = if isTouch() -- shorter on touch screens so the text stays readable
+		then "♻️ " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")  ⚔️ " .. Format.short(state.BattlePower or 0)
+		else "Rebirth " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   Power " .. Format.short(state.BattlePower or 0)
 	local boostLeft = state.BoostEnds - serverNow()
 	boostLabel.Text = if boostLeft > 0 then "2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "VIP" else "")
-	boostLabel.Parent.Visible = boostLabel.Text ~= ""
+	boostLabel.Parent.Visible = boostLabel.Text ~= "" and bottom.Visible -- not during fights
 
 	local cap = Formulas.capacity(state.Levels.Capacity)
 	Balls.snow = state.Snow
@@ -2308,10 +2333,14 @@ local function frame()
 	-- progress as soon as the player can contribute. Never hide a live blizzard.
 	spirit.Visible = bottom.Visible and (blizzard or z ~= 0 or state.Smashed > 0 or not isTouch())
 	if z == 0 then
-		zoneLabel.Text = "Snowy Village  ·  Roll through the arch"
+		zoneLabel.Text = if isTouch() then "Roll through the arch!" else "Snowy Village  ·  Roll through the arch"
 	else
 		local zone = Config.Zones[z]
-		zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. " snow" .. (if not zone.PvP then "" elseif state.PvP then "  AVALANCHE ON" else "  Avalanche off")
+		if isTouch() then -- shorter on touch screens so the text stays readable over a narrow bar
+			zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. (if not zone.PvP then "" elseif state.PvP then "  ⚔️ ON" else "  ⚔️ off")
+		else
+			zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. " snow" .. (if not zone.PvP then "" elseif state.PvP then "  AVALANCHE ON" else "  Avalanche off")
+		end
 	end
 
 	-- Hints / tutorial
@@ -2320,7 +2349,7 @@ local function frame()
 	if full and not hasPass("AutoSell") then
 		hintLabel.Text = "Ball full! Follow the arrow to sell"
 		if state.Buddies and state.Buddies.Ready > 0 then
-			zoneLabel.Text = "Ball full · Follow the arrow to sell"
+			zoneLabel.Text = if isTouch() then "Full! Follow the arrow" else "Ball full · Follow the arrow to sell"
 		end
 		pulseHint = true
 		local root = myRoot()
@@ -2398,6 +2427,13 @@ local function frame()
 		end
 	end
 	badges.Zones.Visible = nextZone ~= nil and state.Coins >= nextZone.Cost
+	local moreBadge = false
+	for key, holder in menuHolders do
+		if holder.Parent == menuHolders.MoreFlyout and badges[key] and badges[key].Visible then
+			moreBadge = true
+		end
+	end
+	badges.More.Visible = moreBadge
 end
 
 -- Snowball fights (Fight.luau): while fighting, the rolling HUD steps aside for the fight HUD.
@@ -2411,6 +2447,7 @@ Fight.init({
 	setRollingHud = function(show: boolean)
 		bottom.Visible = show
 		menu.Visible = show
+		menuHolders.MoreFlyout.Visible = false
 		rightRail.Visible = show
 		spirit.Visible = show
 		if not show then
@@ -2428,67 +2465,103 @@ end
 end
 
 local function rescale()
+	-- Every number lives in HudLayout (fractions of the screen height on phones and tablets);
+	-- tools/hud/coverage.py and tools/test/hud.luau check the same plan on phone-sized screens.
 	local vp = Workspace.CurrentCamera.ViewportSize
-	local touch = isTouch()
-	local tile = if touch then 52 else 78
-	for _, t in rail do
-		t.holder.Size = UDim2.fromOffset(tile, tile)
+	local area = gui.AbsoluteSize
+	local p = require(script.Parent.HudLayout).plan(vp.X, vp.Y, isTouch(), area.X, area.Y)
+	local function put(obj: GuiObject, e: any)
+		obj.AnchorPoint = Vector2.new(e.ax, e.ay)
+		obj.Position = UDim2.new(e.sx, e.ox, e.sy, e.oy)
+		obj.Size = UDim2.fromOffset(e.w, e.h)
 	end
-	-- SELL / AUTO beside the snow bar: smaller on phones.
-	local side = if touch then UDim2.fromOffset(104, 56) else UDim2.fromOffset(130, 69)
+	-- Tiles: size the invisible hit frame and the caption under the icon.
+	local function hitFrame(holder: Instance, extra: number, cap: any)
+		local hit = holder:FindFirstChild("Hit")
+		if hit and hit:IsA("GuiObject") then
+			hit.Size = UDim2.new(1, extra, 1, extra)
+		end
+		local face = holder:FindFirstChild("Face")
+		local caption = face and face:FindFirstChild("Caption")
+		if caption and caption:IsA("GuiObject") then
+			caption.Position = UDim2.new(0, cap.x, cap.y, 0)
+			caption.Size = UDim2.new(1, cap.wo, cap.h, 0)
+		end
+	end
+	uiScale.Scale = p.scale
+	put(stats, p.stats)
+	boostPill.Position = UDim2.fromOffset(p.boost.x, p.boost.y)
+	boostPill.Size = UDim2.fromOffset(p.boost.w, 30)
+	-- Spirit bar: title row + bar on PC; one row on touch screens (the title goes into the bar text).
+	put(spirit, p.spirit)
+	spiritTitle.Visible = p.spiritBar.title
+	spiritBg.Position = UDim2.fromOffset(p.spiritBar.x, p.spiritBar.y)
+	spiritBg.Size = UDim2.new(1, p.spiritBar.wo, 0, p.spiritBar.h)
+	put(bottom, p.bottom)
+	-- SELL / AUTO beside the snow bar.
+	local side = UDim2.fromOffset(p.side.w, p.side.h)
 	sellHolder.Size = side
+	sellHolder.AnchorPoint = Vector2.new(p.sellPos.ax, p.sellPos.ay)
+	sellHolder.Position = UDim2.new(p.sellPos.sx, p.sellPos.ox, p.sellPos.sy, p.sellPos.oy)
 	local autoHolder = bottom:FindFirstChild("AutoButton")
 	if autoHolder and autoHolder:IsA("GuiObject") then
 		autoHolder.Size = side
-		autoHolder.Position = if touch then UDim2.new(0, -14, 0, 62) else UDim2.new(0, -46, 0, 54)
+		autoHolder.AnchorPoint = Vector2.new(p.autoPos.ax, p.autoPos.ay)
+		autoHolder.Position = UDim2.new(p.autoPos.sx, p.autoPos.ox, p.autoPos.sy, p.autoPos.oy)
 	end
-	spirit.Size = if touch then UDim2.fromOffset(330, 62) else UDim2.fromOffset(420, 70)
-	-- Toasts: narrower on phones so they don't blanket the top of the screen.
-	toastHolder.Size = UDim2.fromOffset(if touch then 430 else 560, 300)
-	toastHolder.Position = UDim2.new(0.5, 0, 0, if touch then 84 else 92)
-	if touch then
-		-- Phones: a compact HUD (the old one covered most of a phone screen). Keep the centre clear
-		-- for the snowball, and leave the bottom corners to the thumbstick and jump button.
-		uiScale.Scale = math.clamp(math.min(vp.X / 1200, vp.Y / 700), 0.5, 0.95)
-		bottom.Position = UDim2.new(0.5, 0, 1, -16)
-		bottom.Size = UDim2.fromOffset(340, 120)
-		sellHolder.Position = UDim2.new(1, 14, 0, 62)
-		-- Menu: a small 5x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
-		menu.AnchorPoint = Vector2.new(0, 0)
-		menu.Position = UDim2.fromOffset(12, 136)
-		menu.Size = UDim2.fromOffset(5 * 56 + 4 * 8, 2 * 56 + 8)
-		menuGrid.CellSize = UDim2.fromOffset(56, 56)
-		menuGrid.CellPadding = UDim2.fromOffset(8, 8)
-		menuGrid.FillDirectionMaxCells = 5
-		-- Right rail: a row in the top-right corner (the jump-button corner stays empty).
-		railLayout.FillDirection = Enum.FillDirection.Horizontal
-		railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		railLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-		rightRail.AnchorPoint = Vector2.new(1, 0)
-		rightRail.Position = UDim2.new(1, -12, 0, 12)
-		rightRail.Size = UDim2.fromOffset(4 * tile + 3 * 10 + 6, tile + 6)
-		-- Windows (Store, Upgrades...) keep their readable size even though the HUD shrank:
-		-- scale them back up, as far as the phone's height allows.
-		local fit = (vp.Y - 40) / (460 * uiScale.Scale)
-		windowScale:SetAttribute("Base", math.max(1, math.min(fit, 0.64 / uiScale.Scale)))
+	-- Menu: 2 columns at the left. Phones show only p.menuShow plus "More"; the rest wait in
+	-- the flyout that "More" toggles.
+	put(menu, p.menu)
+	menuGrid.CellSize = UDim2.fromOffset(p.menuCell, p.menuCell)
+	menuGrid.CellPadding = UDim2.fromOffset(p.menuGap, p.menuGap)
+	menuGrid.FillDirectionMaxCells = p.menuCols
+	local flyout = menuHolders.MoreFlyout
+	local shown = {}
+	for _, key in p.menuShow or {} do
+		shown[key] = true
+	end
+	for key, holder in menuHolders do
+		if key ~= "More" and key ~= "MoreFlyout" then
+			holder.Parent = if p.menuShow and not shown[key] then flyout else menu
+			hitFrame(holder, p.hitExtra, p.caption.menu)
+		end
+	end
+	menuHolders.More.Visible = p.menuShow ~= nil
+	hitFrame(menuHolders.More, p.hitExtra, p.caption.menu)
+	if p.flyout then
+		put(flyout, p.flyout)
+		local flyGrid = flyout:FindFirstChildOfClass("UIGridLayout")
+		if flyGrid then
+			flyGrid.CellSize = menuGrid.CellSize
+			flyGrid.CellPadding = menuGrid.CellPadding
+			flyGrid.FillDirectionMaxCells = p.flyoutCols
+		end
 	else
-		menu.AnchorPoint = Vector2.new(0, 0.5)
-		menu.Position = UDim2.new(0, 12, 0.5, 20)
-		menu.Size = UDim2.fromOffset(172, 430)
-		menuGrid.CellSize = UDim2.fromOffset(78, 78)
-		menuGrid.CellPadding = UDim2.fromOffset(10, 10)
-		menuGrid.FillDirectionMaxCells = 2
-		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)
-		bottom.Position = UDim2.new(0.5, 0, 1, -18)
-		bottom.Size = UDim2.fromOffset(480, 120)
-		railLayout.FillDirection = Enum.FillDirection.Vertical
-		railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		railLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-		rightRail.AnchorPoint = Vector2.new(1, 0.5)
-		rightRail.Position = UDim2.new(1, -12, 0.5, -40)
-		rightRail.Size = UDim2.fromOffset(tile + 6, 4 * tile + 3 * 10 + 6)
-		windowScale:SetAttribute("Base", 1)
+		flyout.Visible = false
 	end
+	-- Right rail: a column at the right edge (top-aligned on touch screens, centred on PC).
+	for _, t in rail do
+		t.holder.Size = UDim2.fromOffset(p.railTile, p.railTile)
+		hitFrame(t.holder, p.hitExtra, p.caption.rail)
+	end
+	railLayout.Padding = UDim.new(0, p.railGap)
+	railLayout.FillDirection = if p.railRow then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+	railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	railLayout.VerticalAlignment = if p.railTop then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Center
+	put(rightRail, p.rail)
+	-- Toasts sit under the spirit bar (lower while the event pill shows; see frame()).
+	toastHolder.Size = UDim2.fromOffset(p.toast.w, 300)
+	toastHolder:SetAttribute("Y", p.toast.y)
+	toastHolder:SetAttribute("YEvent", p.toast.yEvent)
+	toastHolder:SetAttribute("Max", p.toast.max)
+	toastHolder.Position = UDim2.new(0.5, 0, 0, if eventPill.Visible then p.toast.yEvent else p.toast.y)
+	-- Fight HUD and the Snowball Fight JOIN card (Fight.luau).
+	local Fight = require(script.Parent.Fight)
+	if Fight.layout then
+		Fight.layout(p)
+	end
+	-- Windows (Store, Upgrades...) keep their readable size even though the HUD shrank.
+	windowScale:SetAttribute("Base", p.windowBase)
 	if window.Visible then
 		windowScale.Scale = windowScale:GetAttribute("Base") or 1
 	end
@@ -2499,6 +2572,7 @@ function UI.init()
 	indexSellPads()
 	rescale()
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale) -- safe-area insets settle after the viewport
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(rescale)
 
 	local stateEvent = remotes:WaitForChild("State") :: RemoteEvent

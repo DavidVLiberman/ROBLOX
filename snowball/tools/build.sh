@@ -18,3 +18,4 @@ $LUNE run tools/test/events.luau
 $LUNE run tools/test/combat.luau
 $LUNE run tools/test/fights.luau
 $LUNE run tools/test/living.luau
+$LUNE run tools/test/hud.luau # phone HUD sizes; pictures: python3 tools/hud/coverage.py
