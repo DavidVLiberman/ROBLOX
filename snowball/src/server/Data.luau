@@ -30,7 +30,7 @@ local function defaults()
 		TotalSnow = 0,
 		BestSell = 0,
 		Smashed = 0,
-		Buddies = { Owned = {}, Equipped = {}, Hatched = 0, Tier = {} },
+		Buddies = { Owned = {}, Equipped = {}, Hatched = 0, Tier = {}, XP = {} },
 		Combat = { Wins = 0, Losses = 0, Streak = 0, BestStreak = 0, KOs = 0, EventWins = 0 },
 		Quests = { Day = -1, Progress = {}, Claimed = {} },
 		Skin = "Classic",

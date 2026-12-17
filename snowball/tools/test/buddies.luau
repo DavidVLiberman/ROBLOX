@@ -15,7 +15,7 @@ local Formulas = Shared.Formulas
 local function fixture(rolls, saved)
 	local p = { attrs = {}, writes = 0 }
 	function p:SetAttribute(k, v)
-		if k == "BuddyTiers" then self.attrs[k] = v return end -- visual tiers, not a team write
+		if k == "BuddyTiers" or k == "BuddyLevels" then self.attrs[k] = v return end -- visual tiers, not a team write
 		assert(k == "EquippedBuddies")
 		self.attrs[k] = v
 		self.writes += 1
@@ -213,5 +213,46 @@ do
 	assert(B.snapshot(d2).Speed >= 0)
 	assert(d2.Buddies.Tier.Fake == nil, "unknown species dropped from tiers")
 	print("PASS  golden/rainbow crafting, cost, top tier, caps, economy untouched, bad saves")
+end
+do
+	local p, d, fire, B, _, g = fixture({}, {
+		Owned = { Pip = 5, Sleet = 1, Tuck = 1, Flake = 1 }, Equipped = { "Pip", "Tuck" }, Hatched = 8,
+		XP = { Pip = 4, Tuck = -5, Flake = 0/0, Fake = 9 },
+	})
+	local xp = d.Buddies.XP
+	assert(xp.Fake == nil and xp.Flake == nil and xp.Tuck == 0)
+	assert(p.attrs.BuddyLevels == "Pip=1,Tuck=1")
+	assert(B.train(p,d,1) == "Pip Lv 2")
+	assert(xp.Tuck == 1 and xp.Sleet == nil)
+	assert(p.attrs.BuddyLevels == "Pip=2,Tuck=1")
+	assert(B.snapshot(d).Speed == 2.1 and B.snapshot(d).Battle == 12)
+	assert(not fire("train", 100000))
+	assert(fire("craftBuddy", "Pip") and xp.Pip == 5)
+	assert(B.snapshot(d).Battle == 14.5)
+	local p2,d2,fire2 = fixture({},d.Buddies)
+	assert(p2.attrs.BuddyLevels == "Pip=2,Tuck=1")
+	assert(fire2("bestTeam","Battle"))
+	team(p2,d2,"Pip,Sleet,Flake")
+	B.train(p2,d2,500)
+	assert(xp.Pip == Config.BuddyXP[#Config.BuddyXP] and xp.Tuck == 1)
+	assert(B.train(p2,d2,1) == nil and Formulas.buddyLevel(xp.Pip) == 10)
+	local s = B.snapshot(d2)
+	assert(s.Speed == Config.BuddySpeedCap and s.Battle == Config.BuddyBattleCap)
+	assert(s.Snow == 6 and s.Coins == 6)
+	print("PASS  equipped-only XP, thresholds, migration, crafting, best battle and stat caps")
+end
+do
+	local p, d, _, B, _, g = fixture({}, { Owned = { Pip = 1 }, Equipped = { "Pip" }, Hatched = 1 })
+	d.Snow = 20
+	local power = g.battlePower(d)
+	d.Levels.Capacity = 10
+	assert(g.battlePower(d) == power, "capacity alone cannot raise power")
+	d.Levels.Capacity = 0
+	assert(g.sell(p))
+	assert(d.Buddies.XP.Pip == 2 and g.battlePower(d) < power)
+	local small, sd, _, _, _, sg = fixture({}, { Owned = { Pip = 1 }, Equipped = { "Pip" }, Hatched = 1 })
+	sd.Snow = 19
+	assert(sg.sell(small) and not sd.Buddies.XP.Pip)
+	print("PASS  carried snow sets power, only qualifying sales earn XP")
 end
 print("buddies: all passed")

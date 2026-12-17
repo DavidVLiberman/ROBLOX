@@ -1,7 +1,9 @@
 --!nonstrict
 -- The crush count is the only source of globes. No balances or rolls come from clients.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Buddies = {}
+local maxXP = Config.BuddyXP[#Config.BuddyXP]
 local rng = Random.new()
 local catalog = {}
 local total = 0
@@ -21,7 +23,36 @@ local function tierOf(b: any, id: string): number
 end
 Buddies.tierOf = tierOf
 
+local function levelOf(b, id)
+	return Formulas.buddyLevel(b.XP[id] or 0)
+end
+
+local function publishLevels(player, b)
+	local levels = {}
+	for _, id in b.Equipped do
+		table.insert(levels, id .. "=" .. levelOf(b, id))
+	end
+	player:SetAttribute("BuddyLevels", table.concat(levels, ","))
+end
+
+-- Called only from confirmed smashes and qualifying sales. No client action grants XP.
+function Buddies.train(player, data, amount)
+	local b = data.Buddies
+	local message = nil
+	for _, id in b.Equipped do
+		local previous = levelOf(b, id)
+		b.XP[id] = math.min(maxXP, (b.XP[id] or 0) + amount)
+		local level = levelOf(b, id)
+		if level > previous then
+			message = (if message then message .. " · " else "") .. catalog[id].Name .. " Lv " .. level
+		end
+	end
+	if message then publishLevels(player, b) end
+	return message
+end
+
 local function publish(player: Player, b: any)
+	publishLevels(player, b)
 	player:SetAttribute("EquippedBuddies", table.concat(b.Equipped, ","))
 	-- Tiers for the follower visuals: "Pip=2,Lumi=3" (only upgraded species are listed).
 	local tiers = {}
@@ -37,12 +68,16 @@ end
 -- Preserve existing saves and prevent duplicate, unknown or unowned slots granting bonuses.
 function Buddies.onPlayer(player: Player, data: any)
 	local b = data.Buddies
-	if type(b.Tier) ~= "table" then
-		b.Tier = {}
-	end
-	for id, t in b.Tier do
-		if not catalog[id] or type(t) ~= "number" then
-			b.Tier[id] = nil
+	if type(b.Tier) ~= "table" then b.Tier = {} end
+	if type(b.XP) ~= "table" then b.XP = {} end
+	for _, values in { b.XP, b.Tier } do
+		local isXP = values == b.XP
+		for id, value in values do
+			if not catalog[id] or type(value) ~= "number" or not (math.abs(value) < math.huge) then
+				values[id] = nil
+			else
+				values[id] = math.clamp(math.floor(value), if isXP then 0 else 1, if isXP then maxXP else #Config.BuddyTiers)
+			end
 		end
 	end
 	local equipped = {}
@@ -57,13 +92,16 @@ function Buddies.onPlayer(player: Player, data: any)
 end
 
 local CAPS = { Snow = Config.BuddyBonusCap, Coins = Config.BuddyBonusCap, Battle = Config.BuddyBattleCap, Speed = Config.BuddySpeedCap }
+local function stat(b, row, key)
+	if key == "Snow" or key == "Coins" then return row[key] end
+	return Formulas.buddyStat(row, key, tierOf(b, row.Id), levelOf(b, row.Id))
+end
+
 function Buddies.bonus(data: any, key: string): number
 	local b = data.Buddies
 	local sum = 0
 	for _, id in b.Equipped do
-		-- Tiers boost the battle stats only; Snow and Coins keep the tested economy.
-		local mult = if key == "Battle" or key == "Speed" then Config.BuddyTiers[tierOf(b, id)].Mult else 1
-		sum += catalog[id][key] * mult
+		sum += stat(b, catalog[id], key)
 	end
 	return math.min(math.floor(sum * 10 + 0.5) / 10, CAPS[key])
 end
@@ -103,6 +141,7 @@ function Buddies.snapshot(data: any)
 		Battle = Buddies.bonus(data, "Battle"),
 		Speed = Buddies.bonus(data, "Speed"),
 		Tier = b.Tier,
+		XP = b.XP,
 	}
 end
 
@@ -149,7 +188,7 @@ end
 -- Only an explicit request may replace the team. Compare actual capped bonuses,
 -- with the secondary bonus breaking ties, then keep the first catalog match.
 function Buddies.bestTeam(player: Player, data: any, focus: any): (boolean, string?)
-	if focus ~= "Snow" and focus ~= "Coins" then return false, "Choose snow or coins" end
+	if focus ~= "Snow" and focus ~= "Coins" and focus ~= "Battle" then return false, "Choose Snow, Coins or Battle" end
 	local b = data.Buddies
 	local owned = {}
 	for _, row in Config.Buddies do
@@ -159,10 +198,10 @@ function Buddies.bestTeam(player: Player, data: any, focus: any): (boolean, stri
 	local size = math.min(#owned, Config.BuddySlots)
 	local best, team = {}, {}
 	local primary, secondary = -1, -1
-	local other = if focus == "Snow" then "Coins" else "Snow"
+	local other = if focus == "Snow" then "Coins" elseif focus == "Battle" then "Speed" else "Snow"
 	local function consider(start, a, c)
 		if #team == size then
-			a, c = math.min(a, Config.BuddyBonusCap), math.min(c, Config.BuddyBonusCap)
+			a, c = math.min(a, CAPS[focus]), math.min(c, CAPS[other])
 			if a > primary or (a == primary and c > secondary) then
 				primary, secondary, best = a, c, table.clone(team)
 			end
@@ -171,7 +210,7 @@ function Buddies.bestTeam(player: Player, data: any, focus: any): (boolean, stri
 		for i = start, #owned - (size - #team) + 1 do
 			local row = owned[i]
 			table.insert(team, row.Id)
-			consider(i + 1, a + row[focus], c + row[other])
+			consider(i + 1, a + stat(b, row, focus), c + stat(b, row, other))
 			table.remove(team)
 		end
 	end

@@ -8,7 +8,7 @@ local Models = {}
 local catalog = {}
 for _, b in Config.Buddies do catalog[b.Id] = b end
 local rgb = Color3.fromRGB
-local white, ink, peach = rgb(255,252,241), rgb(27,29,63), rgb(255,163,115)
+local white, ink, peach = rgb(255,252,241), rgb(22,26,58), rgb(255,160,70)
 
 -- Tier looks: 1 Normal, 2 Golden (gold body, shine, little crown), 3 Rainbow (colour-cycling
 -- body, halo). The species' own colour marks which parts a tier recolours ("Tint" attribute).
@@ -18,115 +18,230 @@ local function rainbowAt(t: number, offset: number): Color3
 end
 Models.rainbowAt = rainbowAt
 
-local function create(id: string, silhouette: boolean, tier: number?)
+-- Match the proportions of assets/pets/build.py. Centers use X, height, depth
+-- and radii use the same order. Small details can drop away on distant teams.
+local SCALE = .8
+local looks = {
+	-- body, iris, high point, crown base
+	Pip = {rgb(255,200,40), rgb(255,170,60), 2.49, 2.16},
+	Tuck = {rgb(70,150,220), rgb(80,200,255), 2.10, 2.05},
+	Bramble = {rgb(255,180,210), rgb(255,110,160), 2.73, 2.10},
+	Sleet = {rgb(255,140,70), rgb(255,190,60), 2.34, 2.05},
+	Lumi = {rgb(190,160,255), rgb(255,210,80), 2.84, 2.00},
+	Flake = {rgb(250,252,255), rgb(90,170,255), 2.98, 2.15},
+}
+local function height(id, tier)
+	local style = looks[id]
+	if tier == 3 then return style[3] + .27 end
+	if tier == 2 then return math.max(style[3], style[4]+.48) end
+	return style[3]
+end
+
+local function create(id: string, silhouette: boolean, tier: number?, simple: boolean?)
 	tier = tier or 1
 	local model = Instance.new("Model")
 	model.Name = "Buddy_" .. id
 	model:SetAttribute("Tier", tier)
-	local base = catalog[id].Color
-	local color = if tier == 2 then base:Lerp(GOLD,.78) elseif tier == 3 then rainbowAt(0,0) else base
-	local function oval(name, x,y,z, w,h,d, tint, tilt)
+	local base, iris = looks[id][1], looks[id][2]
+	local detail = not simple and not silhouette
+	local tintIndex = 0
+	local function oval(name, x,y,z, rx,ry,rz, color, roll, pitch, yaw)
 		local p = Instance.new("Part")
 		p.Name = name
-		p.Size = Vector3.one
 		p.Anchored = true
 		p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
 		p.Material = Enum.Material.SmoothPlastic
-		if tint == color and tier > 1 and not silhouette then
+		p.CFrame = CFrame.new(x*SCALE,(y-1)*SCALE,z*SCALE) * CFrame.Angles(pitch or 0,yaw or 0,roll or 0)
+		if silhouette then
+			p.Color = rgb(37,59,95)
+		elseif color == base and tier > 1 then
 			p:SetAttribute("Tint", true)
-			p.Reflectance = if tier == 2 then .28 else .12
-		end
-		p.Color = if silhouette then rgb(37,59,95) else tint
-		p.CFrame = CFrame.new(x,y,z) * CFrame.Angles(0,0,tilt or 0)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Scale = Vector3.new(w,h,d)
-		mesh.Parent = p
-		p.Parent = model
-	end
-	oval("Body",0,0,0, 1.74,1.58,1.55,color)
-	for _,side in {-1,1} do
-		local x = side * 0.34
-		if id == "Bramble" then
-			oval("Ear",x,1.02,0, .41,1.08,.35,color,-side*.21)
-			oval("Velvet",x,1.05,-.09, .22,.8,.22,rgb(226,98,150),-side*.21)
-		elseif id == "Sleet" then
-			oval("Ear",side*.57,.62,.04, .49,.84,.47,color,-side*.51)
-			oval("Ear tip",side*.71,.88,.04, .36,.39,.34,ink)
-			oval("Cheek",side*.34,-.23,-.59, .93,.52,.32,white,side*.32)
-		elseif id == "Lumi" then
-			oval("Feathers",x,.13,-.6, .81,.86,.37,white)
-			oval("Tuft",side*.54,.51,.07, .45,.81,.36,color,-side*.93)
-			oval("Wing",side*.76,-.15,.06, .52,.92,.58,rgb(118,94,206),side*.35)
-		elseif id == "Pip" then
-			oval("Crest",side*.11,.78,0, .23,.47,.25,color,-side*.6)
-			oval("Wing",side*.8,-.14,0, .59,.41,.64,color,side*.65)
-			oval("Foot",x,-.69,-.23,.42,.26,.51,peach)
-		elseif id == "Tuck" then
-			oval("Flipper",side*.83,-.46,.08, .88,.3,.46,color,-side*.36)
-			oval("Muzzle",side*.14,-.16,-.73, .42,.36,.23,white)
-		end
-		oval("Eye",x,.125,-.72,.21,.28,.19,ink)
-		oval("Glint",x+.025,.176,-.805,.074,.075,.05,white)
-		if id ~= "Sleet" and id ~= "Lumi" then
-			oval("Blush",side*.54,-.046,-.61,.21,.105,.087,rgb(255,128,151))
-		end
-	end
-	if id == "Flake" then
-		local red = rgb(234,46,74)
-		oval("Scarf",0,-.43,0,1.75,.37,1.55,red)
-		oval("Knot",.51,-.48,-.57,.46,.46,.46,red)
-		oval("Tail",.71,-.76,-.53,.33,.79,.27,red,.48)
-	elseif id == "Sleet" then
-		oval("Tail",.78,.06,.66, .72,1.36,.78,color,-.72)
-		oval("Tip",1.14,.53,.66,.57,.64,.6,white,-.72)
-	end
-	local beak = id == "Pip" or id == "Lumi"
-	oval("Nose",0,-.07,-.84, if beak then .37 else .2, .15,.21,if beak then peach else ink)
-	if not silhouette and tier == 2 then
-		-- A tiny gold crown: a band and three points.
-		local top = if id == "Bramble" then .78 else .72
-		oval("Crown",0,top,0,.62,.16,.62,rgb(255,215,70))
-		for i = -1,1 do
-			oval("CrownPoint",i*.2,top+.14,-.12+math.abs(i)*.08,.14,.26,.14,rgb(255,230,110))
-		end
-		oval("Gem",0,top+.02,-.3,.11,.11,.07,rgb(235,60,90))
-	elseif not silhouette and tier == 3 then
-		-- A floating halo ring made of little neon beads.
-		local top = if id == "Bramble" then 1.75 else 1.1
-		for i = 0,9 do
-			local a = i/10*math.pi*2
-			oval("Halo",math.cos(a)*.42,top,math.sin(a)*.42,.16,.1,.16,rgb(255,250,200))
-		end
-		-- Spread the tinted parts round the colour wheel so a still portrait (which never
-		-- animates) reads as rainbow instead of one flat hue; followers keep cycling in init().
-		local n = 0
-		for _,p in model:GetChildren() do
-			if p.Name == "Halo" then p.Material = Enum.Material.Neon end
-			if p:GetAttribute("Tint") then
-				p.Color = rainbowAt(0, n*.17)
-				n += 1
+			p.Color = if tier == 2 then base:Lerp(GOLD,.85) else rainbowAt(0, tintIndex*.17)
+			p.Reflectance = if tier == 2 then .2 else .07
+			tintIndex += 1
+		else
+			p.Color = color
+			if name == "Glint" or name == "Halo" or name == "Star" or name == "Aurora" then
+				p.Material = Enum.Material.Neon
+			elseif name == "Eye" or name == "Lens" or name == "Gem" then
+				p.Reflectance = .09
 			end
+		end
+		if rx == ry and ry == rz then
+			p.Size = Vector3.one * (rx*2*SCALE)
+			p.Shape = Enum.PartType.Ball
+		else
+			p.Size = Vector3.one
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Scale = Vector3.new(rx,ry,rz)*(2*SCALE)
+			mesh.Parent = p
+		end
+		p.Parent = model
+		return p
+	end
+
+	local function face(y, spread, depth, size)
+		if silhouette then return end
+		for _,s in {-1,1} do
+			local x = spread*s
+			oval("Eye", x,y,depth, .25*size,.32*size,.13, ink)
+			oval("Iris", x,y-.125*size,depth-.09, .17*size,.14*size,.055, iris)
+			oval("Glint", x+s*.07,y+.126*size,depth-.124, .082,.094,.038, white)
+			if detail then
+				oval("Glint", x-s*.065,y-.166*size,depth-.146, .04,.04,.04, white)
+				oval("Blush", s*(spread+.31),y-.235,depth+.14, .15,.082,.073, rgb(255,144,174))
+			end
+		end
+	end
+
+	if id == "Pip" then
+		oval("Body",0,.95,0, 1.05,.98,1,base)
+		oval("Belly",0,.42,-.55, .55,.32,.36,white)
+		for _,s in {-1,1} do
+			oval("Wing",s, .85,.05, .22,.32,.45,base,-s*.6,.3)
+			oval("Foot",s*.35,.05,-.3, .22,.1,.3,peach)
+		end
+		face(1.05,.38,-.88,1)
+		oval("Beak",0,.84,-1.02, .14,.115,.175,peach)
+		oval("Beanie",.05,1.78,0, .78,.42,.78,rgb(80,150,255),-.12)
+		oval("Cuff",.02,1.61,0, .90,.165,.90, white,-.12)
+		if tier ~= 2 then oval("Pom",.22,2.25,0, .24,.24,.24,white) end
+	elseif id == "Tuck" then
+		oval("Body",0,.95,.05, 1,1.05,.95,base)
+		oval("Belly",0,.85,-.35, .82,.88,.7,white)
+		for _,s in {-1,1} do
+			oval("Flipper",s*.98,.65,0, .2,.55,.42,base,s*.5)
+			oval("Foot",s*.32,.05,-.35, .24,.1,.34,peach)
+			oval("Earmuff",s*.98,1.35,.1, .25,.26,.26,rgb(255,120,170))
+		end
+		oval("Band",0,1.1,.105, 1.06,1,.09,white)
+		oval("Tail",0,.25,.81, .3,.15,.23,base)
+		face(1.12,.36,-.98,1)
+		oval("Beak",0,.92,-1.11, .09,.08,.14,peach)
+	elseif id == "Bramble" then
+		local brown = rgb(153,101,71)
+		oval("Body",0,1.25,0, 1,.9,.92,base)
+		oval("Belly",0,.45,.08, .66,.55,.62,base)
+		oval("Muzzle",0,.96,-.72, .42,.26,.3,white)
+		oval("Nose",0,1.06,-1, .13,.11,.1,rgb(240,40,60))
+		if detail then oval("Glint",.035,1.099,-1.09, .032,.032,.032,white) end
+		for _,s in {-1,1} do
+			oval("Ear",s*.95,1.45,.05, .4,.18,.14,base,s*.45)
+			if detail then oval("Velvet",s*.95,1.45,-.03, .28,.1,.08,rgb(255,130,170),s*.45) end
+			oval("Antler",s*.38,2.25,.05, .086,.43,.086,brown,-s*.3)
+			oval("Branch",s*.62,2.38,.05, .062,.24,.067,brown,-s*1.0)
+			if not simple then oval("Tine",s*.36,2.55,.05,.052,.18,.055,brown,s*.24) end
+			oval("Hoof",s*.3,.08,-.38, .18,.12,.22,brown)
+		end
+		face(1.32,.38,-.81,1)
+		oval("Collar",0,.62,.03, .70,.10,.67,rgb(201,32,54))
+		oval("Bell",0,.56,-.66, .2,.2,.2,GOLD)
+		if detail then oval("BellHole",0,.5,-.85, .045,.045,.045,ink) end
+		oval("Tail",0,.55,.7, .22,.2,.2,white)
+	elseif id == "Sleet" then
+		local dark = rgb(90,45,35)
+		oval("Body",0,1.22,0, 1.08,.88,.95,base)
+		oval("Belly",0,.45,.08, .66,.55,.6,base)
+		oval("Chest",0,.45,-.45, .45,.38,.25,dark)
+		oval("Strap",0,1.72,0, .95,.078,.83,dark)
+		for _,s in {-1,1} do
+			oval("Cheek",s*.5,1,-.65, .38,.25,.22,white)
+			if detail then oval("Brow",s*.42,1.52,-.8, .17,.071,.07,white,-s*.12) end
+			oval("Ear",s*.68,1.95,0, .23,.38,.215,base,-s*.45)
+			oval("EarTip",s*.73,2.09,-.1, .12,.22,.13,dark,-s*.45)
+			oval("Foot",s*.32,.08,-.4, .2,.13,.24,dark)
+			oval("Rim",s*.31,1.78,-.71, .22,.22,.095,GOLD,0,.28)
+			oval("Lens",s*.31,1.8,-.795, .17,.17,.056,rgb(109,221,255),0,.28)
+			if detail then oval("Glint",s*.31+.045,1.86,-.84, .038,.058,.014,white,-.4) end
+		end
+		face(1.15,.4,-.86,1)
+		oval("Nose",0,.91,-.96, .097,.071,.069,ink)
+		for i,v in {{.55,.3,.5},{.95,.5,.65},{1.22,.85,.70},{1.3,1.22,.62},{1.2,1.55,.5}} do
+			oval("RingedTail",v[1],v[2],v[3], .32,.32,.32,if i%2==1 then base else dark)
+		end
+	elseif id == "Lumi" then
+		local deep = rgb(120,90,220)
+		oval("Body",0,.98,0, 1.02,1.05,.92,base)
+		oval("Belly",0,.55,-.62, .55,.45,.25,white)
+		for _,s in {-1,1} do
+			oval("Mask",s*.38,1.2,-.6, .45,.45,.25,white)
+			oval("Tuft",s*.6,1.98,0, .14,.31,.14,base,-s*.5)
+			oval("Wing",s*1.02,.9,.1, .24,.72,.55,deep,-s*.25,.2)
+			oval("Aurora",s*1.12,.4,-.14,.077,.155,.14,rgb(120,255,220))
+			oval("Foot",s*.3,.06,-.35,.18,.1,.26,GOLD)
+		end
+		if detail then
+			for i=-1,1 do oval("Mark",i*.2,.60-math.abs(i)*.05,-.86, .051,.051,.051,deep) end
+		end
+		face(1.22,.38,-.86,1.05)
+		oval("Beak",0,1,-1, .08,.076,.115,GOLD)
+		if tier ~= 2 then
+			local star = rgb(255,235,130)
+			for i=0,4 do
+				local a = i*math.pi*2/5
+				oval("Star",math.sin(a)*.13,2.55+math.cos(a)*.13,0, .065,.16,.067,star,-a)
+			end
+		end
+	elseif id == "Flake" then
+		local blue,red = rgb(120,195,255),rgb(235,30,60)
+		oval("Body",0,1.25,0,1.05,.92,.95,base)
+		oval("Belly",0,.45,.05, .68,.55,.62,base)
+		for _,s in {-1,1} do
+			oval("Cheek",s*.92,1,-.15, .28,.22,.24,base,-s*.5)
+			oval("Ear",s*.6,2.08,.05, .265,.59,.25,base,-s*.42,-.21)
+			oval("Ice",s*.62,2.12,-.105, .143,.38,.14,blue,-s*.42,-.21)
+			oval("Paw",s*.32,.08,-.42, .2,.13,.24,base)
+		end
+		face(1.22,.4,-.88,1)
+		oval("Nose",0,.98,-.95, .09,.065,.06,ink)
+		for _,v in {{.55,.35,.45,.34},{.95,.55,.55,.38},{1.2,.9,.55,.36},{1.25,1.25,.45,.3}} do
+			oval("Tail",v[1],v[2],v[3], v[4],v[4],v[4],base)
+		end
+		oval("Tip",1.22,1.55,.4,.24,.28,.24,blue)
+		oval("Scarf",0,.68,.02,.94,.195,.895,red)
+		oval("ScarfEnd",.42,.38,-.72, .165,.39,.10,red,.32)
+		if tier ~= 2 then
+			local gem = oval("Gem",0,2.69,0,.142,.142,.142,rgb(140,220,255),math.pi/4)
+			gem.Shape = Enum.PartType.Block
+			if detail then oval("Glint",.055,2.75,-.15,.036,.051,.022,white) end
+		end
+	end
+
+	if not silhouette and tier == 2 then
+		local top = looks[id][4]
+		oval("Crown",0,top,0, .37,.12,.35,GOLD)
+		for i=-1,1 do
+			oval("CrownPoint",i*.225,top+.135,-.1,.095,.21-math.abs(i)*.034,.088,rgb(255,225,90),-i*.24)
+		end
+		oval("Gem",0,top+.05,-.32,.073,.085,.048,rgb(235,42,98))
+	elseif not silhouette and tier == 3 then
+		local count = if simple then 6 else 10
+		for i=1,count do
+			local a = i/count*math.pi*2
+			oval("Halo",math.cos(a)*.44,height(id,tier)-.1,math.sin(a)*.44,
+				.062,.047,1.6/count,Color3.fromHSV(i/count,.41,1),0,0,-a)
 		end
 	end
 	model.WorldPivot = CFrame.identity
 	return model
 end
 
+
 -- Rarity flair for companions in the world: a soft light from Epic up, sparkles from Legendary
--- up and on every Golden/Rainbow, and a name tag for upgraded or top-rarity buddies.
+-- up and on every Golden/Rainbow, and a level label for your team and rare guests.
 local RARITY = {
 	Common = rgb(189,207,237), Uncommon = rgb(126,244,183), Rare = rgb(122,213,255),
 	Epic = rgb(212,169,255), Legendary = rgb(255,210,91), Mythic = rgb(255,138,175),
 }
 local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 Models.rarityColor = RARITY
-local function decorate(model: Model, id: string, tier: number, own: boolean)
+local function decorate(model: Model, id: string, tier: number, own: boolean, low: boolean)
 	local buddy = catalog[id]
 	local body = model:FindFirstChild("Body") :: BasePart
 	local rank = RANK[buddy.Rarity] or 1
 	local glow = if tier == 2 then GOLD elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
-	if rank >= 4 or tier > 1 then
+	if own and not low and (rank >= 4 or tier > 1) then
 		local light = Instance.new("PointLight")
 		light.Color = glow
 		light.Range = 7 + rank
@@ -134,7 +249,7 @@ local function decorate(model: Model, id: string, tier: number, own: boolean)
 		light.Shadows = false
 		light.Parent = body
 	end
-	if rank >= 5 or tier > 1 then
+	if own and not low and (rank >= 5 or tier > 1) then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		sparkle.Color = if tier == 3 then ColorSequence.new({
@@ -144,17 +259,17 @@ local function decorate(model: Model, id: string, tier: number, own: boolean)
 		sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0,.35), NumberSequenceKeypoint.new(1,0) })
 		sparkle.Transparency = NumberSequence.new(.1, 1)
 		sparkle.Lifetime = NumberRange.new(.6, 1)
-		sparkle.Rate = if own then 7 else 4
+		sparkle.Rate = 7
 		sparkle.Speed = NumberRange.new(.6, 1.4)
 		sparkle.SpreadAngle = Vector2.new(180, 180)
 		sparkle.LockedToPart = false
 		sparkle.Parent = body
 	end
-	if tier > 1 or rank >= 5 then
+	if own or tier > 1 or rank >= 5 then
 		local tag = Instance.new("BillboardGui")
 		tag.Name = "BuddyTag"
 		tag.Size = UDim2.fromOffset(110, 22)
-		tag.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, (height(id,tier)-1)*SCALE + .48, 0)
 		tag.MaxDistance = 35
 		tag.LightInfluence = 0
 		tag.Adornee = body
@@ -163,7 +278,7 @@ local function decorate(model: Model, id: string, tier: number, own: boolean)
 		text.Size = UDim2.fromScale(1, 1)
 		text.Font = Enum.Font.FredokaOne
 		text.TextScaled = true
-		text.Text = (if tier == 3 then "🌈 Rainbow " elseif tier == 2 then "✨ Golden " else "") .. buddy.Name
+		local title = (if tier == 3 then "Rainbow " elseif tier == 2 then "Golden " else "") .. buddy.Name
 		text.TextColor3 = if tier == 2 then rgb(255,225,90) elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
 		local st = Instance.new("UIStroke")
 		st.Thickness = 1.5
@@ -171,7 +286,9 @@ local function decorate(model: Model, id: string, tier: number, own: boolean)
 		st.Parent = text
 		text.Parent = tag
 		tag.Parent = body
+		return { label = text, title = title }
 	end
+	return nil
 end
 
 -- "Pip=2,Lumi=3" -> { Pip = 2, Lumi = 3 }
@@ -190,20 +307,23 @@ Models.myTier = function(id: string): number
 	return parseTiers(Players.LocalPlayer:GetAttribute("BuddyTiers"))[id] or 1
 end
 
+-- Bring the top of the hat, star or halo inside the portrait, including at card scale.
 local rainbowViews: {any} = {}
 local rainbowConn: RBXScriptConnection? = nil
 function Models.portrait(parent, id, pos, size, hidden, tier)
 	local view = Instance.new("ViewportFrame")
 	view.Name = id
 	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(188,203,224)
-	view.LightDirection = Vector3.new(-.65,-1,.7)
+	view.Ambient = rgb(181,195,224)
+	view.LightDirection = Vector3.new(-.55,-1,.8)
 	view.LightColor = white
 	view.Position, view.Size = pos,size
 	view.ZIndex = 2
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = if tier == 3 then 38 else 31 -- leave room for the Rainbow halo above Bramble's ears
-	camera.CFrame = CFrame.lookAt(Vector3.new(1.25,.8,-4.85), Vector3.new(0,.2,0))
+	local top = height(id, tier)
+	local target = Vector3.new(if id=="Sleet" or id=="Flake" then .08 else 0, (top*.5-1)*SCALE, 0)
+	camera.FieldOfView = math.max(26, math.deg(2*math.atan((top+.38)*SCALE*.5/5)))
+	camera.CFrame = CFrame.lookAt(target+Vector3.new(.90,.62,-4.92), target)
 	camera.Parent = view
 	view.CurrentCamera = camera
 	local model = create(id,hidden,tier)
@@ -221,7 +341,7 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 				local t = os.clock()
 				for i = #rainbowViews,1,-1 do
 					local r = rainbowViews[i]
-					if not r.view.Parent then
+					if not r.view:IsDescendantOf(game) then
 						table.remove(rainbowViews,i)
 					elseif r.view.Visible then
 						for k,p in r.parts do p.Color = rainbowAt(t,k*.17) end
@@ -237,37 +357,43 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 	return view
 end
 
--- Stream companions independently of the server character. Only move nearby visible teams.
+-- Reconcile teams and level labels separately from motion. Keep a small, cached
+-- list of models and tinted parts for each team. Hide companions in the arena
+-- to keep throw sightlines and opponents' shield bars clear.
 function Models.init()
 	local teams = {}
 	local function clear(owner)
-		local t = teams[owner]
-		if t then
-			for _,m in t.models do m:Destroy() end
-			teams[owner] = nil
-		end
+		local team = teams[owner]
+		if not team then return end
+		for _,m in team.models do m:Destroy() end
+		teams[owner] = nil
 	end
 	Players.PlayerRemoving:Connect(clear)
 	local function reconcile()
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+		local low = Effects.quality < 1
 		for _,owner in Players:GetPlayers() do
+			local own = owner == Players.LocalPlayer
 			local root = owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
 			local ids = owner:GetAttribute("EquippedBuddies") or ""
-			local tierText = owner:GetAttribute("BuddyTiers") or ""
-			if not root or ids == "" or (owner ~= Players.LocalPlayer and
-				(Effects.quality < 1 or (root.Position-workspace.CurrentCamera.CFrame.Position).Magnitude > 90)) then
+			local team = teams[owner]
+			if not root or ids == "" or owner:GetAttribute("Fight") or (not own and
+				(low or (root.Position-camera.CFrame.Position).Magnitude > (if team then 78 else 66))) then
 				clear(owner)
 				continue
 			end
-			local team = teams[owner]
-			if not team or team.root ~= root or team.ids ~= ids or team.tiers ~= tierText then
+			local tierText = owner:GetAttribute("BuddyTiers") or ""
+			local levelText = owner:GetAttribute("BuddyLevels") or ""
+			if not team or team.root ~= root or team.ids ~= ids or team.tiers ~= tierText or team.low ~= low then
 				clear(owner)
-				local models, rainbow = {}, {}
+				local models, rainbow, labels = {}, {}, {}
 				local tiers = parseTiers(tierText)
 				for _,id in string.split(ids,",") do
 					if catalog[id] and #models < Config.BuddySlots then
 						local tier = tiers[id] or 1
-						local m = create(id,false,tier)
-						decorate(m,id,tier,owner == Players.LocalPlayer)
+						local m = create(id,false,tier,low or not own)
+						labels[id] = decorate(m,id,tier,own,low)
 						if tier == 3 then
 							for _,p in m:GetChildren() do
 								if p:GetAttribute("Tint") then table.insert(rainbow,p) end
@@ -278,14 +404,23 @@ function Models.init()
 						table.insert(models,m)
 					end
 				end
-				teams[owner] = {root=root,models=models,ids=ids,tiers=tierText,rainbow=rainbow}
+				team = {root=root,models=models,ids=ids,tiers=tierText,rainbow=rainbow,labels=labels,low=low}
+				teams[owner] = team
+			end
+			if team.levels ~= levelText then
+				local levels = parseTiers(levelText)
+				for id,tag in team.labels do
+					tag.label.Text = tag.title .. " · Lv " .. (levels[id] or 1)
+				end
+				team.levels = levelText
 			end
 		end
 	end
-	local scan,elapsed = 1,0
+	local scan,elapsed,colorTime = 1,0,0
 	RunService.Heartbeat:Connect(function(dt)
 		scan += dt
 		elapsed += dt
+		colorTime += dt
 		if scan >= .3 then
 			scan = 0
 			reconcile()
@@ -293,17 +428,26 @@ function Models.init()
 		if elapsed < (if Effects.quality < 1 then 1/20 else 1/40) then return end
 		local t = os.clock()
 		local alpha = 1-math.exp(-11*elapsed)
+		local tint = colorTime >= .10
+		if tint then colorTime = 0 end
 		elapsed = 0
 		for _,team in teams do
 			local root = team.root
 			if not root.Parent then continue end
-			for i,p in team.rainbow do
-				p.Color = rainbowAt(t, i*.04)
+			if tint then
+				for i,p in team.rainbow do
+					p.Color = rainbowAt(t,(i-1)*.17)
+				end
 			end
+			local pace = math.clamp(root.AssemblyLinearVelocity.Magnitude/16,0,1)
 			for slot,m in team.models do
 				local x = if slot == 1 then -2.55 elseif slot == 2 then 2.55 else 0
-				local goal = root.CFrame * CFrame.new(x,-.38+.2*math.sin(t*3+slot),if slot == 3 then 4.2 else 2.4)
-					* CFrame.Angles(0,math.pi+x*.085,.075*math.sin(t*2+slot))
+				local wave = t*2.7 + slot*1.8
+				local bob = .15*math.sin(wave) + pace*.24*math.abs(math.sin(t*6+slot))
+				local tilt = if team.low then 0 else .082*math.sin(wave+.5)
+				local look = (1-pace)*.18*math.sin(wave*.48)
+				local goal = root.CFrame * CFrame.new(x,-.38+bob,if slot == 3 then 4.2 else 2.4)
+					* CFrame.Angles(tilt*.42,math.pi+x*.085+look,tilt)
 				local old = m:GetPivot()
 				m:PivotTo(if (old.Position-goal.Position).Magnitude > 15 then goal else old:Lerp(goal,alpha))
 			end

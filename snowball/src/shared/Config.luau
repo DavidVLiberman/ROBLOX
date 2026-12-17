@@ -128,6 +128,8 @@ Config.BuddyTiers = {
 	{ Name = "Golden", Mult = 1.5, Cost = 4 }, -- 4 duplicates (5 copies in total)
 	{ Name = "Rainbow", Mult = 2, Cost = 8 }, -- 8 more duplicates
 }
+-- Lifetime XP per species, independent of duplicate count and crafting tier.
+Config.BuddyXP = { 0, 5, 14, 27, 44, 65, 90, 119, 152, 189 }
 Config.BuddyBattleCap = 40 -- % Battle Power from a full team
 Config.BuddySpeedCap = 10 -- walk speed from a full team (16 -> 26 at most)
 
