@@ -412,7 +412,8 @@ local function tick(dt: number)
 			local zone = Formulas.zoneAt(pos.Z)
 
 			-- Gate enforcement: a locked zone sends you back.
-			if zone >= 1 and not data.Zones[tostring(zone)] then
+			-- (An admin teleport gives a visit up to AdminVisit for this session.)
+			if zone >= 1 and not data.Zones[tostring(zone)] and zone > (player:GetAttribute("AdminVisit") or 0) then
 				local back = zone - 1
 				while back >= 1 and not data.Zones[tostring(back)] do
 					back -= 1

@@ -90,14 +90,35 @@ local function zoneCount(): number
 	return Formulas.builtZones
 end
 
-type Ctx = { player: Player, data: any, args: { string } }
-type Command = { usage: string, help: string, run: (ctx: Ctx) -> string? }
+type Ctx = { player: Player, by: Player, data: any, args: { string } }
+type Command = { usage: string, help: string, run: (ctx: Ctx) -> string?, moveOnly: boolean? }
 
 local commands: { [string]: Command } = {}
 local order: { string } = {}
 local function command(name: string, usage: string, help: string, run: (ctx: Ctx) -> string?)
 	commands[name] = { usage = usage, help = help, run = run }
 	table.insert(order, name)
+end
+
+-- Moving someone into a zone they haven't unlocked gives them a visit for this server session
+-- (the AdminVisit attribute, read by the gate check in Gameplay): nothing is saved, and they stay
+-- on the leaderboard.
+local function allowVisit(player: Player, zone: number)
+	if zone >= 1 then
+		local data = Data.get(player)
+		if data and not data.Zones[tostring(zone)] then
+			player:SetAttribute("AdminVisit", math.max(player:GetAttribute("AdminVisit") or 0, zone))
+		end
+	end
+end
+
+local function moveTo(player: Player, cf: CFrame)
+	local char = player.Character
+	if char then
+		allowVisit(player, Formulas.zoneAt(cf.Position.Z))
+		char:PivotTo(cf)
+		Gameplay.shield(player)
+	end
 end
 
 command("coins", "/coins 1m", "add coins (k, m, b, t, qa... or max)", function(c)
@@ -150,13 +171,51 @@ command("zones", "/zones", "unlock every zone", function(c)
 end)
 
 command("tp", "/tp 5", "teleport to a zone (0 = hub)", function(c)
-	local z = math.clamp(math.floor(tonumber(c.args[1]) or 1), 0, zoneCount())
+	local arg = c.args[1] and string.lower(c.args[1])
+	local z = if arg == "hub" then 0 else math.clamp(math.floor(tonumber(arg) or 1), 0, zoneCount())
+	local where = if z == 0 then "the hub" else Config.Zones[z].Name
+	if c.player ~= c.by then
+		-- Someone else: a visit, not an unlock.
+		allowVisit(c.player, z)
+		Gameplay.teleport(c.player, z)
+		Gameplay.notify(c.player, "You were teleported to " .. where, "info")
+		return "Sent to " .. where
+	end
 	if z >= 1 then
 		c.data.Zones[tostring(z)] = true
 	end
 	Gameplay.teleport(c.player, z)
-	return if z == 0 then "Teleported to the hub" else "Teleported to " .. Config.Zones[z].Name
+	return "Teleported to " .. where
 end)
+commands.tp.moveOnly = true
+
+command("bring", "/bring @Name", "bring players to you (@all = everyone)", function(c)
+	if c.player == c.by then
+		return "Usage: /bring @Name or /bring @all"
+	end
+	local _, hrp = Gameplay.character(c.by)
+	if not hrp then
+		return "You have no character"
+	end
+	local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+	moveTo(c.player, CFrame.new(hrp.Position + offset + Vector3.new(0, 1, 0)))
+	Gameplay.notify(c.player, c.by.DisplayName .. " brought you to them", "info")
+	return "Brought"
+end)
+commands.bring.moveOnly = true
+
+command("goto", "/goto @Name", "teleport yourself to a player", function(c)
+	if c.player == c.by then
+		return "Usage: /goto @Name"
+	end
+	local _, hrp = Gameplay.character(c.player)
+	if not hrp then
+		return "They have no character"
+	end
+	moveTo(c.by, CFrame.new(hrp.Position + Vector3.new(0, 1, 4)))
+	return "Went to them"
+end)
+commands["goto"].moveOnly = true
 
 command("skins", "/skins", "own every ball skin", function(c)
 	for _, skin in Config.Skins do
@@ -303,11 +362,20 @@ function Admin.run(by: Player, name: string, args: { string })
 		Gameplay.notify(by, "No player matches that @name", "warn")
 		return
 	end
+	local byData = Data.get(by)
+	if byData then
+		byData.AdminUsed = true
+	end
+	if name == "goto" and #list > 1 then
+		list = { list[1] }
+	end
 	for _, player in list do
 		local data = Data.get(player)
 		if data then
-			data.AdminUsed = true
-			local ok, msg = pcall(cmd.run, { player = player, data = data, args = rest })
+			if not cmd.moveOnly then
+				data.AdminUsed = true -- given something: keep them off the leaderboard
+			end
+			local ok, msg = pcall(cmd.run, { player = player, by = by, data = data, args = rest })
 			Gameplay.markDirty(player)
 			if not ok then
 				warn("[Admin] /" .. name .. " failed: " .. tostring(msg))

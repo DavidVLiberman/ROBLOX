@@ -50,3 +50,58 @@ table.insert(Config.Admin.UserIds, 333)
 check(Admin.isAdmin(player(333)), "Config.Admin.UserIds are admins")
 creatorType, creatorId = roblox.Enum.CreatorType.Group, 999
 check(Admin.isAdmin(player(444, 255)) and not Admin.isAdmin(player(445, 254)), "group games: rank 255 only")
+
+-- Teleporting other players is a visit (no saved unlock) and keeps them on the leaderboard;
+-- giving them things does not.
+do
+	local saved = {}
+	local function mkPlayer(name)
+		local attrs = {}
+		local p = { Name = name, DisplayName = name, UserId = #saved + 1, pivots = 0 }
+		p.Character = { PivotTo = function() p.pivots += 1 end }
+		function p:GetAttribute(k) return attrs[k] end
+		function p:SetAttribute(k, v) attrs[k] = v end
+		saved[p] = { Zones = { ["1"] = true }, Coins = 0 }
+		return p
+	end
+	local owner, friend = mkPlayer("Owner"), mkPlayer("Friend")
+	local notes = {}
+	local Data = { get = function(p) return saved[p] end }
+	local Gameplay = {
+		teleport = function(p) p.pivots += 1 end,
+		notify = function(_, msg) table.insert(notes, msg) end,
+		markDirty = function() end, shield = function() end,
+		character = function(p) return p.Character, { Position = roblox.Vector3.new(0, 3, 2000) } end,
+	}
+	local Formulas = { builtZones = 20, zoneAt = function(z) return math.floor((z + 100) / 240) + 1 end }
+	local Format = { abbreviate = tostring }
+	local parent = { Data = Data, Gameplay = Gameplay, Buddies = stub, Monetization = stub, Event = stub, FightEvent = stub }
+	local mocks = { [Config] = true, [Data] = true, [Gameplay] = true, [Formulas] = true, [Format] = true }
+	services.Players = { GetPlayers = function() return { owner, friend } end }
+	services.ReplicatedStorage = { Shared = { Config = Config, Format = Format, Formulas = Formulas } }
+	local benv = setmetatable({
+		game = game, Enum = roblox.Enum, Vector3 = roblox.Vector3, CFrame = roblox.CFrame, warn = function() end,
+		script = { Parent = parent },
+		require = function(m) return if mocks[m] then m else stub end,
+	}, { __index = env })
+	studio = true
+	local A = luau.load(fs.readFile("src/server/Admin.luau"), { debugName = "Admin", environment = benv })()
+
+	A.run(owner, "tp", { "6", "@Friend" })
+	check(friend.pivots == 1 and not saved[friend].Zones["6"], "/tp 6 @Friend moves them without unlocking zone 6")
+	check(friend:GetAttribute("AdminVisit") == 6, "...and gives a visit for this session")
+	check(not saved[friend].AdminUsed and saved[owner].AdminUsed, "...and keeps them on the leaderboard (the admin is marked)")
+
+	A.run(owner, "bring", { "@Friend" })
+	check(friend.pivots == 2 and not saved[friend].AdminUsed, "/bring @Friend moves them, still on the leaderboard")
+	check(friend:GetAttribute("AdminVisit") == 9, "...with a visit to the zone the admin stands in")
+
+	A.run(owner, "goto", { "@Friend" })
+	check(owner.pivots == 1, "/goto @Friend moves the admin")
+
+	A.run(owner, "tp", { "4" })
+	check(saved[owner].Zones["4"] == true, "/tp on yourself still unlocks the zone")
+
+	A.run(owner, "coins", { "1m", "@Friend" })
+	check(saved[friend].AdminUsed == true, "giving coins to someone keeps them off the leaderboard")
+end
