@@ -163,7 +163,7 @@ local function aimTarget(): Vector3?
 		local towards = (pos - cam.CFrame.Position).Unit
 		return if dist <= 60 and cam.CFrame.LookVector:Dot(towards) >= assistCos then dist else math.huge
 	end
-	if practice.pos and scoreTarget(practice.pos) < math.huge then
+	if practice.pos and (not usesMouse or scoreTarget(practice.pos) < math.huge) then
 		return practice.pos
 	end
 	local best, bestScore = nil, math.huge
@@ -590,23 +590,41 @@ function Fight.init(ui: any)
 
 	-- Teleport replication can lag behind the fight HUD on phones. Wait for the actual
 	-- spawn and use the announced facing, independent of movement or the old camera.
-	local placement = 0
+	local placement = nil
 	local function faceArena(spawn: CFrame)
-		placement += 1
-		local token = placement
 		local deadline = os.clock() + 4
-		local frames = 0
-		repeat
-			RunService.RenderStepped:Wait()
-			if token ~= placement then return end
-			local r, cam = root(player), Workspace.CurrentCamera
-			if mode and r and (r.Position - spawn.Position).Magnitude < 14 and cam and cam.CameraType == Enum.CameraType.Custom then
-				local dist = math.clamp((cam.CFrame.Position - cam.Focus.Position).Magnitude, 10, 24)
-				local focus = r.Position + Vector3.new(0, 1.8, 0)
-				cam.CFrame = CFrame.lookAt(focus - spawn.LookVector * dist + Vector3.new(0, dist * 0.29, 0), focus)
-				frames += 1
+		local releaseAt = nil
+		local name = "SnowballArenaCamera"
+		if placement then RunService:UnbindFromRenderStep(name) end
+		placement = spawn
+		-- Run after the built-in touch camera has processed the teleport, and
+		-- release control as soon as the new view has settled.
+		RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, function()
+			local now = os.clock()
+			local training = mode == "practice" and practice.pos and isTouch()
+			if not training and (now >= deadline or (releaseAt and (not mode or now >= releaseAt))) then
+				placement = nil
+				RunService:UnbindFromRenderStep(name)
+				return
 			end
-		until frames >= 3 or os.clock() > deadline
+			local r, cam = root(player), Workspace.CurrentCamera
+			if not mode or not r or not cam then return end
+			if not releaseAt and (r.Position - spawn.Position).Magnitude >= 14 then return end
+			if cam.CameraType ~= Enum.CameraType.Custom then return end
+			releaseAt = releaseAt or now + (if isTouch() then 0.65 else 0.18)
+			local focus = r.Position + Vector3.new(0, 1.8, 0)
+			local forward = spawn.LookVector
+			if training then
+				-- In a touch drill the steering thumb can stay on the stick. Keep the
+				-- single target in view as the player moves around the forts.
+				local lane = (practice.pos - r.Position) * Vector3.new(1, 0, 1)
+				if lane.Magnitude > 1 then forward = lane.Unit end
+			end
+			local eye = focus - forward * 14 + Vector3.new(0, 4.5, 0)
+			-- Give the top scoreboard some headroom on a wide phone.
+			local lift = if training then 1.65 else 0
+			cam.CFrame = CFrame.lookAt(eye, focus + Vector3.yAxis * lift)
+		end)
 	end
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -895,6 +913,7 @@ function Fight.init(ui: any)
 			end
 			if prompt then
 				prompt.Enabled = free and not inFight(p) and not p:GetAttribute("DuelsOff")
+					and not player:GetAttribute("FightQueued") and not p:GetAttribute("FightQueued")
 			end
 		end
 		for p, prompt in prompts do

@@ -1923,7 +1923,7 @@ end
 
 local function setBeam(target: Vector3?)
 	local root = myRoot()
-	if not target or not root then
+	if not target or not root or player:GetAttribute("Fight") then
 		if beam then
 			beam.Enabled = false
 		end
