@@ -14,6 +14,7 @@ local player = Players.LocalPlayer
 local Balls = {}
 
 local lowGraphics = false
+local showOthers = true
 local visuals = {}
 Balls.zones = {} :: { [string]: boolean }
 
@@ -113,6 +114,49 @@ local function dressBall(ball, fx)
 	end
 end
 
+function Balls.setShowOthers(enabled: boolean)
+	showOthers = enabled
+end
+
+-- Keep the grain and rolling shadows of PackedPowder, but lift deep shade
+-- with white and give Classic a pale ice edge against the snow on the ground.
+local function updatePowder(ball, fx, classic)
+	if classic and not fx.powder then
+		local fill = Instance.new("Highlight")
+		fill.Name = "PowderLight"
+		fill.DepthMode = Enum.HighlightDepthMode.Occluded
+		fill.FillColor = Color3.new(1, 1, 1)
+		fill.FillTransparency = 0.32
+		fill.OutlineColor = Color3.fromRGB(148, 217, 255)
+		fill.OutlineTransparency = 0.42
+		fill.Parent = ball
+		fx.powder = fill
+	elseif fx.powder and fx.powder.Enabled ~= classic then
+		fx.powder.Enabled = classic
+	end
+end
+
+-- Only the rolling balls live here. Never hide incoming fight projectiles.
+-- Apply before looking for the weld so a newly replicated ball cannot flash.
+local function setHidden(ball, fx, hidden)
+	if fx.hidden == hidden then return end
+	fx.hidden = hidden
+	if hidden then
+		fx.previousShadow = ball.CastShadow
+		fx.previousAlpha = ball.LocalTransparencyModifier
+		ball.CastShadow = false
+		ball.LocalTransparencyModifier = 1
+		if fx.powder then fx.powder.Enabled = false end
+		if fx.trail then
+			fx.trail.Rate = 0
+			fx.trail:Clear()
+		end
+	else
+		ball.CastShadow = fx.previousShadow
+		ball.LocalTransparencyModifier = fx.previousAlpha
+	end
+end
+
 local function rollAll(dt: number)
 	local folder = Workspace:FindFirstChild("Snowballs")
 	if not folder then
@@ -121,15 +165,19 @@ local function rollAll(dt: number)
 	local t = os.clock()
 	for _, ball in folder:GetChildren() do
 		if not ball:IsA("BasePart") then continue end
-		local weld = ball:FindFirstChild("BallWeld") :: Weld?
-		local root = weld and weld.Part0
-		if not weld or not root then continue end
 		local mine = ball.Name == player.Name
 		local fx = visuals[ball]
 		if not fx then
-			fx = { angle = 0, clumps = {} }
+			fx = { angle = 0, clumps = {}, hidden = false }
 			visuals[ball] = fx
 		end
+		setHidden(ball, fx, not mine and not showOthers)
+		if fx.hidden then continue end
+		local skin = ball:GetAttribute("Skin")
+		updatePowder(ball, fx, skin == "Classic")
+		local weld = ball:FindFirstChild("BallWeld") :: Weld?
+		local root = weld and weld.Part0
+		if not weld or not root then continue end
 		local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 		local forward = v:Dot(root.CFrame.LookVector)
 		if math.abs(forward) > 0.05 then
@@ -141,7 +189,7 @@ local function rollAll(dt: number)
 		if mine then
 			dressBall(ball, fx)
 		end
-		if ball:GetAttribute("Skin") == "Rainbow" then
+		if skin == "Rainbow" then
 			ball.Color = Color3.fromHSV((t * 0.25 + ball.Size.X * 0.01) % 1, 0.75, 1)
 		end
 	end

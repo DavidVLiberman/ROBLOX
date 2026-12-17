@@ -78,6 +78,7 @@ function Combat.enter(player: Player, ctx: any): boolean
 	Gameplay.setBallHidden(player, true)
 	player:SetAttribute("BattlePower", f.power)
 	publish(player, f)
+	Gameplay.applyWalkSpeed(player)
 	return true
 end
 
@@ -90,6 +91,7 @@ function Combat.leave(player: Player)
 	publish(player, nil)
 	player:SetAttribute("FightSafe", nil)
 	if player.Parent then
+		Gameplay.applyWalkSpeed(player)
 		Gameplay.setBallHidden(player, false)
 		Gameplay.markDirty(player)
 	end
@@ -120,6 +122,7 @@ function Combat.freeze(player: Player, frozen: boolean)
 	local f = fighters[player]
 	if f then
 		f.frozen = frozen
+		player:SetAttribute("FightFrozen", frozen or nil)
 	end
 	local _, _, hum = Gameplay.character(player)
 	if hum then

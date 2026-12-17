@@ -3,3 +3,4 @@ tools/test/mc/
 .swarm/
 .DS_Store
 snowball/tools/hud/out/
+.gstack/

@@ -14,10 +14,12 @@ Config.BaseRollRate = 2 -- snow per second while moving, before multipliers
 Config.MinRollSpeed = 3 -- studs/sec of horizontal movement needed to gather snow
 Config.TickRate = 0.2 -- seconds between server gameplay ticks
 
--- Upgrades: cost(level) = base * growth^level -----------------------------------
+-- Keep the original first five purchases. Later, each Bigger Ball or Roll Power
+-- level costs more full sales until the ratio reaches a stable ceiling.
+Config.UpgradeRamp = { Start = 4, Growth = 1.12 }
 Config.Upgrades = {
-	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 60 },
-	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 60 },
+	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 90, MaxSales = 7 },
+	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 90, MaxSales = 6 },
 	Speed = { Name = "Fast Boots", Icon = "👟", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
 }
 Config.UpgradeOrder = { "Capacity", "Power", "Speed" }
@@ -34,6 +36,16 @@ Config.FirstTargets = {
 	{ Name = "Rowboat", Req = 3000 },
 	{ Name = "Ice Spike", Req = 100000 },
 	{ Name = "Ski Lift Tower", Req = 6000000 },
+	{ Name = "Lollipop", Req = 40_000_000 },
+	{ Name = "Lantern", Req = 500_000_000 },
+	{ Name = "Coal Cart", Req = 6_000_000_000 },
+	{ Name = "Snow Blossom", Req = 75_000_000_000 },
+	{ Name = "Gear", Req = 1_000_000_000_000 },
+	{ Name = "Moon Stone", Req = 12_000_000_000_000 },
+	{ Name = "Pearl", Req = 150_000_000_000_000 },
+	{ Name = "Dragon Egg", Req = 2_000_000_000_000_000 },
+	{ Name = "Star Shard", Req = 25_000_000_000_000_000 },
+	{ Name = "Ice Crown", Req = 250_000_000_000_000_000 },
 }
 
 -- Zones (laid out along +Z, ZoneLength studs each) --------------------------
@@ -45,6 +57,16 @@ Config.Zones = {
 	{ Name = "Frozen Lake", Mult = 25, Cost = 8000, Color = Color3.fromRGB(120, 190, 255), PvP = false },
 	{ Name = "Glacier Peaks", Mult = 120, Cost = 120000, Color = Color3.fromRGB(150, 230, 255), PvP = true },
 	{ Name = "Blizzard Summit", Mult = 600, Cost = 2500000, Color = Color3.fromRGB(200, 160, 255), PvP = true },
+	{ Name = "Candy Canyon", Mult = 1_000, Cost = 300_000_000, Color = Color3.fromRGB(255, 156, 211), PvP = false },
+	{ Name = "Aurora Fjord", Mult = 3_000, Cost = 4_000_000_000, Color = Color3.fromRGB(89, 244, 211), PvP = true },
+	{ Name = "Ember Ridge", Mult = 9_000, Cost = 50_000_000_000, Color = Color3.fromRGB(255, 159, 92), PvP = true },
+	{ Name = "Bloom Valley", Mult = 25_000, Cost = 600_000_000_000, Color = Color3.fromRGB(255, 196, 160), PvP = false },
+	{ Name = "Clockwork Pass", Mult = 70_000, Cost = 8_000_000_000_000, Color = Color3.fromRGB(248, 201, 114), PvP = true },
+	{ Name = "Moonlit Ruins", Mult = 200_000, Cost = 100_000_000_000_000, Color = Color3.fromRGB(212, 173, 255), PvP = true },
+	{ Name = "Coral Glacier", Mult = 560_000, Cost = 1_200_000_000_000_000, Color = Color3.fromRGB(98, 232, 255), PvP = false },
+	{ Name = "Dragon Summit", Mult = 1_500_000, Cost = 15_000_000_000_000_000, Color = Color3.fromRGB(255, 120, 130), PvP = true },
+	{ Name = "Starlight Sea", Mult = 4_000_000, Cost = 200_000_000_000_000_000, Color = Color3.fromRGB(137, 181, 255), PvP = true },
+	{ Name = "Crown of Winter", Mult = 11_000_000, Cost = 2_500_000_000_000_000_000, Color = Color3.fromRGB(255, 219, 91), PvP = false },
 }
 Config.ZonesKeptOnRebirth = 2
 
@@ -232,6 +254,16 @@ Config.Badges = {
 	Zone3 = 0, -- unlocked Frozen Lake
 	Zone4 = 0, -- unlocked Glacier Peaks
 	Zone5 = 0, -- unlocked Blizzard Summit
+	Zone6 = 0, -- unlocked Candy Canyon
+	Zone7 = 0, -- unlocked Aurora Fjord
+	Zone8 = 0, -- unlocked Ember Ridge
+	Zone9 = 0, -- unlocked Bloom Valley
+	Zone10 = 0, -- unlocked Clockwork Pass
+	Zone11 = 0, -- unlocked Moonlit Ruins
+	Zone12 = 0, -- unlocked Coral Glacier
+	Zone13 = 0, -- unlocked Dragon Summit
+	Zone14 = 0, -- unlocked Starlight Sea
+	Zone15 = 0, -- unlocked Crown of Winter
 	FirstRebirth = 0, -- first rebirth
 	WokeSnowman = 0, -- online when the Giant Snowman awoke
 	FirstDuelWin = 0, -- won a 1v1 snowball duel

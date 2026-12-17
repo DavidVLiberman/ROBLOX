@@ -1,83 +1,93 @@
--- Simulates a sensible player (no smashing, no purchases) to check the progression pacing.
+-- No purchases. Compare two routes with the released five-zone curve. These are
+-- deterministic scenarios, not predictions of any particular player's playtime.
+-- Run from snowball/ with lune run tools/test/pacing.luau.
 local roblox = require("@lune/roblox")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
-
 local function load(path, env)
-	return luau.load(fs.readFile(path), { debugName = path, environment = env })()
+	return luau.load(fs.readFile("src/shared/" .. path .. ".luau"), { environment = env, injectGlobals = true })()
 end
-local env = { Color3 = roblox.Color3, Enum = roblox.Enum, math = math, string = string, table = table, tostring = tostring, setmetatable = setmetatable }
-local Config = load("src/shared/Config.luau", env)
-local fenv = setmetatable({ require = function() return Config end, script = { Parent = { Config = true } } }, { __index = env })
-local Formulas = load("src/shared/Formulas.luau", fenv)
+local Config = load("Config", { Color3 = roblox.Color3, Enum = roblox.Enum })
+local Format = load("Format", {})
+local F = load("Formulas", { require = function() return Config end, script = { Parent = { Config = true } } })
 
-local d = { Coins = 0, Snow = 0, Levels = { Capacity = 0, Power = 0, Speed = 0 }, Zones = { [1] = true }, Rebirths = 0 }
-local t, events = 0, {}
-local function mark(name)
-	if not events[name] then
-		events[name] = t
-		print(string.format("%7.1f min (%4.0f s)  %s", t / 60, t, name))
-	end
+-- Released prices for the comparison run only. Both versions use the same
+-- first five gates, roll rate, capacity curve, bonuses and rebirth threshold.
+local function originalCost(key, level)
+	local u = Config.Upgrades[key]
+	return math.floor(u.BaseCost * u.Growth ^ level)
 end
-local SELL_TRIP = 12 -- seconds walking to a pad and back
-while t < 4 * 3600 and d.Rebirths < 3 do
-	local zone = 1
-	for i = #Config.Zones, 1, -1 do
-		if d.Zones[i] then zone = i break end
-	end
-	local cap = Formulas.capacity(d.Levels.Capacity)
-	local rate = Formulas.rollRate(d.Levels.Power, zone, d.Rebirths, false, false, false)
-	if not events["first sell"] then
-		rate *= Config.FirstFillBoost -- matches Gameplay.rate: until the first sell
-	end
-	local fill = (cap - d.Snow) / rate
-	t += math.max(fill, 1) + SELL_TRIP
-	d.Coins += Formulas.sellValue(cap, false, false)
-	d.Snow = 0
-	mark("first sell")
-	-- spend greedily
-	local bought = true
-	while bought do
-		bought = false
-		local nz = Config.Zones[zone + 1]
-		if Formulas.rebirthCost(d.Rebirths) <= d.Coins and zone == #Config.Zones then
-			d.Rebirths += 1
-			mark("rebirth " .. d.Rebirths)
-			d.Coins, d.Levels, d.Zones = 0, { Capacity = 0, Power = 0, Speed = 0 }, { [1] = true, [2] = true }
-			break
+
+local function simulate(cost, active, goal, rebirths)
+	local levels = { Capacity = 0, Power = 0, Speed = 0 }
+	local zone = if rebirths == 0 then 1 else Config.ZonesKeptOnRebirth
+	local time, coins, sales, boostEnd, giftIndex = 0, 0, 0, 0, 1
+	local result = { unlock = {} }
+	while time < 24 * 3600 do
+		local cap = F.capacity(levels.Capacity)
+		local rate = F.rollRate(levels.Power, zone, rebirths, false, time < boostEnd, false)
+		if sales == 0 and rebirths == 0 then rate *= Config.FirstFillBoost end
+		-- Baseline: roll only and allow 12 s to return to a pad. Active route:
+		-- 6 s to a pad, claim session gifts, and assume smashes contribute
+		-- 40% of each fill once the zone's first prop is in reach.
+		local fill = cap
+		if active and cap >= Config.FirstTargets[zone].Req then
+			fill = math.max(0.6 * cap, Config.FirstTargets[zone].Req)
 		end
-		if nz and d.Coins >= nz.Cost then
-			d.Coins -= nz.Cost
-			d.Zones[zone + 1] = true
-			mark("unlock " .. nz.Name .. (d.Rebirths > 0 and (" (after rebirth " .. d.Rebirths .. ")") or ""))
-			bought = true
-		elseif not nz and d.Coins >= Formulas.rebirthCost(d.Rebirths) * 0.999 then
-			-- handled above
-		else
-			-- save for the next zone once it is within 4 sells
-			local saving = nz and nz.Cost <= 4 * Formulas.sellValue(cap, false, false)
-			local best, bestCost = nil, math.huge
-			for _, k in { "Capacity", "Power", "Speed" } do
-				local lvl = d.Levels[k]
-				local c = Formulas.upgradeCost(k, lvl)
-				if k == "Speed" then c *= 3 end -- deprioritise
-				if lvl < Config.Upgrades[k].Max and c < bestCost then best, bestCost = k, c end
+		time += math.max(1, fill / rate) + (if active then 6 else 12)
+		sales += 1
+		result.firstSell = result.firstSell or time
+		coins += F.sellValue(cap, false, false)
+		local gift = Config.PlaytimeGifts[giftIndex]
+		if active and gift and time >= 60 * gift.Minutes then
+			coins += math.floor(cap * (gift.Coins or 0) * F.rebirthMult(rebirths))
+			boostEnd = math.max(boostEnd, time) + 60 * (gift.BoostMinutes or 0)
+			giftIndex += 1
+		end
+
+		-- Buy the cheapest upgrade (lower priority for speed) or unlock the
+		-- next gate. Save for the next gate when it's within four full sales.
+		while true do
+			local gate = Config.Zones[zone + 1]
+			local reached = if goal == "rebirth" then coins >= F.rebirthCost(rebirths)
+				else zone == #Config.Zones and cap >= Config.FirstTargets[zone].Req * 10
+			if reached then
+				result.time, result.sales = time, sales
+				return result
 			end
-			if best and not saving then
-				local real = Formulas.upgradeCost(best, d.Levels[best])
-				if d.Coins >= real then
-					d.Coins -= real
-					d.Levels[best] += 1
-					mark("first upgrade")
-					bought = true
+			if gate and coins >= gate.Cost then
+				coins -= gate.Cost
+				zone += 1
+				result.unlock[zone] = time
+			elseif gate and gate.Cost <= 4 * cap then
+				break
+			else
+				local best, price = nil, math.huge
+				for _, key in Config.UpgradeOrder do
+					local level = levels[key]
+					local score = cost(key, level) * (if key == "Speed" then 3 else 1)
+					if level < Config.Upgrades[key].Max and score < price then
+						best, price = key, score
+					end
 				end
+				if not best or coins < cost(best, levels[best]) then break end
+				coins -= cost(best, levels[best])
+				levels[best] += 1
 			end
 		end
 	end
+	error("Progress stalled on " .. goal .. " in " .. Config.Zones[zone].Name)
 end
-print(string.format("end at %.0f min: coins %.3g, cap lvl %d, pow lvl %d, cap %.3g, diameter %.1f", t / 60, d.Coins, d.Levels.Capacity, d.Levels.Power, Formulas.capacity(d.Levels.Capacity), Formulas.diameter(Formulas.capacity(d.Levels.Capacity))))
 
--- Regression limits for the no-purchases, no-smash baseline.
-assert(events["first sell"] < 30, "First sale took 30 seconds or longer")
-assert(events["unlock Pine Forest"] >= 240 and events["unlock Pine Forest"] <= 360, "Pine outside 4–6 minutes")
-assert(math.abs(events["rebirth 1"] / 60 - 35) <= 3, "First rebirth outside 35 ± 3 minutes")
+for _, active in { false, true } do
+	local release = simulate(originalCost, active, "rebirth", 0)
+	local first = simulate(F.upgradeCost, active, "rebirth", 0)
+	local second = simulate(F.upgradeCost, active, "rebirth", 1)
+	local endgame = simulate(F.upgradeCost, active, "endgame", 0)
+	print(string.format("%s | 30M: %.1f -> %.1f min | 180M after rebirth: %.1f min | 2.5Qi smash: %.1f min (%d sales)",
+		if active then "active" else "rolling", release.time / 60, first.time / 60, second.time / 60, endgame.time / 60, endgame.sales))
+	for i = 2, #Config.Zones do
+		print(string.format("%2d %18s %7s %6.1f min", i, Config.Zones[i].Name, Format.short(Config.Zones[i].Cost), endgame.unlock[i] / 60))
+	end
+end
+

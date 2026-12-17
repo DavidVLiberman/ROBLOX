@@ -16,7 +16,14 @@ export type Data = {
 
 function Formulas.upgradeCost(name: string, level: number): number
 	local u = Config.Upgrades[name]
-	return math.floor(u.BaseCost * u.Growth ^ level)
+	local cost = u.BaseCost * u.Growth ^ level
+	if u.MaxSales then
+		local ramp = Config.UpgradeRamp
+		cost *= ramp.Growth ^ math.max(0, level - ramp.Start)
+		-- Use the capacity at this upgrade's level, independent of purchase order.
+		cost = math.min(cost, u.MaxSales * Formulas.capacity(level))
+	end
+	return math.floor(cost)
 end
 
 function Formulas.capacity(level: number): number

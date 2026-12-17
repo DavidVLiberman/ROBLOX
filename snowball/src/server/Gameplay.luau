@@ -115,7 +115,10 @@ function Gameplay.applyWalkSpeed(player: Player)
 	local data = Data.get(player)
 	local _, _, hum = character(player)
 	if data and hum then
-		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")
+		-- Purchases can finish mid-round, so every speed refresh respects the arena.
+		hum.WalkSpeed = if player:GetAttribute("FightFrozen") then 0
+			elseif player:GetAttribute("Fight") == "duel" then Config.BaseWalkSpeed
+			else Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")
 	end
 end
 
