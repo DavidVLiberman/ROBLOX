@@ -321,7 +321,7 @@ local function updateLabels()
 			if not l then
 				l = table.remove(labelPool) or newLabel()
 				e.label = l
-				l.text.Text = "❄️ " .. Format.short(e.req)
+				l.text.Text = Format.short(e.req) .. " snow"
 				l.bb.StudsOffsetWorldSpace = Vector3.new(0, e.height + 2, 0)
 				l.bb.Parent = e.root
 				l.color = nil

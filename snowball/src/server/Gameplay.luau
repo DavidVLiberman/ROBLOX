@@ -229,7 +229,7 @@ local function trainBuddies(player, data, amount)
 	local message = Buddies.train(player, data, amount)
 	if message then
 		Gameplay.applyWalkSpeed(player)
-		Gameplay.notify(player, "⭐ Level up! " .. message, "good")
+		Gameplay.notify(player, "Level up! " .. message, "good")
 	end
 end
 
@@ -254,7 +254,7 @@ function Gameplay.sell(player: Player): boolean
 		trainBuddies(player, data, 2)
 		Event.add(Config.Snowman.SellPoints, player)
 		if Quests.add(data, "Sell", 1) then
-			Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+			Gameplay.notify(player, "Quest done! Claim it in Rewards", "good")
 		end
 	end
 	local _, hrp = character(player)
@@ -299,7 +299,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	trainBuddies(player, data, 1)
 	Badges.award(player, "FirstSmash")
 	if Quests.add(data, "Smash", 1) then
-		Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+		Gameplay.notify(player, "Quest done! Claim it in Rewards", "good")
 	end
 	Gameplay.markDirty(player) -- Full-ball smashes still earn globe progress.
 	Event.add(Config.Snowman.SmashPoints, player)
@@ -338,7 +338,7 @@ local function checkProps(player: Player, data: any, zone: number)
 					local w = warned[player]
 					if w and now - (w[prop] or 0) > 4 then
 						w[prop] = now
-						Gameplay.notify(player, "Need ❄️ " .. Format.short(prop.req) .. " snow in your ball to smash that!", "warn")
+						Gameplay.notify(player, "Need " .. Format.short(prop.req) .. " snow in your ball to smash that!", "warn")
 					end
 				end
 			end
@@ -383,8 +383,8 @@ local function checkAvalanche(attacker: Player, data: any, zone: number)
 						Remotes.Knockback:FireClient(victim, push * 90 + Vector3.new(0, 60, 0))
 					end
 					Remotes.Effect:FireAllClients("smash", attacker, vhrp.Position, 6, math.floor(gained))
-					Gameplay.notify(attacker, "🌨️ AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(gained) .. " ❄️)", "good")
-					Gameplay.notify(victim, "💥 " .. attacker.DisplayName .. "'s snowball flattened you! (-" .. Format.short(steal) .. " ❄️)", "warn")
+					Gameplay.notify(attacker, "AVALANCHE! You flattened " .. victim.DisplayName .. " (+" .. Format.short(gained) .. " snow)", "good")
+					Gameplay.notify(victim, attacker.DisplayName .. "'s snowball flattened you! (-" .. Format.short(steal) .. " snow)", "warn")
 				end
 			end
 		end
@@ -408,7 +408,7 @@ local function tick(dt: number)
 				Gameplay.teleport(player, back)
 				if os.clock() - (gateWarned[player] or 0) > 3 then
 					gateWarned[player] = os.clock()
-					Gameplay.notify(player, "🔒 " .. Config.Zones[zone].Name .. " is locked. Open 🗺️ Zones to unlock it!", "warn")
+					Gameplay.notify(player, Config.Zones[zone].Name .. " is locked. Open Zones to unlock it!", "warn")
 				end
 				continue
 			end
@@ -419,7 +419,7 @@ local function tick(dt: number)
 			if zone >= 1 and speed > Config.MinRollSpeed and hum.FloorMaterial ~= Enum.Material.Air then
 				local rolled = addSnow(player, data, Gameplay.rate(player, data, zone) * dt)
 				if Quests.add(data, "Roll", rolled) then
-					Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
+					Gameplay.notify(player, "Quest done! Claim it in Rewards", "good")
 				end
 				if data.Tutorial < 1 and data.Snow >= 10 then
 					data.Tutorial = 1

@@ -86,7 +86,7 @@ function Buddies.init(ui)
 			local buddy
 			for _,b in Config.Buddies do if b.Id == id then buddy = b end end
 			Effects.sound("Fanfare")
-			ui.toast((if response == "Rainbow" then "🌈 " else "✨ ") .. tostring(response) .. " " .. (buddy and buddy.Name or "Buddy") .. "! Battle stats boosted", "good")
+			ui.toast(tostring(response) .. " " .. (buddy and buddy.Name or "Buddy") .. "! Battle stats boosted", "good")
 		elseif action == "hatch" then
 			for _,buddy in Config.Buddies do
 				if buddy.Id == response then
@@ -150,9 +150,9 @@ function Buddies.init(ui)
 				local tier = (b.Tier and b.Tier[buddy.Id]) or 1
 				local nextTier = Config.BuddyTiers[tier+1]
 				if not nextTier then
-					ui.toast(buddy.Name .. " is already Rainbow! 🌈", "event")
+					ui.toast(buddy.Name .. " is already Rainbow!", "event")
 				elseif ((b.Owned[buddy.Id] or 0) - 1) < nextTier.Cost then
-					ui.toast("Feed " .. nextTier.Cost .. " spare " .. buddy.Name .. "s to make it " .. nextTier.Name .. " (x" .. nextTier.Mult .. " ⚔️ and 👟)", "event")
+					ui.toast("Feed " .. nextTier.Cost .. " spare " .. buddy.Name .. "s to make it " .. nextTier.Name .. " (x" .. nextTier.Mult .. " Power and Speed)", "event")
 				else
 					request("craftBuddy",buddy.Id)
 				end
@@ -218,10 +218,10 @@ function Buddies.init(ui)
 			local nextTier = Config.BuddyTiers[tier+1]
 			local spare = math.max(0, owned - 1)
 			if not nextTier then
-				card.craft.Text = "🌈 RAINBOW"
+				card.craft.Text = "RAINBOW"
 				ui.color(card.craft, Color3.fromRGB(255,120,200))
 			else
-				card.craft.Text = (if tier == 1 then "✨ Golden " else "🌈 Rainbow ") .. math.min(spare, nextTier.Cost) .. "/" .. nextTier.Cost
+				card.craft.Text = (if tier == 1 then "Golden " else "Rainbow ") .. math.min(spare, nextTier.Cost) .. "/" .. nextTier.Cost
 				ui.color(card.craft, if spare >= nextTier.Cost then C.gold else C.cant)
 			end
 			card.craft.Parent.Visible = owned > 0

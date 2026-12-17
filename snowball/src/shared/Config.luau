@@ -232,8 +232,8 @@ Config.Badges = {
 -- Holiday events: server-wide snow multiplier between two UTC unix times (Start inclusive, End exclusive).
 -- Matches the post queue: SNOWDAY drops Dec 24, NEWYEAR2027 on Dec 31. Add new rows for later events.
 Config.Events = {
-	{ Id = "Christmas", Name = "🎄 Christmas Snow Days", Start = 1798070400, End = 1798329600, SnowMult = 2, Color = Color3.fromRGB(220, 60, 70) }, -- Dec 24 00:00 to Dec 27 00:00 UTC
-	{ Id = "NewYear", Name = "🎆 New Year Snow Party", Start = 1798740000, End = 1798848000, SnowMult = 2, Color = Color3.fromRGB(150, 95, 235) }, -- Dec 31 18:00 UTC to Jan 2 00:00 UTC
+	{ Id = "Christmas", Name = "Christmas Snow Days", Start = 1798070400, End = 1798329600, SnowMult = 2, Color = Color3.fromRGB(220, 60, 70) }, -- Dec 24 00:00 to Dec 27 00:00 UTC
+	{ Id = "NewYear", Name = "New Year Snow Party", Start = 1798740000, End = 1798848000, SnowMult = 2, Color = Color3.fromRGB(150, 95, 235) }, -- Dec 31 18:00 UTC to Jan 2 00:00 UTC
 }
 Config.EventTeaserHours = 48 -- show "starts in" this long before an event
 
@@ -243,9 +243,9 @@ Config.EventTeaserHours = 48 -- show "starts in" this long before an event
 Config.FirstFillBoost = 1.2
 Config.QuestReward = 0.5
 Config.Quests = {
-	{ Id = "Roll", Kind = "Roll", Icon = "❄️", Text = "Roll %d snow", Even = 120, Odd = 160 },
-	{ Id = "Smash", Kind = "Smash", Icon = "💥", Text = "Smash %d props", Even = 8, Odd = 10 },
-	{ Id = "Sell", Kind = "Sell", Icon = "💰", Text = "Sell a half-full ball %d times", Even = 4, Odd = 5 },
+	{ Id = "Roll", Kind = "Roll", Text = "Roll %d snow", Even = 120, Odd = 160 },
+	{ Id = "Smash", Kind = "Smash", Text = "Smash %d props", Even = 8, Odd = 10 },
+	{ Id = "Sell", Kind = "Sell", Text = "Sell a half-full ball %d times", Even = 4, Odd = 5 },
 }
 
 -- Auto-roll (free, session only): circles inside the current zone; any input stops it.

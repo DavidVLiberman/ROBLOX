@@ -121,7 +121,7 @@ local function step(dt: number)
 		return
 	end
 	if full() then
-		AutoRoll.stop("Ball full! Go sell 💰")
+		AutoRoll.stop("Ball full! Go sell")
 		return
 	end
 	local v = hrp.AssemblyLinearVelocity
@@ -174,7 +174,7 @@ function AutoRoll.start(): (boolean, string?)
 		return false, why
 	end
 	if full() then
-		return false, "Your ball is full! Sell first 💰"
+		return false, "Your ball is full! Sell first"
 	end
 	zone = Formulas.zoneAt(pos.Z)
 	local r, m = Config.AutoRoll.Radius, Config.AutoRoll.Margin

@@ -204,7 +204,7 @@ local function join(player: Player): (boolean, string?)
 	queued[player] = true
 	player:SetAttribute("FightQueued", true)
 	publish(ReplicatedStorage:GetAttribute("FightEnds"))
-	return true, "❄️ You're in! The fight starts soon"
+	return true, "You're in! The fight starts soon"
 end
 
 local function drop(player: Player)

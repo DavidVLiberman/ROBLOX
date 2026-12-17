@@ -104,7 +104,7 @@ local function finish(m: Match, winner: Player, forfeit: boolean, draw: boolean?
 	-- Bragging rights for the whole server (no names of anyone who didn't take part).
 	for _, p in Players:GetPlayers() do
 		if not draw and p ~= winner and p ~= loser then
-			Remotes.Notify:FireClient(p, "⚔️ " .. winner.DisplayName .. " won a snowball duel against " .. loser.DisplayName .. (if streak >= 3 then " (🔥 " .. streak .. " win streak!)" else "!"), "event")
+			Remotes.Notify:FireClient(p, "⚔️ " .. winner.DisplayName .. " won a snowball duel against " .. loser.DisplayName .. (if streak >= 3 then " (" .. streak .. " win streak!)" else "!"), "event")
 		end
 	end
 	task.delay(if forfeit then 0.5 else 6, function()
@@ -263,7 +263,7 @@ local function challenge(player: Player, data: any, userId: any): (boolean, stri
 		power = Gameplay.battlePower(data),
 		timeout = D.RequestTimeout,
 	})
-	return true, "⚔️ Challenge sent to " .. target.DisplayName .. "!"
+	return true, "Challenge sent to " .. target.DisplayName .. "!"
 end
 
 local function respond(player: Player, _data: any, arg: any): (boolean, string?)
@@ -280,7 +280,7 @@ local function respond(player: Player, _data: any, arg: any): (boolean, string?)
 		return false, "That challenge expired"
 	end
 	if arg.accept ~= true then
-		Remotes.Notify:FireClient(from, "🙅 " .. player.DisplayName .. " said no thanks to a duel", "warn")
+		Remotes.Notify:FireClient(from, player.DisplayName .. " said no thanks to a duel", "warn")
 		return true
 	end
 	local why = busy(player) or busy(from)

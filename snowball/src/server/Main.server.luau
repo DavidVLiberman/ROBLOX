@@ -31,7 +31,7 @@ Event.onStart = function(duration: number)
 			data.Coins += gift
 			Gameplay.markDirty(player)
 			Badges.award(player, "WokeSnowman")
-			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " 💰 gift!", "event")
+			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " coins gift!", "event")
 		end
 	end
 end
@@ -51,7 +51,7 @@ local function onPlayerAdded(player: Player)
 	local profile = Data.load(player)
 	if profile == nil then
 		if player.Parent then
-			player:Kick("Snow servers are busy right now. Your progress is safe, please rejoin! ❄️")
+			player:Kick("Snow servers are busy right now. Your progress is safe, please rejoin!")
 		end
 		return
 	end
