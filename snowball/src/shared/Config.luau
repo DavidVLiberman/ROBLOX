@@ -79,6 +79,26 @@ Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160
 Config.PropRespawn = 25
 Config.PropRewardFraction = 0.5 -- reward = requirement * this * multipliers
 
+-- Living props: snowmen and yetis fight back --------------------------------
+-- They wind up (a ring shows where the hit lands), then throw a snowball or stomp. Kid-safe:
+-- a hit knocks a little carried snow off your ball and gives a shove; it never hurts health.
+-- Bumping one without enough snow bounces you off; smashing one pays RewardMult x.
+Config.Living = {
+	Kinds = {
+		-- Attack "throw": lob a snowball at where you stand (move to dodge). "stomp": shockwave around itself (jump to dodge).
+		Snowman = { Attack = "throw", Range = 32, Every = 5, WindUp = 1.0, Splash = 5, SnowLoss = 0.05, Push = 38 },
+		["Big Snowman"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Frozen Yeti"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+	},
+	ThrowSpeed = 45, -- studs/second: flight time = distance / speed
+	MinFlight = 0.45,
+	HitGrace = 3.5, -- seconds before the same player can be hit again
+	BumpPush = 45, -- bouncing off one you can't smash yet
+	RewardMult = 1.5,
+	MinTutorial = 2, -- leave brand-new players alone until they've sold their first ball
+	SafeRadius = 20, -- studs around sell pads and spawns where nothing attacks you
+}
+
 -- Giant Snowman server event --------------------------------------------
 Config.Snowman = {
 	BaseGoal = 30,

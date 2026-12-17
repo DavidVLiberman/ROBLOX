@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Living = require(script.Parent.Living)
 
 local player = Players.LocalPlayer
 local Balls = {}
@@ -468,6 +469,16 @@ function Balls.init()
 	local effect = remotes:WaitForChild("Effect") :: RemoteEvent
 	effect.OnClientEvent:Connect(function(kind: string, _who: any, model: any, crushed: any)
 		if kind == "crush" and typeof(model) == "Instance" and model:IsA("Model") then
+			if Living.isLiving(model) then
+				-- Snowmen squash flat before they vanish, and pop back up when they return.
+				if crushed == true then
+					task.delay(Living.defeat(model), applyCrush, model, true)
+				else
+					applyCrush(model, false)
+					Living.respawn(model)
+				end
+				return
+			end
 			applyCrush(model, crushed == true)
 		end
 	end)

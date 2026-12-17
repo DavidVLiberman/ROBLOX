@@ -134,4 +134,24 @@ function Formulas.zoneAt(z: number): number
 	return math.clamp(math.floor(z / Config.ZoneLength) + 1, 1, #Config.Zones)
 end
 
+-- Living props (snowmen fight back): flight time of a thrown snowball, who a hit catches,
+-- and how much carried snow it knocks off.
+function Formulas.livingFlight(distance: number): number
+	return math.max(Config.Living.MinFlight, distance / Config.Living.ThrowSpeed)
+end
+
+-- dx/dz: player's offset from the landing point (throw) or from the yeti (stomp).
+-- A stomp only catches players standing on the ground: jumping dodges it.
+function Formulas.livingCatches(kind: any, dx: number, dz: number, grounded: boolean): boolean
+	if kind.Attack == "stomp" and not grounded then
+		return false
+	end
+	local reach = kind.Splash + 1.5
+	return dx * dx + dz * dz <= reach * reach
+end
+
+function Formulas.livingLoss(kind: any, snow: number): number
+	return math.floor(math.max(0, snow) * kind.SnowLoss)
+end
+
 return Formulas

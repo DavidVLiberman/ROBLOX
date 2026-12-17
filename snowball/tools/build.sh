@@ -17,3 +17,4 @@ $LUNE run tools/test/session.luau
 $LUNE run tools/test/events.luau
 $LUNE run tools/test/combat.luau
 $LUNE run tools/test/fights.luau
+$LUNE run tools/test/living.luau

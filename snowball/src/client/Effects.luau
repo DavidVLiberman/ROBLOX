@@ -425,6 +425,16 @@ function Effects.init()
 				Effects.shake(1.2)
 				return
 			end
+			if kind == "bump" then
+				-- Bounced off a snowman you can't smash yet.
+				Effects.shake(0.8)
+				return
+			elseif kind == "living" then
+				-- A snowman's snowball or a yeti stomp landed on you (Living.luau adds the splat).
+				Effects.shake(1.8)
+				Effects.sound("Whoosh", 0.6)
+				return
+			end
 			Effects.shake(2)
 			Effects.sound("Whoosh")
 			Effects.sound("BigSmash", 0.8, 0.8)

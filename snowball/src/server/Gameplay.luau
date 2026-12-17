@@ -290,6 +290,9 @@ local function smash(player: Player, data: any, prop: Prop)
 	if hasPass(player, "DoubleSnow") then
 		reward *= 2
 	end
+	if Config.Living.Kinds[prop.model.Name] then
+		reward *= Config.Living.RewardMult -- they fight back, so they pay more
+	end
 	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
@@ -329,6 +332,9 @@ local function checkProps(player: Player, data: any, zone: number)
 				if data.Snow >= prop.req then
 					smash(player, data, prop)
 				else
+					if Config.Living.Kinds[prop.model.Name] and Gameplay.onLivingBump then
+						Gameplay.onLivingBump(player, prop)
+					end
 					local w = warned[player]
 					if w and now - (w[prop] or 0) > 4 then
 						w[prop] = now
@@ -536,6 +542,26 @@ function Gameplay.onLeave(player: Player)
 	crushedBy[player] = nil
 	ballHidden[player] = nil
 end
+
+-- For Living.luau (snowmen that fight back).
+function Gameplay.props(): { Prop }
+	return props
+end
+
+function Gameplay.aliveFor(player: Player, prop: Prop): boolean
+	local mine = crushedBy[player]
+	return mine ~= nil and (mine[prop] or 0) <= os.clock()
+end
+
+function Gameplay.hasBall(player: Player): boolean
+	return balls[player] ~= nil
+end
+
+function Gameplay.refreshBall(player: Player)
+	updateBall(player)
+end
+
+Gameplay.onLivingBump = nil :: ((player: Player, prop: Prop) -> ())?
 
 local function indexMap()
 	local m = map()
