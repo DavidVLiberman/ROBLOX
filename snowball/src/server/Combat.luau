@@ -90,6 +90,7 @@ function Combat.leave(player: Player)
 	fighters[player] = nil
 	publish(player, nil)
 	player:SetAttribute("FightSafe", nil)
+	player:SetAttribute("FightFrozen", nil)
 	if player.Parent then
 		Gameplay.applyWalkSpeed(player) -- boosts back on
 		Gameplay.setBallHidden(player, false)
@@ -122,6 +123,7 @@ function Combat.freeze(player: Player, frozen: boolean)
 	local f = fighters[player]
 	if f then
 		f.frozen = frozen
+		player:SetAttribute("FightFrozen", frozen or nil)
 	end
 	local _, _, hum = Gameplay.character(player)
 	if hum then

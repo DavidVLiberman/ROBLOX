@@ -115,8 +115,13 @@ function Gameplay.applyWalkSpeed(player: Player)
 	local data = Data.get(player)
 	local _, _, hum = character(player)
 	if data and hum then
-		if player:GetAttribute("Fight") ~= nil then
-			hum.WalkSpeed = Config.Combat.WalkSpeed -- no speed boosts in duels or fights
+		-- Purchases and Buddy changes can land mid-round: keep a countdown freeze, and never
+		-- let speed boosts into duels or fights (same speed for everyone).
+		if player:GetAttribute("FightFrozen") then
+			hum.WalkSpeed = 0
+			return
+		elseif player:GetAttribute("Fight") ~= nil then
+			hum.WalkSpeed = Config.Combat.WalkSpeed
 			return
 		end
 		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")

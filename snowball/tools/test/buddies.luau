@@ -57,6 +57,21 @@ local function fixture(rolls, saved)
 	local function fire(action, arg) return server.Remotes.Action.OnServerInvoke(p, action, arg) end
 	return p, d, fire, server.Buddies, rng, server.Gameplay
 end
+do
+	local p, d, _, B, _, g = fixture({}, { Owned = { Pip = 1, Tuck = 1 }, Equipped = { "Pip", "Tuck" }, Hatched = 2 })
+	local hum = {}
+	p.Character = { FindFirstChild = function() end, FindFirstChildOfClass = function() return hum end }
+	p.attrs.Pass_Speed = true
+	d.Levels.Speed = Config.Upgrades.Speed.Max
+	local boosted = Formulas.walkSpeed(d.Levels.Speed, true) + B.bonus(d, "Speed")
+	assert(boosted > Formulas.walkSpeed(d.Levels.Speed, true))
+	for _, phase in { { "duel", true, 0 }, { "duel", false, Config.Combat.WalkSpeed }, { "event", false, Config.Combat.WalkSpeed }, { "practice", false, Config.Combat.WalkSpeed }, { nil, false, boosted } } do
+		p.attrs.Fight, p.attrs.FightFrozen = phase[1], phase[2]
+		g.applyWalkSpeed(p)
+		assert(hum.WalkSpeed == phase[3], "wrong arena speed")
+	end
+	print("PASS  fights ignore pet, upgrade and pass speed, preserves countdown and restores boosts")
+end
 local function team(p, d, expected)
 	assert(table.concat(d.Buddies.Equipped, ",") == expected, "wrong equipped team")
 	assert(p.attrs.EquippedBuddies == expected, "wrong published team")

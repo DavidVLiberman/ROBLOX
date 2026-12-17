@@ -1002,7 +1002,7 @@ function Fight.init(ui: any)
 		label({ Parent = top, Position = px(14, 91), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
 			Text = (rec.KOs or 0) .. " knockouts · " .. (rec.EventWins or 0) .. " team wins" })
 		label({ Parent = top, Position = px(14, 118), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.text,
-			Text = "Best of 3 · Both earn coins · No bets" })
+			Text = "1v1 · Best of 3 · Equal speed" })
 		local off = player:GetAttribute("DuelsOff")
 		local on = if off == nil then not (state and state.Settings and state.Settings.Duels == false) else not off
 		local saving = false
