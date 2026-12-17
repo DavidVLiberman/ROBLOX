@@ -225,6 +225,14 @@ local function inSafeStrip(z: number): boolean
 	return z >= 0 and z % Config.ZoneLength < Config.PvP.SafeStrip
 end
 
+local function trainBuddies(player, data, amount)
+	local message = Buddies.train(player, data, amount)
+	if message then
+		Gameplay.applyWalkSpeed(player)
+		Gameplay.notify(player, "⭐ Level up! " .. message, "good")
+	end
+end
+
 function Gameplay.sell(player: Player): boolean
 	local data = Data.get(player)
 	if not data or data.Snow < 1 then
@@ -243,6 +251,7 @@ function Gameplay.sell(player: Player): boolean
 	updateBall(player)
 	Gameplay.markDirty(player)
 	if fullish then -- only real sells (half a ball or more) feed the Giant Snowman
+		trainBuddies(player, data, 2)
 		Event.add(Config.Snowman.SellPoints, player)
 		if Quests.add(data, "Sell", 1) then
 			Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")
@@ -284,6 +293,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	reward *= Gameplay.friendMult(player)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
+	trainBuddies(player, data, 1)
 	Badges.award(player, "FirstSmash")
 	if Quests.add(data, "Smash", 1) then
 		Gameplay.notify(player, "📜 Quest done! Claim it in 🎁 Rewards", "good")

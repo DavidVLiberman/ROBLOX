@@ -23,16 +23,24 @@ local models = roblox.deserializeModel(fs.readFile("map/Map.rbxm"))
 assert(#models == 1)
 audit(models[1])
 audit(map)
+need("StarterPlayer.StarterPlayerScripts.Client.StarterTrail")
+local config = require("@lune/luau").load(need("ReplicatedStorage.Shared.Config").Source, {
+	environment = { Color3 = roblox.Color3, Enum = roblox.Enum },
+})()
 local total = 0
 for k = 1, 5 do
 	need("Workspace.Map.Spawns.Zone" .. k)
 	local zone = need("Workspace.Map.Props.Zone" .. k)
 	local n = 0
+	local target, found = config.FirstTargets[k], false
 	for _, m in zone:GetChildren() do
 		assert(m:GetAttribute("Req") and m:GetAttribute("Radius") and m.PrimaryPart and m.PrimaryPart == m:FindFirstChild("Root"), "bad prop " .. m.Name)
+		assert(m:GetAttribute("Req") >= target.Req, "target preview too high in zone " .. k)
+		if m.Name == target.Name and m:GetAttribute("Req") == target.Req then found = true end
 		n += 1
 		total += 1
 	end
+	assert(found, "target preview missing in zone " .. k)
 	local gate = need("Workspace.Map.Gates.Gate" .. k)
 	assert(gate:GetAttribute("Zone") == k)
 	if k > 1 then assert(gate:FindFirstChild("Wall") and gate:FindFirstChild("PromptPart")) end

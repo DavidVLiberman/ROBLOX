@@ -20,7 +20,7 @@ local Effects = require(script.Parent.Effects)
 local Audio = require(script.Parent.Audio)
 
 local player = Players.LocalPlayer
-local UI = {}
+local UI = { starterTrail = require(script.Parent.StarterTrail) }
 local UIC = Config.UI or {}
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -825,7 +825,13 @@ renderers.Zones = function()
 		closeWindow()
 	end)
 	for i, zone in Config.Zones do
-		local f = card(i)
+		local f = card(i, 115)
+		local target = Config.FirstTargets[i]
+		local upgrade = Formulas.capacity(state.Levels.Capacity) < target.Req
+		local caption = target.Name .. " · " .. Format.short(target.Req) .. " snow"
+		label({ Parent = f, Position = UDim2.fromOffset(14, 78), Size = UDim2.new(1, -190, 0, 26),
+			Text = caption .. (if upgrade then " · Upgrade Bigger Ball" else " · In reach"),
+			TextColor3 = if upgrade then C.gold else C.green, TextXAlignment = Enum.TextXAlignment.Left })
 		local unlocked = state.Zones[tostring(i)] == true
 		label({ Parent = f, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -200, 0, 36), Text = (if unlocked then "📍 " else "🔒 ") .. zone.Name, TextColor3 = zone.Color, TextXAlignment = Enum.TextXAlignment.Left })
 		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   ⚔️ Avalanche zone (opt in from ⚙️ Settings)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
@@ -1923,7 +1929,7 @@ end
 
 local function setBeam(target: Vector3?)
 	local root = myRoot()
-	if not target or not root then
+	if not target or not root or player:GetAttribute("Fight") then
 		if beam then
 			beam.Enabled = false
 		end
@@ -2057,8 +2063,8 @@ do
 	function UI.showGoal(full, zone)
 		local b = state.Buddies
 		local ready = b and b.Ready > 0
-		local first = b and b.Hatched == 0 and (state.Smashed > 0 or state.Tutorial >= 3)
-		local show = not full and (ready or first or state.Tutorial >= 4)
+		local first = b and b.Hatched == 0
+		local show = ready or (not full and (first or state.Tutorial >= 4))
 		holder.Visible = show
 		hintLabel.Visible = not show
 		if not show then return nil end
@@ -2066,7 +2072,9 @@ do
 		if ready or first then
 			destination = "Buddies"
 			value, goal = math.min(state.Smashed, Config.FirstGlobe), Config.FirstGlobe
-			name = if ready then "Hatch a Snow Buddy  x" .. b.Ready else "First Buddy · Smash " .. value .. "/" .. goal
+			name = if ready then "Hatch a Snow Buddy  x" .. b.Ready
+				elseif zone == 0 then "Follow blue tracks · Smash " .. value .. "/" .. goal
+				else "First Buddy · Smash " .. value .. "/" .. goal
 			if ready then value = goal end
 		else
 			destination, name, goal = "Rebirth", "Rebirth", Formulas.rebirthCost(state.Rebirths)
@@ -2295,17 +2303,24 @@ local function frame()
 	sellHolder.Visible = hasPass("AutoSell") or hasPass("VIP")
 
 	local z = zoneIndex()
+	-- On the first approach, give the globe sign room above Pip. Show team
+	-- progress as soon as the player can contribute. Never hide a live blizzard.
+	spirit.Visible = bottom.Visible and (blizzard or z ~= 0 or state.Smashed > 0 or not isTouch())
 	if z == 0 then
-		zoneLabel.Text = "🏠 Snowy Village: head forward into the Meadow!"
+		zoneLabel.Text = "Snowy Village  ·  Roll through the arch"
 	else
 		local zone = Config.Zones[z]
 		zoneLabel.Text = "📍 " .. zone.Name .. "  x" .. Format.short(zone.Mult) .. " ❄️" .. (if not zone.PvP then "" elseif state.PvP then "  ⚔️ AVALANCHE ON" else "  🛡️ Avalanche off")
 	end
 
 	-- Hints / tutorial
+	UI.starterTrail.update(state, z, showWindow)
 	local gate = UI.showGoal(full and not hasPass("AutoSell"), z)
 	if full and not hasPass("AutoSell") then
-		hintLabel.Text = "⭐ Your ball is FULL! Follow the arrow to a SELL pad ⭐"
+		hintLabel.Text = "Ball full! Follow the arrow to sell"
+		if state.Buddies and state.Buddies.Ready > 0 then
+			zoneLabel.Text = "Ball full · Follow the arrow to sell"
+		end
 		pulseHint = true
 		local root = myRoot()
 		local pad = root and nearestSellPad(root.Position)
@@ -2419,9 +2434,9 @@ local function rescale()
 		t.holder.Size = UDim2.fromOffset(tile, tile)
 	end
 	if touch then
-		-- Phones/tablets: bigger tap targets, and the snow bar sits above the thumbstick/jump button.
+		-- Keep the center clear for the snowball and companions. Leave the corners for movement and jumping.
 		uiScale.Scale = math.clamp(math.min(vp.X / 1050, vp.Y / 620), 0.62, 1.05)
-		bottom.Position = UDim2.new(0.5, 0, 1, -105)
+		bottom.Position = UDim2.new(0.5, 0, 1, -24)
 		bottom.Size = UDim2.fromOffset(400, 120)
 		sellHolder.Position = UDim2.new(1, 14, 0, 54)
 		-- Menu goes to a 5x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).

@@ -17,7 +17,9 @@ add Battle % and walk speed. Buddies can be upgraded to Golden and Rainbow. Rese
 | Snowball Fight | `server/FightEvent.luau` | Opens at :00, :20 and :40 UTC, the same on every server. JOIN within 45 s, and you're put on a team balanced by power. The match is 150 s; every knockout scores for the other team, and you respawn after 3 s with a 2 s safe shield. Players who finish receive coins. Winners and the MVP earn bonuses. If a whole team leaves, the match closes without rewards. |
 | Arenas | `server/Arenas.luau` | Built at start-up, high above and away from the zones (Y 300, Z −1400): 4 duel rings with forts, plus a big event island. |
 | Pet stats | `Config.Buddies` `Battle`/`Speed` | Pip +5% / +1 … Flake +18% / +4. Team caps are +40% Battle and +10 walk speed. |
-| Golden / Rainbow | `Buddies.craft`, the ✨ button on each Buddy card | Golden costs 4 spare duplicates and gives 1.5× Battle and Speed. Rainbow costs 8 more and gives 2×. Snow and coin bonuses don't change, so the economy is untouched. Golden pets get a gold body, shine and a crown; Rainbow pets cycle colour and wear a halo. Epic and up glow, Legendary and up sparkle, and upgraded or top-rarity buddies show a name tag. |
+| Training | Snow Buddies | Equipped species gain 1 XP per smash and 2 XP when selling a ball at least half full. Each level adds 1 percentage point of Battle and 0.1 speed, up to level 10 at 189 XP. The tier multiplier applies to base stats. XP survives crafting, unequipping and rebirth. |
+| Best battle | Snow Buddies | Tries owned teams of up to three distinct species and compares capped Battle bonuses. Higher speed breaks ties. The selection changes only when you press the button. |
+| Golden / Rainbow | `Buddies.craft`, the ✨ button on each Buddy card | Golden costs 4 spare duplicates and gives 1.5× Battle and Speed. Rainbow costs 8 more and gives 2×. Snow and coin bonuses don't change, so the economy is untouched. Golden pets get a gold body, shine and a crown; Rainbow pets cycle colour and wear a halo. Epic and up glow, Legendary and up sparkle, and your companions show their names and levels. The six original winter looks are built in Studio with native parts and sphere meshes. The Blender files serve as visual references. |
 
 Fights pause rolling, sales, teleports, upgrades, rebirth, hatching and team edits. On a tie after seven rounds, a duel ends in a draw. Leave the team queue before starting a duel or practice.
 
@@ -37,4 +39,4 @@ Fights pause rolling, sales, teleports, upgrades, rebirth, hatching and team edi
 3. **Event now:** in the server command bar run
    `require(game.ServerScriptService.Server.FightEvent).openNow()`, press JOIN on both clients, and wait 45 s.
 4. Tuning lives in `Config.Combat`, `Config.Duel`, `Config.FightEvent`, `Config.Arena`, `Config.BuddyTiers`.
-   `tools/test/combat.luau` checks the damage curve, timing and layout. Run lune run tools/test/fights.luau for simulated multiplayer regressions and `tools/test/buddies.luau` checks crafting.
+   `tools/test/combat.luau` checks the damage curve, timing and layout. Run the fights suite for simulated multiplayer regressions and `tools/test/buddies.luau` checks crafting.

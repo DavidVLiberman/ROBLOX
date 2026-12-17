@@ -8,6 +8,8 @@ also works together to wake the **Giant Snowman**, which triggers a ×3 Blizzard
 - **Game plan and research:** [`docs/game-plan.md`](docs/game-plan.md), [`docs/research-market.md`](docs/research-market.md)
 - **Social media launch kit:** [`docs/social-media-kit.md`](docs/social-media-kit.md)
 
+The [first-route map comparison](docs/map-research.md) explains the blue boot tracks, the globe at spawn and the zone previews. The shortest tested introduction follows the tracks through the fence, present and bush in Snowy Meadow. Hatch from the HUD, then follow the gold tracks to sell.
+
 ## Open it in Roblox Studio (5 minutes)
 
 1. Download `SnowballSmash.rbxl` from this folder on GitHub (branch `claude/compassionate-turing-k39ouh`):
@@ -75,7 +77,7 @@ The build checks the source map and rebuilt place against `tools/test/mapSafety.
 | System | Where | What it does |
 |---|---|---|
 | Rolling | `server/Gameplay.luau` | The server credits grounded movement in an unlocked zone. The first fill earns 20% extra snow until the first sale. |
-| Snow Buddies | `server/Buddies.luau` | Smash 3 props for your first globe, then 10 more per globe. Collect six species and equip up to three distinct companions. Snow and coin bonuses each cap at 6%. The collection survives rebirth. |
+| Snow Buddies | `server/Buddies.luau` | Smash 3 props for your first globe, then 10 more per globe. Collect six species and equip up to three distinct companions. Equipped species earn XP for smashing and selling. Levels 1–10 and crafting tiers survive rebirth. Snow and coin bonuses each cap at 6%. |
 | Auto-roll | `client/AutoRoll.luau` | Steer a circle inside a snow zone. Move or jump to cancel. Filling the ball, selling, getting stuck, changing zones or enabling Avalanche in a PvP area ends the lap. |
 | Daily quests | `server/Quests.luau` | Rewards shows three daily objectives. Each pays half the current capacity rounded down. They reset at midnight UTC independently of the streak. |
 | Next goal | `client/UI.luau` | Tap the active goal to inspect the collection, view the next zone or preview a rebirth. Spending requires a separate action. |
@@ -88,7 +90,8 @@ The build checks the source map and rebuilt place against `tools/test/mapSafety.
 | Giant Snowman | `server/Event.luau` | Sell at least half a ball for one point or smash for 0.2. When it's full, the snowman's eyes glow and a ×3 Blizzard runs for 90 s, plus a coin gift for everyone. |
 | Retention | `Shop.luau` | 7-day daily streak (missed days pause it, never reset it), playtime gifts at 5/10/15/25/40 min, codes, a global "Biggest Sell" leaderboard. |
 | Skins | `Config.Skins` | Classic, Frost and Candy (daily streak), Gold, Lava and Rainbow (rebirths 1/3/5), Galaxy (VIP). |
-| Snowball fights | `server/Combat.luau`, `Duels.luau`, `FightEvent.luau`, `client/Fight.luau` | Throw snowballs, 1v1 duels (best of 3, never wagered) and a Red vs Blue Snowball Fight every 20 min on the UTC clock. Ball size becomes Battle Power. See [docs/snowball-fight.md](docs/snowball-fight.md). |
+| Snowball fights | `server/Combat.luau`, `Duels.luau`, `FightEvent.luau`, `client/Fight.luau` | Train on the snowman in Duels → Practice, challenge a friend to 1v1 duels (best of 3, never wagered) and a Red vs Blue Snowball Fight every 20 min on the UTC clock. Ball size becomes Battle Power. See [docs/snowball-fight.md](docs/snowball-fight.md). |
+| Best battle | Snow Buddies → Best battle | Selects a team by Battle Power and then walk speed, including levels and tiers. Bonuses cap at +40% power and +10 speed. |
 | Golden/Rainbow Buddies | `Buddies.craft` | Feed duplicates to upgrade a Buddy's ⚔️ Battle % and 👟 speed (1.5× / 2×). Upgraded pets get new looks. |
 | Saving | `server/Data.luau` | DataStore with retries, autosave every 90 s, and a save on leave and on shutdown. |
 

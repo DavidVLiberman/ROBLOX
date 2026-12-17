@@ -12,6 +12,14 @@ The [mechanics report](mechanics-v2.md) informed the collection, daily rewards, 
 | Share the Blizzard | Five smashes equal one qualifying sale. The HUD shows personal and team credit. A smaller team can reach the goal when someone leaves. | Tested a 19/40 sale, a 20/40 sale and extending an active storm. `tools/test/spirit.luau` simulates two players and both deadlines. |
 | Preserve the original progression | The first fill gets a 20% boost. Pine costs 500 coins. | The no-smash baseline reaches a first sale in 28.7 seconds, Pine in 345 seconds and rebirth in 2,079 seconds. The simulator starts in snow and assumes a 12-second sell trip. |
 
+## Arena and Buddy checks
+
+1. Roll a full starter ball. Open Duels, check the 40 snow and 70 power, then choose Practice. On desktop, point at the snowman and hold F. On a landscape phone, tap THROW. The target starts with 100 shield and 40 power. At 70 power, two hits show 26 damage and four show 53. End practice and verify you still have the same snow. Repeat with an empty ball for 10 damage per hit.
+2. Open Snow Buddies and equip a team. Smash one eligible prop to earn 1 XP per equipped species. Selling at least half a ball adds 2 XP. Check that level 2 appears at 5 XP. Craft a Golden Buddy from five copies and verify its level remains unchanged.
+3. Choose Best battle and check the combined stats against +40% power and +10 speed limits. Check the names, levels and tier colors on followers, enter practice, and confirm followers disappear until you return to rolling.
+4. For real two-client coverage, follow the [duel and event steps](snowball-fight.md#test-in-studio). The Lune suite simulates players, remote calls, time and physics services. It runs the production server handlers and does not verify network latency or two independent clients.
+5. In a published test experience with a separate store, rejoin after training. Confirm XP, tier and the team survive. Local unpublished play only checks the profile in memory.
+
 ## Repeating the checks
 
 From the game folder run `SKIP_SFX=1 tools/build.sh`, then `lune run tools/test/pacing.luau`. The first command compiles source, rebuilds the place, checks both maps and exercises game logic. It accepts only the six reviewed Creator Store mesh and texture pairs. All 163 smashable models need Req, Radius and a PrimaryPart named Root. No scripts or linked packages are permitted under the map.

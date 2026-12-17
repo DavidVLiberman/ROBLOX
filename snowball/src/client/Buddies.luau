@@ -1,5 +1,6 @@
 --!nonstrict
 local Config = require(game.ReplicatedStorage.Shared.Config)
+local Formulas = require(game.ReplicatedStorage.Shared.Formulas)
 local Tween = game:GetService("TweenService")
 local Effects = require(script.Parent.Effects)
 local Models = require(script.Parent.BuddyModels)
@@ -110,32 +111,40 @@ function Buddies.init(ui)
 			local empty = text(frame,5,18,59,24,"#"..slot,C.sub)
 			refs.slots[slot] = {frame=frame,empty=empty}
 		end
-		refs.team = text(band,253,10,306,28,"",C.gold)
-		refs.bonus = text(band,253,42,306,25,"")
-		button({Parent=band,Name="BestSnow",Position=px(10,83),Size=px(142,60),Text="Best snow"},C.ice,function()
+		refs.team = text(band,253,4,306,23,"",C.gold)
+		refs.income = text(band,253,30,306,20,"",C.ice)
+		refs.bonus = text(band,253,53,306,21,"")
+		button({Parent=band,Name="BestSnow",Position=px(10,83),Size=px(110,60),Text="Best snow"},C.ice,function()
 			request("bestTeam","Snow")
 		end)
-		button({Parent=band,Name="BestCoins",Position=px(164,83),Size=px(142,60),Text="Best coins"},C.gold,function()
+		button({Parent=band,Name="BestCoins",Position=px(128,83),Size=px(110,60),Text="Best coins"},C.gold,function()
 			request("bestTeam","Coins")
 		end)
-		refs.hatch = button({Parent=band,Name="Globe",Position=px(318,83),Size=px(242,60),Text="Loading"},C.ice,function()
+		button({Parent=band,Name="BestBattle",Position=px(246,83),Size=px(114,60),Text="Best battle"},C.purple,function()
+			request("bestTeam","Battle")
+		end)
+		refs.hatch = button({Parent=band,Name="Globe",Position=px(368,83),Size=px(192,60),Text="Loading"},C.ice,function()
 			local b = ui.state() and ui.state().Buddies
 			if b and b.Ready > 0 then request("hatch") else
 				ui.toast("Smash props to earn free snow globes!", "event")
 			end
 		end)
+		text(body,4,159,570,25,"Team XP   +1 per smash   ·   +2 for selling at least half a ball",C.ice)
 		for i,buddy in Config.Buddies do
 			local tint = colors[buddy.Rarity]
 			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
-				Position=px(4+(i-1)%3*193,162+math.floor((i-1)/3)*205),Size=px(184,196)},
+				Position=px(4+(i-1)%3*193,192+math.floor((i-1)/3)*249),Size=px(184,238)},
 				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
 			local spec = {card=card}
 			text(card,78,4,101,24,buddy.Name)
 			text(card,71,30,111,19,buddy.Rarity .. " " .. buddy.Chance .. "%",tint)
-			text(card,80,52,96,19,"+" .. buddy.Snow .. "% ❄️  +" .. buddy.Coins .. "% 💰")
-			spec.battle = text(card,80,72,96,19,"",Color3.fromRGB(255,190,150))
+			text(card,70,52,110,19,"Snow +" .. buddy.Snow .. "%  Coins +" .. buddy.Coins .. "%")
+			spec.battle = text(card,70,72,110,19,"",Color3.fromRGB(255,190,150))
 			spec.amount = text(card,2,60,72,21,"",C.gold)
-			spec.craft = button({Parent=card,Name="Craft_"..buddy.Id,Position=px(7,148),Size=px(170,42),Text=""},C.cant,function()
+			spec.level = text(card,6,93,172,22,"",C.text)
+			local track = new("Frame",{Parent=card,Position=px(9,118),Size=px(166,8),BackgroundColor3=C.dark,BorderSizePixel=0},{corner(4)})
+			spec.fill = new("Frame",{Parent=track,Size=UDim2.fromScale(0,1),BackgroundColor3=C.ice,BorderSizePixel=0},{corner(4)})
+			spec.craft = button({Parent=card,Name="Craft_"..buddy.Id,Position=px(7,187),Size=px(170,45),Text=""},C.cant,function()
 				local b = ui.state() and ui.state().Buddies
 				if not b then return end
 				local tier = (b.Tier and b.Tier[buddy.Id]) or 1
@@ -148,7 +157,7 @@ function Buddies.init(ui)
 					request("craftBuddy",buddy.Id)
 				end
 			end)
-			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,94),Size=px(170,50),Text="Locked"},
+			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,132),Size=px(170,50),Text="Locked"},
 				C.cant,function()
 					local b = ui.state() and ui.state().Buddies
 					if not b or not b.Owned[buddy.Id] then
@@ -196,8 +205,16 @@ function Buddies.init(ui)
 				card.owned = owned
 				card.tier = tier
 			end
-			local mult = Config.BuddyTiers[tier].Mult
-			card.battle.Text = "+" .. (buddy.Battle * mult) .. "% ⚔️  +" .. (buddy.Speed * mult) .. " 👟"
+			local xp = (b.XP and b.XP[buddy.Id]) or 0
+			local level = Formulas.buddyLevel(xp)
+			local threshold = Config.BuddyXP[level+1]
+			local start = Config.BuddyXP[level]
+			card.level.Text = if owned == 0 then "Hatch to train" elseif threshold
+				then "Lv "..level.."   "..(xp-start).."/"..(threshold-start).." XP"
+				else "Lv "..level.."   MAX"
+			card.fill.Size = UDim2.fromScale(if owned == 0 then 0 elseif threshold then (xp-start)/(threshold-start) else 1,1)
+			card.fill.BackgroundColor3 = if threshold then C.ice else C.gold
+			card.battle.Text = "Power +" .. Formulas.buddyStat(buddy,"Battle",tier,level) .. "%  Speed +" .. Formulas.buddyStat(buddy,"Speed",tier,level)
 			local nextTier = Config.BuddyTiers[tier+1]
 			local spare = math.max(0, owned - 1)
 			if not nextTier then
@@ -212,7 +229,8 @@ function Buddies.init(ui)
 			ui.color(card.face,if slot then C.orange elseif owned > 0 then C.buy else C.cant)
 		end
 		refs.team.Text = "Index "..count.."/"..#Config.Buddies.."   Team "..#b.Equipped.."/"..Config.BuddySlots
-		refs.bonus.Text = "+"..b.Snow.."% ❄️  +"..b.Coins.."% 💰  +"..(b.Battle or 0).."% ⚔️  +"..(b.Speed or 0).." 👟"
+		refs.income.Text = "Snow +"..b.Snow.."%   Coins +"..b.Coins.."%"
+		refs.bonus.Text = "Power +"..b.Battle.."%   Speed +"..b.Speed
 		refs.hatch.Text = if b.Ready > 0 then "Hatch globe  x"..b.Ready else "Globe in "..b.Remaining..(if b.Remaining==1 then " smash" else " smashes")
 		ui.color(refs.hatch,if b.Ready > 0 then C.buy else C.nav)
 	end

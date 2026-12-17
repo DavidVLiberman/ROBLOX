@@ -91,6 +91,20 @@ function Formulas.upcomingEvent(t: number): any
 	return best
 end
 
+function Formulas.buddyLevel(xp: number): number
+	for level = #Config.BuddyXP, 2, -1 do
+		if xp >= Config.BuddyXP[level] then return level end
+	end
+	return 1
+end
+
+-- Apply the tier to the base stat, then the earned level bonus. Keep income unchanged.
+function Formulas.buddyStat(row: any, key: string, tier: number, level: number): number
+	if key ~= "Battle" and key ~= "Speed" then return row[key] end
+	local bonus = (level - 1) * (if key == "Battle" then 1 else 0.1)
+	return row[key] * Config.BuddyTiers[tier].Mult + bonus
+end
+
 -- Actual snow at entry, with diminishing returns. An empty ball can still compete.
 function Formulas.battlePower(snow: number, rebirths: number, battlePercent: number?): number
 	local base = Config.BaseCapacity
