@@ -32,6 +32,9 @@ local function applyPass(player: Player, name: string)
 	Gameplay.markDirty(player)
 end
 
+-- Admin /pass turns a pass on without buying it (src/server/Admin.luau).
+Monetization.grantPass = applyPass
+
 -- Overhead "VIP" tag, re-added on every respawn.
 function Monetization.vipTag(player: Player)
 	local function add(character: Model)

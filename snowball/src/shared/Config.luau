@@ -79,6 +79,13 @@ Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160
 Config.PropRespawn = 25
 Config.PropRewardFraction = 0.5 -- reward = requirement * this * multipliers
 
+-- Admin chat commands (src/server/Admin.luau): the game's owner always has them, and so does
+-- everyone in a Studio playtest. Add other UserIds here to give them admin too.
+Config.Admin = {
+	UserIds = {} :: { number },
+	GroupRank = 255, -- if a group owns the game: this rank and above
+}
+
 -- Living props: snowmen and yetis fight back --------------------------------
 -- They wind up (a ring shows where the hit lands), then throw a snowball or stomp. Kid-safe:
 -- a hit knocks a little carried snow off your ball and gives a shove; it never hurts health.

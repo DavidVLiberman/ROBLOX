@@ -75,7 +75,8 @@ local function refresh()
 	local s = store :: OrderedDataStore
 	for _, player in Players:GetPlayers() do
 		local data = Data.get(player)
-		if data and data.BestSell > (posted[player.UserId] or 0) then
+		-- Admin-command users are left off the board so test coins never count as a record.
+		if data and not data.AdminUsed and data.BestSell > (posted[player.UserId] or 0) then
 			local value = math.floor(data.BestSell)
 			-- OrderedDataStore holds integers up to 2^63; store log-scaled for huge numbers.
 			local stored = if value > 1e15 then math.floor(1e15 + math.log10(value) * 1e6) else value

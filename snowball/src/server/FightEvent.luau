@@ -250,11 +250,13 @@ local function leave(player: Player): (boolean, string?)
 	return false
 end
 
--- Studio testing: start a fight now (only works in Studio).
-function FightEvent.openNow()
-	if state == "idle" and game:GetService("RunService"):IsStudio() then
+-- Start a fight now: Studio testing, or the owner's /fight admin command (force).
+function FightEvent.openNow(force: boolean?): boolean
+	if state == "idle" and (force or game:GetService("RunService"):IsStudio()) then
 		task.spawn(open)
+		return true
 	end
+	return false
 end
 
 function FightEvent.init()
