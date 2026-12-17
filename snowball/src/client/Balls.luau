@@ -126,6 +126,7 @@ local function rollAll(dt: number)
 		return
 	end
 	local t = os.clock()
+	local world = Config.WorldEvents[ReplicatedStorage:GetAttribute("WorldEvent") or ""]
 	for _, ball in folder:GetChildren() do
 		if not ball:IsA("BasePart") then continue end
 		local weld = ball:FindFirstChild("BallWeld") :: Weld?
@@ -151,8 +152,19 @@ local function rollAll(dt: number)
 		if mine then
 			dressBall(ball, fx)
 		end
-		if ball:GetAttribute("Skin") == "Rainbow" then
+		local skin = ball:GetAttribute("Skin")
+		if skin == "Rainbow" or (skin == "Classic" and world and world.Rainbow) then
 			ball.Color = Color3.fromHSV((t * 0.25 + ball.Size.X * 0.01) % 1, 0.75, 1)
+			fx.world = skin == "Classic" or nil
+		elseif skin == "Classic" and world and world.Ball then
+			-- World events dress plain white balls (Lava Snow glows, Golden Snow shines).
+			ball.Color = world.Ball
+			ball.Material = world.BallMaterial or Enum.Material.SmoothPlastic
+			fx.world = true
+		elseif fx.world then
+			fx.world = nil
+			local classic = Config.Skins[1]
+			ball.Color, ball.Material = classic.Color, classic.Material
 		end
 	end
 	for ball in visuals do

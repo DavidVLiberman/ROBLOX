@@ -12,6 +12,7 @@ local Quests = require(script.Parent.Quests)
 local Badges = require(script.Parent.Badges)
 local Remotes = require(script.Parent.Remotes)
 local Event = require(script.Parent.Event)
+local WorldEvent = require(script.Parent.WorldEvent)
 
 local Gameplay = {}
 
@@ -34,6 +35,7 @@ local crushedBy: { [Player]: { [Prop]: number } } = {}
 local ballHidden: { [Player]: boolean } = {}
 local warned: { [Player]: { [any]: number } } = {}
 local gateWarned: { [Player]: number } = {}
+local stillFor: { [Player]: number } = {} -- Lava Snow: seconds standing still with snow
 local props: { Prop } = {}
 local sellPads: { { pos: Vector3, radius: number } } = {}
 
@@ -91,6 +93,7 @@ function Gameplay.rate(player: Player, data: any, zone: number): number
 	if holiday then
 		bonus *= holiday.SnowMult
 	end
+	bonus *= WorldEvent.mult("Snow") -- Double Snow, Lava Snow...
 	return bonus * Gameplay.friendMult(player) * Formulas.rollRate(
 		data.Levels.Power,
 		zone,
@@ -254,6 +257,7 @@ function Gameplay.sell(player: Player): boolean
 	lastSell[player] = now
 	local fullish = data.Snow >= Gameplay.capacity(data) * 0.5
 	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"), Buddies.bonus(data, "Coins"), data.Rebirths)
+	coins = math.floor(coins * WorldEvent.mult("Coins")) -- Rainbow Snow
 	data.Coins += coins
 	data.BestSell = math.max(data.BestSell, coins)
 	data.Snow = 0
@@ -300,12 +304,13 @@ local function smash(player: Player, data: any, prop: Prop)
 		reward *= 2
 	end
 	if Config.Living.Kinds[prop.model.Name] then
-		reward *= Config.Living.RewardMult -- they fight back, so they pay more
+		reward *= Config.Living.RewardMult * WorldEvent.mult("LivingReward") -- they fight back, so they pay more
 	end
-	reward *= Gameplay.friendMult(player)
+	local smashMult = WorldEvent.mult("Smash") -- Golden Snow
+	reward *= Gameplay.friendMult(player) * smashMult
 	-- One smash adds at most Config.SmashCap of a full ball, so chaining big props can't fill a
 	-- ball in a few bumps (docs/research-grind-pacing.md: the main reason 30M took 30 minutes).
-	reward = math.min(reward, Gameplay.capacity(data) * Config.SmashCap)
+	reward = math.min(reward, Gameplay.capacity(data) * Config.SmashCap * smashMult)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
 	trainBuddies(player, data, 1)
@@ -439,6 +444,26 @@ local function tick(dt: number)
 				end
 			end
 
+			-- Lava Snow: stand still in a zone and your ball melts (never below zero, never health).
+			local melt = WorldEvent.mods().Melt
+			if melt and zone >= 1 and data.Snow > 0 and player:GetAttribute("Fight") == nil then
+				if speed > Config.MinRollSpeed then
+					stillFor[player] = 0
+				else
+					stillFor[player] = (stillFor[player] or 0) + dt
+					if stillFor[player] > Config.World.MeltGrace then
+						data.Snow = math.max(0, data.Snow - math.max(1, data.Snow * melt) * dt)
+						Gameplay.markDirty(player)
+						if os.clock() - (gateWarned[player] or 0) > 6 then
+							gateWarned[player] = os.clock()
+							Gameplay.notify(player, "Your ball is melting! Keep rolling!", "warn")
+						end
+					end
+				end
+			else
+				stillFor[player] = nil
+			end
+
 			if data.Snow >= Gameplay.capacity(data) and hasPass(player, "AutoSell") then
 				Gameplay.sell(player)
 			end
@@ -552,6 +577,7 @@ function Gameplay.onLeave(player: Player)
 	protectedUntil[player] = nil
 	warned[player] = nil
 	gateWarned[player] = nil
+	stillFor[player] = nil
 	crushedBy[player] = nil
 	ballHidden[player] = nil
 end

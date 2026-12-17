@@ -14,6 +14,11 @@ for _, row in Config.Buddies do
 end
 assert(total == 100, "Buddy odds must total 100%")
 
+-- Set by Main to the running world event's luck multiplier (1 = normal odds).
+Buddies.luck = function(): number
+	return 1
+end
+
 local function earned(smashed: number): number
 	return math.max(0, 1 + math.floor((smashed - Config.FirstGlobe) / Config.GlobeInterval))
 end
@@ -150,10 +155,13 @@ function Buddies.hatch(player: Player, data: any): (boolean, string)
 	if b.Hatched >= earned(data.Smashed) then
 		return false, "Smash more props to earn a snow globe!"
 	end
-	local roll = rng:NextInteger(1, total)
-	for _, row in Config.Buddies do
-		roll -= row.Chance
-		if roll <= 0 then
+	-- 2x Luck world events multiply the Rare-and-up weights (Formulas.hatchWeights).
+	local luck = Buddies.luck()
+	local weights, sum = Formulas.hatchWeights(luck)
+	local roll = if luck == 1 then rng:NextInteger(1, total) else rng:NextNumber() * sum
+	for i, row in Config.Buddies do
+		roll -= weights[i]
+		if roll <= 0 or i == #Config.Buddies then
 			local id = row.Id
 			b.Hatched += 1
 			b.Owned[id] = (b.Owned[id] or 0) + 1

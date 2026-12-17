@@ -2326,16 +2326,38 @@ local function frame()
 	-- Holiday events
 	local live = Formulas.eventAt(now)
 	local soon = if live then nil else Formulas.upcomingEvent(now)
-	local ev = live or soon
+	-- World events (src/server/WorldEvent.luau): the same one in every server, at the top of each hour.
+	local worldId = ReplicatedStorage:GetAttribute("WorldEvent") or ""
+	local world = Config.WorldEvents[worldId]
+	local worldEnd = ReplicatedStorage:GetAttribute("WorldEventEnd") or 0
+	local nextRow = Config.WorldEvents[ReplicatedStorage:GetAttribute("WorldEventNext") or ""]
+	local nextAt = ReplicatedStorage:GetAttribute("WorldEventNextAt") or 0
+	if world and worldEnd <= now then
+		world = nil
+	end
+	if not world and nextRow and nextAt - now > Config.World.Teaser then
+		nextRow = nil
+	end
+	local ev = live or world or nextRow or soon
 	if eventPill.Visible ~= (ev ~= nil) then
 		eventPill.Visible = ev ~= nil
 		toastHolder.Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute(if ev then "YEvent" else "Y") or 92) -- keep toasts clear of the pill
 	end
 	if ev then
 		eventPill.BackgroundColor3 = ev.Color
-		local text = if live
-			then ev.Name .. " · " .. ev.SnowMult .. "x SNOW · " .. countdown(ev.End - now)
-			else ev.Name .. " starts in " .. countdown(ev.Start - now)
+		local text
+		if live then
+			text = ev.Name .. " · " .. ev.SnowMult .. "x SNOW · " .. countdown(ev.End - now)
+			if world then -- both at once: the holiday pill names the world event too
+				text = world.Name .. " + " .. text
+			end
+		elseif world then
+			text = world.Name .. " · " .. countdown(worldEnd - now)
+		elseif nextRow then
+			text = nextRow.Name .. " in " .. countdown(nextAt - now)
+		else
+			text = ev.Name .. " starts in " .. countdown(ev.Start - now)
+		end
 		if eventText.Text ~= text then
 			eventText.Text = text
 		end
@@ -2343,6 +2365,13 @@ local function frame()
 			eventSeen[ev.Id] = true
 			UI.banner(ev.Name .. ": " .. ev.SnowMult .. "x SNOW FOR EVERYONE!", ev.Color, 3)
 		end
+	end
+	local worldKey = if world then worldId .. (ReplicatedStorage:GetAttribute("WorldEventStart") or 0) else ""
+	if world and not eventSeen[worldKey] then
+		eventSeen[worldKey] = true
+		UI.banner(string.upper(world.Name) .. "!  " .. world.Desc, world.Color, 4)
+		UI.toast(world.Name .. ": " .. world.Desc .. " Ends in " .. countdown(worldEnd - now), "event", true)
+		Effects.sound("Blizzard")
 	end
 	local bEnd = ReplicatedStorage:GetAttribute("BlizzardEnd") or 0
 	local blizzard = bEnd > now

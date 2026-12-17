@@ -2,7 +2,7 @@ local fs=require("@lune/fs")
 local lua=require("@lune/luau")
 local r=require("@lune/roblox")
 r.implementMethod("Instance", "WaitForChild", function(self,name) return self:FindFirstChild(name) end)
-local s,shared={Remotes={Name="Remotes"},Event={Name="Event"}},{}
+local s,shared={Remotes={Name="Remotes"},Event={Name="Event"},WorldEvent={Name="WorldEvent"}},{}
 for _,name in {"Data","Shop","Social","Monetization","Main","Gameplay","Codes","Buddies","Quests","Badges"} do
     local path="src/server/"..name..(name=="Main" and ".server" or "")..".luau"
     if fs.isFile(path) then

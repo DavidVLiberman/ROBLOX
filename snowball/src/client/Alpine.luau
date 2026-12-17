@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(script.Parent.Effects)
 
 local Alpine = {}
@@ -22,7 +23,6 @@ local moods = {
 }
 -- Zones past the hand-tuned five take their mood from Config.Zones[i].Palette.
 do
-	local Config = require(ReplicatedStorage.Shared.Config)
 	local white = Color3.new(1, 1, 1)
 	for i = #moods + 1, #Config.Zones do
 		local p = Config.Zones[i].Palette
@@ -49,7 +49,7 @@ function Alpine.init()
 	local bloom = layer(Lighting, "BloomEffect")
 	local clouds = layer(workspace.Terrain, "Clouds")
 	clouds.Density = 0.26
-	local previous, reduced
+	local previous, previousWorld, reduced
 	task.spawn(function()
 		while true do
 			local character = Players.LocalPlayer.Character
@@ -63,11 +63,14 @@ function Alpine.init()
 				bloom.Enabled = not low
 				Lighting.GlobalShadows = not low
 			end
-			if mood ~= previous then
-				previous = mood
+			-- World events (Lava Snow, 2x Luck...) tint the whole screen while they run.
+			local world = Config.WorldEvents[ReplicatedStorage:GetAttribute("WorldEvent") or ""]
+			local worldTint = world and world.Tint
+			if mood ~= previous or worldTint ~= previousWorld then
+				previous, previousWorld = mood, worldTint
 				blend(Lighting, { ClockTime = mood.hour, Brightness = if mood.hour > 18 then 2.9 else 2.35 })
 				blend(atmosphere, { Color = mood.sky, Haze = mood.haze, Density = if blizzard then 0.39 else 0.31 })
-				blend(grade, { TintColor = mood.tint })
+				blend(grade, { TintColor = if worldTint then Color3.new(mood.tint.R * worldTint.R, mood.tint.G * worldTint.G, mood.tint.B * worldTint.B) else mood.tint })
 				blend(clouds, { Cover = mood.cover, Color = mood.sky })
 			end
 			task.wait(0.3)

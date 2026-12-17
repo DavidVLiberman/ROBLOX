@@ -296,6 +296,11 @@ Config.Living = {
 	HitGrace = 3.5, -- seconds before the same player can be hit again
 	BumpPush = 45, -- bouncing off one you can't smash yet
 	RewardMult = 1.5,
+	-- Later regions fight harder (same wind-up, so it stays dodgeable): attacks come more often
+	-- and a hit takes a little more snow. Index = Config.Zones[i].Region.
+	RegionEvery = { 1, 0.9, 0.8, 0.7 },
+	RegionLoss = { 0, 0.01, 0.015, 0.02 },
+	MinEvery = 2, -- seconds: never closer than this between attacks, events included
 	MinTutorial = 2, -- leave brand-new players alone until they've sold their first ball
 	SafeRadius = 20, -- studs around sell pads and spawns where nothing attacks you
 	StompDodgeWindow = 0.5, -- seconds after a yeti slam in which a jump still dodges it (lag)
@@ -457,6 +462,33 @@ Config.Events = {
 	{ Id = "NewYear", Name = "New Year Snow Party", Start = 1798740000, End = 1798848000, SnowMult = 2, Color = Color3.fromRGB(150, 95, 235) }, -- Dec 31 18:00 UTC to Jan 2 00:00 UTC
 }
 Config.EventTeaserHours = 48 -- show "starts in" this long before an event
+
+-- World events: the same event in every server worldwide, on the UTC clock. One starts at the top
+-- of every hour (xx:00 UTC) and runs Duration seconds; the event picked for hour h is
+-- Rotation[(h * Step) % #Rotation + 1], so all servers agree and none repeats back to back.
+-- Admins can also start one with /event (add "global" to start it in every server).
+-- Balance: events run 25% of the time; averaged over a day they add about 12% snow and 4% coins.
+Config.World = {
+	Cycle = 3600,
+	Duration = 900,
+	Step = 5, -- must share no factor with #Rotation
+	Teaser = 600, -- show "Lava Snow in 9:59" this long before the next one
+	MeltGrace = 2, -- Lava Snow: seconds you can stand still before your ball starts melting
+	Rotation = { "DoubleSnow", "LavaSnow", "LuckyGlobes", "RainbowSnow", "Uprising", "GoldenSnow" },
+}
+-- Snow = roll rate, Coins = sell value, Smash = snow from smashes (and the per-smash cap),
+-- Luck = Rare-and-up Buddy odds, LivingRate = how much more often snowmen attack,
+-- LivingReward = extra snow for smashing them, Melt = share of carried snow lost per second
+-- while you stand still. Ball/BallMaterial/Rainbow recolour Classic balls; Tint colours the screen. Every multiplier is 1 when left out.
+Config.WorldEvents = {
+	DoubleSnow = { Name = "Double Snow", Desc = "2x snow for everyone!", Color = Color3.fromRGB(90, 170, 255), Snow = 2 },
+	LavaSnow = { Name = "Lava Snow", Desc = "2.5x snow, but stand still and your ball melts!", Color = Color3.fromRGB(255, 105, 30), Snow = 2.5, Melt = 0.04, Ball = Color3.fromRGB(255, 120, 40), BallMaterial = Enum.Material.Neon, Tint = Color3.fromRGB(255, 205, 175) },
+	LuckyGlobes = { Name = "2x Luck", Desc = "Rare, Epic, Legendary and Mythic Buddies are 2x as likely!", Color = Color3.fromRGB(70, 200, 110), Luck = 2, Tint = Color3.fromRGB(215, 255, 220) },
+	RainbowSnow = { Name = "Rainbow Snow", Desc = "2x coins on every sell!", Color = Color3.fromRGB(200, 80, 230), Coins = 2, Rainbow = true },
+	Uprising = { Name = "Snowman Uprising", Desc = "Snowmen and yetis attack 2x as often, but pay 3x!", Color = Color3.fromRGB(215, 50, 60), LivingRate = 2, LivingReward = 3, Tint = Color3.fromRGB(255, 215, 215) },
+	GoldenSnow = { Name = "Golden Snow", Desc = "Smashing gives 2x snow!", Color = Color3.fromRGB(240, 185, 30), Smash = 2, Ball = Color3.fromRGB(255, 215, 90), BallMaterial = Enum.Material.Foil, Tint = Color3.fromRGB(255, 240, 200) },
+	MegaLuck = { Name = "3x Luck", Desc = "Rare Buddies are 3x as likely! (admin only)", Color = Color3.fromRGB(40, 210, 160), Luck = 3, Tint = Color3.fromRGB(205, 255, 235) },
+}
 
 -- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.
 -- Each claim pays QuestReward x ball capacity in coins, rounded down.

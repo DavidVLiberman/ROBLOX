@@ -14,6 +14,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Data = require(script.Parent.Data)
 local Gameplay = require(script.Parent.Gameplay)
 local Remotes = require(script.Parent.Remotes)
+local WorldEvent = require(script.Parent.WorldEvent)
 
 local Living = {}
 local L = Config.Living
@@ -64,7 +65,7 @@ local function hit(player: Player, kind: any, prop: any, from: Vector3)
 		return
 	end
 	graceUntil[player] = os.clock() + L.HitGrace
-	local loss = Formulas.livingLoss(kind, data.Snow)
+	local loss = Formulas.livingLoss(kind, data.Snow, Formulas.zoneAt(prop.pos.Z))
 	if loss > 0 then
 		data.Snow -= loss
 		Gameplay.refreshBall(player)
@@ -91,7 +92,8 @@ local function attack(prop: any, kind: any, target: Player, now: number)
 	local landAt = if kind.Attack == "stomp" then prop.pos else ground
 	local flight = if kind.Attack == "stomp" then 0 else Formulas.livingFlight((ground - prop.pos).Magnitude)
 	local total = kind.WindUp + flight
-	nextAttack[prop] = now + total + kind.Every
+	-- Later regions and a Snowman Uprising attack more often; the wind-up never shrinks.
+	nextAttack[prop] = now + total + Formulas.livingEvery(kind, Formulas.zoneAt(prop.pos.Z), WorldEvent.mult("LivingRate"))
 	Remotes.Effect:FireAllClients("livingAttack", target, prop.model, landAt, {
 		attack = kind.Attack,
 		windUp = kind.WindUp,

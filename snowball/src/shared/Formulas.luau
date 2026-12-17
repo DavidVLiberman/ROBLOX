@@ -231,8 +231,57 @@ function Formulas.livingCatches(kind: any, dx: number, dz: number, grounded: boo
 	return dx * dx + dz * dz <= reach * reach
 end
 
-function Formulas.livingLoss(kind: any, snow: number): number
-	return math.floor(math.max(0, snow) * kind.SnowLoss)
+function Formulas.livingLoss(kind: any, snow: number, zone: number?): number
+	return math.floor(math.max(0, snow) * Formulas.livingLossShare(kind, zone))
+end
+
+local function regionOf(zone: number?): number
+	local z = zone and Config.Zones[zone]
+	return if z then z.Region or 1 else 1
+end
+
+-- Share of carried snow one hit takes: the kind's own, plus a little in later regions.
+function Formulas.livingLossShare(kind: any, zone: number?): number
+	return kind.SnowLoss + (Config.Living.RegionLoss[regionOf(zone)] or 0)
+end
+
+-- Seconds a living prop waits between attacks, after its region and any world event (rate).
+function Formulas.livingEvery(kind: any, zone: number?, rate: number?): number
+	local L = Config.Living
+	return math.max(L.MinEvery, kind.Every * (L.RegionEvery[regionOf(zone)] or 1) / (rate or 1))
+end
+
+-- World events ---------------------------------------------------------------------------
+-- The scheduled world event at unix time t: (id, start, finish), or nil between events.
+function Formulas.worldEventAt(t: number): (string?, number, number)
+	local W = Config.World
+	local hour = math.floor(t / W.Cycle)
+	local start = hour * W.Cycle
+	if t - start >= W.Duration then
+		return nil, start, start
+	end
+	return W.Rotation[(hour * W.Step) % #W.Rotation + 1], start, start + W.Duration
+end
+
+-- The next scheduled world event after t: (id, start).
+function Formulas.nextWorldEvent(t: number): (string, number)
+	local W = Config.World
+	local hour = math.floor(t / W.Cycle) + 1
+	return W.Rotation[(hour * W.Step) % #W.Rotation + 1], hour * W.Cycle
+end
+
+-- Hatch weights under a luck multiplier: Rare and up are multiplied, Common/Uncommon stay.
+function Formulas.hatchWeights(luck: number?): ({ number }, number)
+	local weights, sum = {}, 0
+	for i, row in Config.Buddies do
+		local w = row.Chance
+		if row.Rarity ~= "Common" and row.Rarity ~= "Uncommon" then
+			w *= luck or 1
+		end
+		weights[i] = w
+		sum += w
+	end
+	return weights, sum
 end
 
 return Formulas

@@ -232,7 +232,8 @@ function Buddies.init(ui)
 		refs.team.Text = "Index "..count.."/"..#Config.Buddies.."   Team "..#b.Equipped.."/"..Config.BuddySlots
 		refs.income.Text = "Snow +"..b.Snow.."%   Coins +"..b.Coins.."%"
 		refs.bonus.Text = "Power +"..b.Battle.."%   Speed +"..b.Speed
-		refs.hatch.Text = if b.Ready > 0 then "Hatch globe  x"..b.Ready else "Globe in "..b.Remaining..(if b.Remaining==1 then " smash" else " smashes")
+		local luckRow = Config.WorldEvents[game:GetService("ReplicatedStorage"):GetAttribute("WorldEvent") or ""]
+		refs.hatch.Text = if b.Ready > 0 and luckRow and luckRow.Luck then "Hatch x"..b.Ready.." · "..luckRow.Luck.."x luck" elseif b.Ready > 0 then "Hatch globe  x"..b.Ready else "Globe in "..b.Remaining..(if b.Remaining==1 then " smash" else " smashes")
 		ui.color(refs.hatch,if b.Ready > 0 then C.buy else C.nav)
 	end
 end

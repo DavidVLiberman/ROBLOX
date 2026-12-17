@@ -22,6 +22,7 @@ local Buddies = require(script.Parent.Buddies)
 local Monetization = require(script.Parent.Monetization)
 local Event = require(script.Parent.Event)
 local FightEvent = require(script.Parent.FightEvent)
+local WorldEvent = require(script.Parent.WorldEvent)
 
 local Admin = {}
 
@@ -304,6 +305,31 @@ command("fight", "/fight", "open a server-wide Snowball Fight now", function(_c)
 	end
 	return "A Snowball Fight is already running"
 end)
+
+command("event", "/event lava 15 global", "start a world event for N minutes (global = every server). /event list, /event stop", function(c)
+	local what = string.lower(c.args[1] or "list")
+	local global = table.find(c.args, "global") ~= nil or table.find(c.args, "all") ~= nil
+	if what == "list" then
+		local names = {}
+		for id, row in Config.WorldEvents do
+			table.insert(names, string.lower(id) .. " (" .. row.Name .. ")")
+		end
+		table.sort(names)
+		return "Events: " .. table.concat(names, ", ")
+	end
+	if what == "stop" or what == "off" then
+		WorldEvent.start("", 0, global)
+		return "World event stopped" .. (if global then " in every server" else "")
+	end
+	local id = WorldEvent.find(what)
+	if not id then
+		return "No event called " .. what .. ". Try /event list"
+	end
+	local minutes = math.clamp(tonumber(c.args[2]) or Config.World.Duration / 60, 1, 120)
+	WorldEvent.start(id, minutes * 60, global)
+	return Config.WorldEvents[id].Name .. " for " .. minutes .. " min" .. (if global then " in every server!" else "!")
+end)
+commands.event.moveOnly = true -- server-wide: doesn't give the admin anything personally
 
 command("speed", "/speed 60", "walk speed until you respawn (no number = normal)", function(c)
 	local _, _, hum = Gameplay.character(c.player)

@@ -28,6 +28,7 @@ local function fixture(rolls, saved)
 		Remotes = { Action = {}, Effect = { FireAllClients = function() end } },
 		Data = { get = function(who) if who == p then return d end end },
 		Event = { active = function() return false end, add = function() end },
+		WorldEvent = { mult = function() return 1 end, mods = function() return {} end },
 		Quests = { add = function() return false end }, Codes = {},
 		Badges = { award = function() end, onLeave = function() end },
 	}

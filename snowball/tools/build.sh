@@ -23,6 +23,7 @@ $LUNE run tools/test/events.luau
 $LUNE run tools/test/combat.luau
 $LUNE run tools/test/fights.luau
 $LUNE run tools/test/living.luau
+$LUNE run tools/test/worldevents.luau # hourly world events, luck odds, harder later snowmen
 $LUNE run tools/test/zones.luau # all 20 zones: gates, pads, props per tier, bosses, part budget
 $LUNE run tools/test/admin.luau
 $LUNE run tools/test/hud.luau # phone HUD sizes; pictures: python3 tools/hud/coverage.py
