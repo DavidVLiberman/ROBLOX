@@ -14,12 +14,20 @@ Config.BaseRollRate = 2 -- snow per second while moving, before multipliers
 Config.MinRollSpeed = 3 -- studs/sec of horizontal movement needed to gather snow
 Config.TickRate = 0.2 -- seconds between server gameplay ticks
 
--- Upgrades: cost(level) = base * growth^level -----------------------------------
+-- Upgrades: cost(level) = BaseCost x Growth^level, then each Steeper step's Growth from its From
+-- level on (Formulas.upgradeCost); the first levels cost what they always did. Bigger Ball and
+-- Roll Power are also capped per zone: you can buy up to UpgradeCap.Base + UpgradeCap.PerZone x
+-- (highest zone unlocked). Levels a save already has above its cap are kept (never clamped); only
+-- buying more waits for the next zone. Tuned by tools/test/pacing.luau against the targets in
+-- docs/research-grind-pacing.md (made grindier at the owner's request).
 Config.Upgrades = {
-	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 60 },
-	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 60 },
+	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 84,
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
+	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 84,
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
 	Speed = { Name = "Fast Boots", Icon = "👟", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
 }
+Config.UpgradeCap = { Base = 4, PerZone = 4, Upgrades = { Capacity = true, Power = true } }
 Config.UpgradeOrder = { "Capacity", "Power", "Speed" }
 Config.BaseCapacity = 40
 Config.CapacityGrowth = 1.55
@@ -40,13 +48,175 @@ Config.FirstTargets = {
 Config.ZoneLength = 240
 Config.ZoneWidth = 220
 Config.Zones = {
-	{ Name = "Snowy Meadow", Mult = 1, Cost = 0, Color = Color3.fromRGB(240, 248, 255), PvP = false },
-	{ Name = "Pine Forest", Mult = 5, Cost = 500, Color = Color3.fromRGB(120, 200, 140), PvP = false },
-	{ Name = "Frozen Lake", Mult = 25, Cost = 8000, Color = Color3.fromRGB(120, 190, 255), PvP = false },
-	{ Name = "Glacier Peaks", Mult = 120, Cost = 120000, Color = Color3.fromRGB(150, 230, 255), PvP = true },
-	{ Name = "Blizzard Summit", Mult = 600, Cost = 2500000, Color = Color3.fromRGB(200, 160, 255), PvP = true },
+	{
+		Name = "Snowy Meadow", Mult = 1, Cost = 0, Color = Color3.fromRGB(240, 248, 255), PvP = false,
+		Region = 1, Theme = "meadow", Tagline = "Where every snowball starts!",
+		Landmark = "Village sign and the big tree", Gimmick = "Tutorial meadow",
+		Boss = { Name = "Snowman", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(242, 247, 255), Accent = Color3.fromRGB(255, 216, 107), Fog = Color3.fromRGB(221, 235, 255), Sky = Color3.fromRGB(210, 239, 255), Hour = 14.3, Material = "Snow" },
+		PropTiers = { { Name = "Fence", Req = 5 }, { Name = "Present", Req = 8 }, { Name = "Bush", Req = 10 }, { Name = "Bench", Req = 14 }, { Name = "Snowman", Req = 18 }, { Name = "Sled", Req = 24 }, { Name = "Lamp Post", Req = 32 } },
+	},
+	{
+		Name = "Pine Forest", Mult = 5, Cost = 500, Color = Color3.fromRGB(120, 200, 140), PvP = false,
+		Region = 1, Theme = "forest", Tagline = "Big trees, bigger snowballs",
+		Landmark = "Lumber mill with a waterwheel", Gimmick = "Pinecones drop as bonus pickups",
+		Boss = { Name = "Big Snowman", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(232, 242, 250), Accent = Color3.fromRGB(46, 125, 79), Fog = Color3.fromRGB(207, 227, 214), Sky = Color3.fromRGB(209, 249, 229), Hour = 16.7, Material = "Snow" },
+		PropTiers = { { Name = "Small Pine", Req = 100 }, { Name = "Campfire", Req = 150 }, { Name = "Log Pile", Req = 250 }, { Name = "Pine Tree", Req = 450 }, { Name = "Big Snowman", Req = 800 }, { Name = "Giant Pine", Req = 1300 }, { Name = "Cabin", Req = 2500 } },
+	},
+	{
+		Name = "Frozen Lake", Mult = 25, Cost = 8000, Color = Color3.fromRGB(120, 190, 255), PvP = false,
+		Region = 1, Theme = "lake", Tagline = "Slide across the ice!",
+		Landmark = "Lighthouse on an ice island", Gimmick = "Ice patches: slide and roll faster",
+		Boss = { Name = "Ice-fisher Snowman", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(226, 238, 252), Accent = Color3.fromRGB(91, 184, 255), Fog = Color3.fromRGB(201, 228, 255), Sky = Color3.fromRGB(174, 227, 255), Hour = 12.6, Material = "Ice" },
+		PropTiers = { { Name = "Rowboat", Req = 3000 }, { Name = "Ice Blocks", Req = 6000 }, { Name = "Fishing Hut", Req = 9000 }, { Name = "Frozen Pine", Req = 16_000 }, { Name = "Lighthouse", Req = 30_000 }, { Name = "Snow Fort", Req = 55_000 }, { Name = "Lake House", Req = 85_000 } },
+	},
+	{
+		Name = "Glacier Peaks", Mult = 40, Cost = 5_200_000, Color = Color3.fromRGB(150, 230, 255), PvP = true,
+		Region = 1, Theme = "glacier", Tagline = "Crystals, igloos and avalanches",
+		Landmark = "Crashed plane on a ridge", Gimmick = "Cracks that open into bonus caves",
+		Boss = { Name = "Frozen Yeti", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(205, 230, 250), Accent = Color3.fromRGB(127, 224, 255), Fog = Color3.fromRGB(181, 216, 240), Sky = Color3.fromRGB(241, 183, 228), Hour = 17.3, Material = "Glacier" },
+		PropTiers = { { Name = "Ice Spike", Req = 100_000 }, { Name = "Crystal Cluster", Req = 250_000 }, { Name = "Research Tent", Req = 450_000 }, { Name = "Igloo", Req = 800_000 }, { Name = "Snowcat", Req = 1_500_000 }, { Name = "Crashed Plane", Req = 4_000_000 } },
+	},
+	{
+		Name = "Blizzard Summit", Mult = 73, Cost = 16_000_000, Color = Color3.fromRGB(200, 160, 255), PvP = true,
+		Region = 1, Theme = "summit", Tagline = "The top of Frostvale",
+		Landmark = "Summit observatory", Gimmick = "Whiteout gusts push the ball",
+		Boss = { Name = "Yeti Chief", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(236, 236, 252), Accent = Color3.fromRGB(183, 156, 255), Fog = Color3.fromRGB(217, 212, 245), Sky = Color3.fromRGB(141, 160, 255), Hour = 18.5, Material = "Snow" },
+		PropTiers = { { Name = "Ski Lift Tower", Req = 6_000_000 }, { Name = "Summit Pine", Req = 12_000_000 }, { Name = "Ski Lodge", Req = 25_000_000 }, { Name = "Radio Tower", Req = 50_000_000 }, { Name = "Frozen Yeti", Req = 120_000_000 }, { Name = "Observatory", Req = 300_000_000 } },
+	},
+	{
+		Name = "Icicle Caverns", Mult = 190, Cost = 82_000_000, Color = Color3.fromRGB(63, 224, 208), PvP = false, Rebirths = 1,
+		Region = 2, Theme = "caverns", Tagline = "Mind the icicles!",
+		Landmark = "Giant hanging icicle chandelier", Gimmick = "Glowing ore gives snow bursts",
+		Boss = { Name = "Cave Troll Snowman", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(159, 199, 232), Accent = Color3.fromRGB(63, 224, 208), Fog = Color3.fromRGB(28, 46, 74), Sky = Color3.fromRGB(42, 68, 102), Hour = 20.5, Material = "Glacier" },
+		PropTiers = { { Name = "Icicle", Req = 600_000 }, { Name = "Stalagmite", Req = 1_000_000 }, { Name = "Glowing Ore", Req = 1_500_000 }, { Name = "Frozen Mine Cart", Req = 3_000_000 }, { Name = "Cave Troll Snowman", Req = 4_000_000 }, { Name = "Icicle Chandelier", Req = 6_000_000 } },
+	},
+	{
+		Name = "Aurora Tundra", Mult = 500, Cost = 670_000_000, Color = Color3.fromRGB(88, 245, 160), PvP = false, Rebirths = 1,
+		Region = 2, Theme = "aurora", Tagline = "Roll under the northern lights",
+		Landmark = "Ancient stone ring under the aurora", Gimmick = "Aurora pulses: x2 snow for 60 s",
+		Boss = { Name = "Aurora Wisp", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(221, 233, 245), Accent = Color3.fromRGB(88, 245, 160), Fog = Color3.fromRGB(42, 51, 96), Sky = Color3.fromRGB(58, 74, 144), Hour = 21.5, Material = "Snow" },
+		PropTiers = { { Name = "Sled Cache", Req = 4_000_000 }, { Name = "Snow Lantern", Req = 6_000_000 }, { Name = "Standing Stone", Req = 10_000_000 }, { Name = "Aurora Totem", Req = 15_000_000 }, { Name = "Aurora Wisp", Req = 25_000_000 }, { Name = "Stone Ring", Req = 40_000_000 } },
+	},
+	{
+		Name = "Frostfang Fjord", Mult = 1300, Cost = 5_500_000_000, Color = Color3.fromRGB(43, 93, 140), PvP = false, Rebirths = 1,
+		Region = 2, Theme = "fjord", Tagline = "Cliffs with teeth",
+		Landmark = "Longhouse on stilts between toothy cliffs", Gimmick = "Rolling waves of drift snow",
+		Boss = { Name = "Walrus Warden", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(214, 228, 238), Accent = Color3.fromRGB(43, 93, 140), Fog = Color3.fromRGB(168, 192, 214), Sky = Color3.fromRGB(159, 184, 216), Hour = 16.0, Material = "Slate" },
+		PropTiers = { { Name = "Barrel Stack", Req = 20_000_000 }, { Name = "Fish Rack", Req = 30_000_000 }, { Name = "Longboat", Req = 60_000_000 }, { Name = "Fang Rock", Req = 80_000_000 }, { Name = "Walrus Warden", Req = 150_000_000 }, { Name = "Longhouse", Req = 250_000_000 } },
+	},
+	{
+		Name = "Mammoth Valley", Mult = 3400, Cost = 45_000_000_000, Color = Color3.fromRGB(160, 106, 59), PvP = true, Rebirths = 2,
+		Region = 2, Theme = "mammoth", Tagline = "Home of the woolly giants",
+		Landmark = "Giant frozen mammoth in a glacier wall", Gimmick = "Herd stampede event",
+		Boss = { Name = "Woolly Mammoth", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(238, 231, 218), Accent = Color3.fromRGB(160, 106, 59), Fog = Color3.fromRGB(230, 220, 203), Sky = Color3.fromRGB(242, 216, 184), Hour = 15.5, Material = "Snow" },
+		PropTiers = { { Name = "Tusk", Req = 120_000_000 }, { Name = "Hide Tent", Req = 200_000_000 }, { Name = "Bone Pile", Req = 300_000_000 }, { Name = "Totem Pole", Req = 500_000_000 }, { Name = "Woolly Mammoth", Req = 800_000_000 }, { Name = "Frozen Mammoth", Req = 1_200_000_000 } },
+	},
+	{
+		Name = "Yeti Hollow", Mult = 8700, Cost = 360_000_000_000, Color = Color3.fromRGB(123, 198, 255), PvP = true, Rebirths = 2,
+		Region = 2, Theme = "yeti", Tagline = "Bow to the Yeti Elder",
+		Landmark = "Yeti treehouse village", Gimmick = "Drum beat = x2 smash window",
+		Boss = { Name = "Yeti Elder", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(229, 238, 247), Accent = Color3.fromRGB(123, 198, 255), Fog = Color3.fromRGB(198, 217, 234), Sky = Color3.fromRGB(190, 214, 240), Hour = 17.0, Material = "Snow" },
+		PropTiers = { { Name = "Snow Drum", Req = 800_000_000 }, { Name = "Yeti Footprint", Req = 1_200_000_000 }, { Name = "Yeti Hut", Req = 2_000_000_000 }, { Name = "Treehouse", Req = 3_000_000_000 }, { Name = "Yeti Elder", Req = 5_000_000_000 }, { Name = "Yeti Lodge", Req = 8_000_000_000 } },
+	},
+	{
+		Name = "Prism Glacier", Mult = 23_000, Cost = 4_500_000_000_000, Color = Color3.fromRGB(255, 122, 217), PvP = false, Rebirths = 3,
+		Region = 3, Theme = "prism", Tagline = "Rainbows frozen in ice",
+		Landmark = "Giant crystal prism splitting light into rainbows", Gimmick = "Rainbow beams: more snow inside",
+		Boss = { Name = "Crystal Golem", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(240, 248, 255), Accent = Color3.fromRGB(255, 122, 217), Fog = Color3.fromRGB(230, 240, 255), Sky = Color3.fromRGB(200, 232, 255), Hour = 13.0, Material = "Glacier" },
+		PropTiers = { { Name = "Prism Shard", Req = 4_000_000_000 }, { Name = "Light Pylon", Req = 6_000_000_000 }, { Name = "Rainbow Crystal", Req = 12_000_000_000 }, { Name = "Prism Arch", Req = 15_000_000_000 }, { Name = "Crystal Golem", Req = 30_000_000_000 }, { Name = "Great Prism", Req = 40_000_000_000 } },
+	},
+	{
+		Name = "Sugarfrost Hills", Mult = 59_000, Cost = 37_000_000_000_000, Color = Color3.fromRGB(255, 90, 122), PvP = false, Rebirths = 3,
+		Region = 3, Theme = "candy", Tagline = "Sweet snow, sticky gains",
+		Landmark = "Gingerbread windmill", Gimmick = "Frosting slows, peppermint boosts",
+		Boss = { Name = "Gingerbread Brute", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(255, 242, 247), Accent = Color3.fromRGB(255, 90, 122), Fog = Color3.fromRGB(255, 227, 238), Sky = Color3.fromRGB(255, 200, 222), Hour = 15.0, Material = "Snow" },
+		PropTiers = { { Name = "Gumdrop", Req = 25_000_000_000 }, { Name = "Candy Cane", Req = 40_000_000_000 }, { Name = "Gumdrop Tree", Req = 60_000_000_000 }, { Name = "Cookie House", Req = 100_000_000_000 }, { Name = "Gingerbread Brute", Req = 150_000_000_000 }, { Name = "Gingerbread Windmill", Req = 250_000_000_000 } },
+	},
+	{
+		Name = "Snowglobe Workshop", Mult = 150_000, Cost = 300_000_000_000_000, Color = Color3.fromRGB(217, 75, 59), PvP = false, Rebirths = 4,
+		Region = 3, Theme = "workshop", Tagline = "Every toy is a target",
+		Landmark = "Giant snowglobe factory with conveyor belts", Gimmick = "Conveyors carry your ball",
+		Boss = { Name = "Clockwork Snowman", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(247, 243, 232), Accent = Color3.fromRGB(217, 75, 59), Fog = Color3.fromRGB(242, 232, 213), Sky = Color3.fromRGB(245, 217, 184), Hour = 17.0, Material = "WoodPlanks" },
+		PropTiers = { { Name = "Toy Crate", Req = 150_000_000_000 }, { Name = "Gear", Req = 250_000_000_000 }, { Name = "Nutcracker", Req = 400_000_000_000 }, { Name = "Toy Train", Req = 600_000_000_000 }, { Name = "Clockwork Snowman", Req = 1_000_000_000_000 }, { Name = "Snowglobe", Req = 1_500_000_000_000 } },
+	},
+	{
+		Name = "Iceberg Bay", Mult = 400_000, Cost = 2.5e15, Color = Color3.fromRGB(30, 111, 184), PvP = true, Rebirths = 4,
+		Region = 3, Theme = "bay", Tagline = "Treasure under the ice",
+		Landmark = "Frozen pirate galleon locked in an iceberg", Gimmick = "Ice floes drift and bob",
+		Boss = { Name = "Penguin Captain", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(216, 238, 248), Accent = Color3.fromRGB(30, 111, 184), Fog = Color3.fromRGB(156, 199, 227), Sky = Color3.fromRGB(140, 192, 232), Hour = 14.0, Material = "Ice" },
+		PropTiers = { { Name = "Anchor", Req = 800_000_000_000 }, { Name = "Cannon", Req = 1_200_000_000_000 }, { Name = "Treasure Chest", Req = 2_000_000_000_000 }, { Name = "Ship Mast", Req = 3_000_000_000_000 }, { Name = "Penguin Captain", Req = 5_000_000_000_000 }, { Name = "Frozen Galleon", Req = 8_000_000_000_000 } },
+	},
+	{
+		Name = "Steamvent Springs", Mult = 1_000_000, Cost = 2e16, Color = Color3.fromRGB(255, 155, 90), PvP = true, Rebirths = 5,
+		Region = 3, Theme = "springs", Tagline = "Hot springs, cool gains",
+		Landmark = "Terraced hot-spring pools with geysers", Gimmick = "Geysers launch the ball",
+		Boss = { Name = "Steam Golem", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(232, 238, 240), Accent = Color3.fromRGB(255, 155, 90), Fog = Color3.fromRGB(207, 216, 220), Sky = Color3.fromRGB(224, 208, 200), Hour = 18.0, Material = "Slate" },
+		PropTiers = { { Name = "Stone Lantern", Req = 5_000_000_000_000 }, { Name = "Bamboo Bath", Req = 8_000_000_000_000 }, { Name = "Steam Vent", Req = 12_000_000_000_000 }, { Name = "Pagoda", Req = 20_000_000_000_000 }, { Name = "Steam Golem", Req = 30_000_000_000_000 }, { Name = "Geyser Terrace", Req = 50_000_000_000_000 } },
+	},
+	{
+		Name = "Starfall Snowfield", Mult = 2_700_000, Cost = 2.5e17, Color = Color3.fromRGB(255, 230, 128), PvP = false, Rebirths = 6,
+		Region = 4, Theme = "starfall", Tagline = "Walk where the stars fell",
+		Landmark = "Fallen star crater that glows", Gimmick = "Collect falling stars",
+		Boss = { Name = "Star Sentinel", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(30, 36, 80), Accent = Color3.fromRGB(255, 230, 128), Fog = Color3.fromRGB(14, 18, 48), Sky = Color3.fromRGB(26, 32, 96), Hour = 23.0, Material = "Snow" },
+		PropTiers = { { Name = "Star Shard", Req = 30_000_000_000_000 }, { Name = "Telescope Rig", Req = 40_000_000_000_000 }, { Name = "Meteor Rock", Req = 60_000_000_000_000 }, { Name = "Star Crater", Req = 120_000_000_000_000 }, { Name = "Star Sentinel", Req = 150_000_000_000_000 }, { Name = "Fallen Star", Req = 300_000_000_000_000 } },
+	},
+	{
+		Name = "Skydrift Floes", Mult = 7_000_000, Cost = 2e18, Color = Color3.fromRGB(142, 201, 255), PvP = false, Rebirths = 6,
+		Region = 4, Theme = "sky", Tagline = "Above the clouds",
+		Landmark = "Floating ice islands linked by rope bridges", Gimmick = "Jump pads between islands",
+		Boss = { Name = "Storm Owl", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(245, 250, 255), Accent = Color3.fromRGB(142, 201, 255), Fog = Color3.fromRGB(255, 255, 255), Sky = Color3.fromRGB(221, 240, 255), Hour = 12.0, Material = "Snow" },
+		PropTiers = { { Name = "Cloud Puff", Req = 150_000_000_000_000 }, { Name = "Balloon Sled", Req = 250_000_000_000_000 }, { Name = "Rope Bridge", Req = 400_000_000_000_000 }, { Name = "Sky Lantern", Req = 600_000_000_000_000 }, { Name = "Storm Owl", Req = 1e15 }, { Name = "Floating Isle", Req = 1.5e15 } },
+	},
+	{
+		Name = "Frozen Citadel", Mult = 18_000_000, Cost = 1.7e19, Color = Color3.fromRGB(91, 107, 214), PvP = false, Rebirths = 7,
+		Region = 4, Theme = "citadel", Tagline = "Storm the ice palace",
+		Landmark = "Ice palace with a throne hall", Gimmick = "Ice-mirror maze",
+		Boss = { Name = "Frost Knight", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(207, 216, 234), Accent = Color3.fromRGB(91, 107, 214), Fog = Color3.fromRGB(139, 147, 184), Sky = Color3.fromRGB(160, 168, 216), Hour = 19.0, Material = "Glacier" },
+		PropTiers = { { Name = "Banner", Req = 1e15 }, { Name = "Ice Knight", Req = 1.5e15 }, { Name = "Chandelier", Req = 2.5e15 }, { Name = "Ice Throne", Req = 4e15 }, { Name = "Frost Knight", Req = 6e15 }, { Name = "Citadel Tower", Req = 1e16 } },
+	},
+	{
+		Name = "Comet Crater", Mult = 47_000_000, Cost = 1.4e20, Color = Color3.fromRGB(180, 108, 255), PvP = true, Rebirths = 7,
+		Region = 4, Theme = "comet", Tagline = "A comet came to stay",
+		Landmark = "A comet half-buried in purple ice", Gimmick = "Low gravity: big jumps",
+		Boss = { Name = "Comet Wisp", Attack = "throw" },
+		Palette = { Ground = Color3.fromRGB(45, 33, 66), Accent = Color3.fromRGB(180, 108, 255), Fog = Color3.fromRGB(20, 14, 36), Sky = Color3.fromRGB(42, 26, 80), Hour = 0.5, Material = "Glacier" },
+		PropTiers = { { Name = "Void Crystal", Req = 5e15 }, { Name = "Alien Geode", Req = 8e15 }, { Name = "Comet Shard", Req = 1.2e16 }, { Name = "Crater Rock", Req = 2e16 }, { Name = "Comet Wisp", Req = 3e16 }, { Name = "The Comet", Req = 6e16 } },
+	},
+	{
+		Name = "Heart of Winter", Mult = 120_000_000, Cost = 1.1e21, Color = Color3.fromRGB(155, 231, 255), PvP = true, Rebirths = 8,
+		Region = 4, Theme = "heart", Tagline = "The heart of all winter",
+		Landmark = "A giant beating ice heart on a pedestal of snowflakes", Gimmick = "Blizzard cycles: x3 storms",
+		Boss = { Name = "Winter Titan", Attack = "stomp" },
+		Palette = { Ground = Color3.fromRGB(255, 255, 255), Accent = Color3.fromRGB(155, 231, 255), Fog = Color3.fromRGB(234, 246, 255), Sky = Color3.fromRGB(214, 242, 255), Hour = 17.8, Material = "Snow" },
+		PropTiers = { { Name = "Heart Crystal", Req = 3e16 }, { Name = "Snowflake Pedestal", Req = 5e16 }, { Name = "Crown Spire", Req = 8e16 }, { Name = "Frost Heart", Req = 1.2e17 }, { Name = "Winter Titan", Req = 2e17 }, { Name = "Heart of Winter", Req = 3e17 } },
+	},
 }
-Config.ZonesKeptOnRebirth = 2
+-- Regions group the zones (docs/research-grind-pacing.md section 5); each opens behind a rebirth
+-- (Config.Zones[i].Rebirths). Rebirths keep every zone.
+Config.Regions = {
+	{ Name = "Frostvale", First = 1, Last = 5 },
+	{ Name = "The Northern Wilds", First = 6, Last = 10 },
+	{ Name = "The Crystal Reaches", First = 11, Last = 15 },
+	{ Name = "The Sky Frontier", First = 16, Last = 20 },
+}
 
 -- Avalanche (PvP) rules, only inside zones with PvP = true -------------------
 Config.PvP = {
@@ -70,14 +240,18 @@ Config.Friends = {
 }
 
 -- Rebirth ----------------------------------------------------------------
-Config.Rebirth = { BaseCost = 30000000, Growth = 6, MultPerRebirth = 0.5 }
+-- Rebirth N costs Costs[N] (about the price of the zone it opens), then each one after the list
+-- costs Growth x the last. Multiplier 1 + MultPerRebirth x rebirths on snow AND coins. A rebirth
+-- keeps every zone and Fast Boots; coins, snow, Bigger Ball and Roll Power reset.
+Config.Rebirth = { Costs = { 72_000_000, 39_000_000_000, 3_900_000_000_000, 260_000_000_000_000, 1.8e16, 2.2e17, 1.5e19, 9.6e20 }, Growth = 40, MultPerRebirth = 0.5 }
 
 -- Snowball visuals --------------------------------------------------------------
 Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160 }
 
 -- Props: respawn time after being smashed -------------------------------
 Config.PropRespawn = 25
-Config.PropRewardFraction = 0.5 -- reward = requirement * this * multipliers
+Config.PropRewardFraction = 0.5 -- reward = requirement * this * multipliers...
+Config.SmashCap = 0.15 -- ...but one smash adds at most this share of a full ball
 
 -- Admin chat commands (src/server/Admin.luau): the game's owner always has them, and so does
 -- everyone in a Studio playtest. Add other UserIds here to give them admin too.
@@ -96,6 +270,25 @@ Config.Living = {
 		Snowman = { Attack = "throw", Range = 32, Every = 5, WindUp = 1.0, Splash = 5, SnowLoss = 0.05, Push = 38 },
 		["Big Snowman"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
 		["Frozen Yeti"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		-- Zone mini-bosses (Config.Zones[i].Boss) for the map to place: Big Snowman's throw or the
+		-- Yeti's stomp, with their own look. Any prop model with one of these names fights back.
+		["Ice-fisher Snowman"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Yeti Chief"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Cave Troll Snowman"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Aurora Wisp"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Walrus Warden"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Woolly Mammoth"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Yeti Elder"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Crystal Golem"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Gingerbread Brute"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Clockwork Snowman"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Penguin Captain"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Steam Golem"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Star Sentinel"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Storm Owl"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Frost Knight"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		["Comet Wisp"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
+		["Winter Titan"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
 	},
 	ThrowSpeed = 45, -- studs/second: flight time = distance / speed
 	MinFlight = 0.45,
@@ -235,6 +428,21 @@ Config.Badges = {
 	Zone3 = 0, -- unlocked Frozen Lake
 	Zone4 = 0, -- unlocked Glacier Peaks
 	Zone5 = 0, -- unlocked Blizzard Summit
+	Zone6 = 0, -- unlocked Icicle Caverns
+	Zone7 = 0, -- unlocked Aurora Tundra
+	Zone8 = 0, -- unlocked Frostfang Fjord
+	Zone9 = 0, -- unlocked Mammoth Valley
+	Zone10 = 0, -- unlocked Yeti Hollow
+	Zone11 = 0, -- unlocked Prism Glacier
+	Zone12 = 0, -- unlocked Sugarfrost Hills
+	Zone13 = 0, -- unlocked Snowglobe Workshop
+	Zone14 = 0, -- unlocked Iceberg Bay
+	Zone15 = 0, -- unlocked Steamvent Springs
+	Zone16 = 0, -- unlocked Starfall Snowfield
+	Zone17 = 0, -- unlocked Skydrift Floes
+	Zone18 = 0, -- unlocked Frozen Citadel
+	Zone19 = 0, -- unlocked Comet Crater
+	Zone20 = 0, -- unlocked Heart of Winter
 	FirstRebirth = 0, -- first rebirth
 	WokeSnowman = 0, -- online when the Giant Snowman awoke
 	FirstDuelWin = 0, -- won a 1v1 snowball duel
