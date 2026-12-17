@@ -104,8 +104,8 @@ Config.Living = {
 	RewardMult = 1.5,
 	MinTutorial = 2, -- leave brand-new players alone until they've sold their first ball
 	SafeRadius = 20, -- studs around sell pads and spawns where nothing attacks you
-	StompDodgeWindow = 0.3, -- seconds after a yeti slam in which a jump still dodges it (lag)
-	StompDodgeSamples = 3,
+	StompDodgeWindow = 0.5, -- seconds after a yeti slam in which a jump still dodges it (lag)
+	StompDodgeSamples = 5,
 }
 
 -- Giant Snowman server event --------------------------------------------

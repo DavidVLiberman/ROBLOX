@@ -340,6 +340,20 @@ local toastHolder = new("Frame", {
 local toastOrder = 0
 function UI.toast(text: string, kind: string?, silent: boolean?)
 	local color = ({ good = C.green, warn = C.orange, event = C.purple, error = C.red } :: any)[kind or ""] or C.ice
+	-- Phones: while a window is open, toasts go to the bottom of the screen instead of covering
+	-- the window's title and tabs (playtest: they hid the Store tabs).
+	local low = toastHolder:GetAttribute("Low") == true and isTouch()
+	local list = toastHolder:FindFirstChildOfClass("UIListLayout")
+	if low then
+		toastHolder.AnchorPoint = Vector2.new(0.5, 1)
+		toastHolder.Position = UDim2.new(0.5, 0, 1, -8)
+	elseif toastHolder.AnchorPoint.Y ~= 0 then
+		toastHolder.AnchorPoint = Vector2.new(0.5, 0)
+		toastHolder.Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute("Y") or 92)
+	end
+	if list then
+		list.VerticalAlignment = if low then Enum.VerticalAlignment.Bottom else Enum.VerticalAlignment.Top
+	end
 	toastOrder += 1
 	local t = new("Frame", {
 		Parent = toastHolder,
@@ -694,6 +708,7 @@ local function closeWindow()
 	end
 	openName = nil
 	windowToken += 1
+	toastHolder:SetAttribute("Low", false)
 	local token = windowToken
 	TweenService:Create(windowScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 * (windowScale:GetAttribute("Base") or 1) }):Play()
 	TweenService:Create(windowDim, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
@@ -737,6 +752,7 @@ local function openWindow(name: string, title: string?)
 	end
 	local wasOpen = openName ~= nil
 	openName = name
+	toastHolder:SetAttribute("Low", true)
 	windowToken += 1
 	windowTitle.Text = title or WINDOW_TITLES[name] or name
 	window.Visible = true
@@ -1137,7 +1153,7 @@ renderers.Rewards = function()
 	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 32), Text = "Playtime Gifts (this session)" })
 	local elapsed = giftElapsedNow()
 	for i, g in Config.PlaytimeGifts do
-		local f = card(2 + i, 60)
+		local f = card(2 + i, 76)
 		local what = {}
 		if g.Coins then
 			table.insert(what, g.Coins .. "x capacity in coins")
@@ -1145,7 +1161,9 @@ renderers.Rewards = function()
 		if g.BoostMinutes then
 			table.insert(what, g.BoostMinutes .. " min 2x snow")
 		end
-		label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = g.Minutes .. " min: " .. table.concat(what, " + "), TextXAlignment = Enum.TextXAlignment.Left })
+		-- Two lines (time, then the reward) so it stays readable on phones.
+		label({ Parent = f, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -190, 0, 30), Text = g.Minutes .. " min", TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = f, Position = UDim2.fromOffset(14, 38), Size = UDim2.new(1, -190, 0, 30), Text = table.concat(what, " + "), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
 		local left = g.Minutes * 60 - elapsed
 		if giftsClaimed[i] then
 			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 34), Text = "Claimed", TextColor3 = C.green })
@@ -1341,9 +1359,9 @@ renderers.Settings = function()
 	end
 	-- Avalanche (PvP) is opt-in and saved on the server.
 	local pvpOn = state ~= nil and state.PvP == true
-	local f = card(#rows + 1, 96)
+	local f = card(#rows + 1, 112)
 	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = "Avalanche mode", TextXAlignment = Enum.TextXAlignment.Left })
-	label({ Parent = f, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -200, 0, 32), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit. Lose 30% if flattened. 30s switch delay.", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
+	label({ Parent = f, Position = UDim2.fromOffset(14, 50), Size = UDim2.new(1, -170, 0, 54), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit. Lose 30% if flattened.", TextColor3 = C.sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 	button({ Parent = f, Name = "Avalanche", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 52), Text = if pvpOn then "ON" else "OFF" }, if pvpOn then C.buy else C.cant, function()
 		if act("pvp", not pvpOn) then
 			state.PvP = not pvpOn
@@ -1898,7 +1916,7 @@ do
 		refreshGiftTimes()
 		showWindow("Rewards")
 	end)
-	railTile("Daily", 2, "📅", C.nav, function()
+	railTile("Daily", 2, "⭐", C.nav, function()
 		refreshGiftTimes()
 		showWindow("Rewards")
 	end)

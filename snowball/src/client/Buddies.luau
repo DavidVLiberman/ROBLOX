@@ -133,18 +133,19 @@ function Buddies.init(ui)
 		for i,buddy in Config.Buddies do
 			local tint = colors[buddy.Rarity]
 			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
-				Position=px(4+(i-1)%3*193,192+math.floor((i-1)/3)*249),Size=px(184,238)},
+				Position=px(4+(i-1)%3*193,192+math.floor((i-1)/3)*293),Size=px(184,282)},
 				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
 			local spec = {card=card}
 			text(card,78,4,101,24,buddy.Name)
 			text(card,71,30,111,19,buddy.Rarity .. " " .. buddy.Chance .. "%",tint)
-			text(card,70,52,110,19,"Snow +" .. buddy.Snow .. "%  Coins +" .. buddy.Coins .. "%")
-			spec.battle = text(card,70,72,110,19,"",Color3.fromRGB(255,190,150))
+			-- Stat lines span the card's full width (they were too small to read on phones).
+			text(card,6,93,172,20,"Snow +" .. buddy.Snow .. "%  Coins +" .. buddy.Coins .. "%")
+			spec.battle = text(card,6,115,172,20,"",Color3.fromRGB(255,190,150))
 			spec.amount = text(card,2,60,72,21,"",C.gold)
-			spec.level = text(card,6,93,172,22,"",C.text)
-			local track = new("Frame",{Parent=card,Position=px(9,118),Size=px(166,8),BackgroundColor3=C.dark,BorderSizePixel=0},{corner(4)})
+			spec.level = text(card,6,137,172,22,"",C.text)
+			local track = new("Frame",{Parent=card,Position=px(9,162),Size=px(166,8),BackgroundColor3=C.dark,BorderSizePixel=0},{corner(4)})
 			spec.fill = new("Frame",{Parent=track,Size=UDim2.fromScale(0,1),BackgroundColor3=C.ice,BorderSizePixel=0},{corner(4)})
-			spec.craft = button({Parent=card,Name="Craft_"..buddy.Id,Position=px(7,187),Size=px(170,45),Text=""},C.cant,function()
+			spec.craft = button({Parent=card,Name="Craft_"..buddy.Id,Position=px(7,231),Size=px(170,45),Text=""},C.cant,function()
 				local b = ui.state() and ui.state().Buddies
 				if not b then return end
 				local tier = (b.Tier and b.Tier[buddy.Id]) or 1
@@ -157,7 +158,7 @@ function Buddies.init(ui)
 					request("craftBuddy",buddy.Id)
 				end
 			end)
-			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,132),Size=px(170,50),Text="Locked"},
+			spec.face = button({Parent=card,Name="Equip_"..buddy.Id,Position=px(7,176),Size=px(170,50),Text="Locked"},
 				C.cant,function()
 					local b = ui.state() and ui.state().Buddies
 					if not b or not b.Owned[buddy.Id] then

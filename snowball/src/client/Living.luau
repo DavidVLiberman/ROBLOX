@@ -412,6 +412,19 @@ local function onEffect(kind: string, who: any, a: any, b: any, c: any)
 		end
 		telegraph(ground, info.splash, total, mine)
 		if info.attack == "stomp" then
+			-- "JUMP!" just before the slam for anyone standing in the ring (playtest: the timing was
+			-- hard to read). The server still accepts a jump for a moment after the slam (lag).
+			task.delay(math.max(0, info.windUp - 0.45), function()
+				local char = player.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hrp then
+					local d = hrp.Position - ground
+					if Vector3.new(d.X, 0, d.Z).Magnitude <= info.splash + 1.5 then
+						Effects.floatText(hrp.Position + Vector3.new(0, 6, 0), "JUMP!", Color3.fromRGB(255, 230, 90), 1.6)
+						Effects.sound("Whoosh", 0.7, 1.4)
+					end
+				end
+			end)
 			task.delay(info.windUp + 0.1, function()
 				shockwave(ground, info.splash)
 				Effects.burst(ground, 6)
