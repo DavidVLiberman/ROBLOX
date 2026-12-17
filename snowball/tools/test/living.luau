@@ -42,6 +42,7 @@ check(Formulas.livingFlight(0) == L.MinFlight, "point-blank throws still take a 
 check(L.HitGrace > L.Kinds.Snowman.WindUp, "after a hit you get a breather")
 check(L.RewardMult > 1, "fighters pay more than scenery")
 check(L.MinTutorial >= 1, "brand-new players are left alone")
+check(L.StompDodgeWindow >= 0.2 and L.StompDodgeWindow <= 0.5, "a jump just after the slam still dodges, but not long after")
 
 -- Map: every living prop is a real prop, and none sits inside a safe spot (sell pads, spawns),
 -- where the server never lets it attack.

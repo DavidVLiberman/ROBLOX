@@ -70,13 +70,16 @@ local function hit(player: Player, kind: any, prop: any, from: Vector3)
 		Gameplay.refreshBall(player)
 		Gameplay.markDirty(player)
 	end
-	local push = (hrp.Position - from) * Vector3.new(1, 0, 1)
+	-- Shove away from the snowman/yeti itself: a thrown snowball lands right under the player,
+	-- so "away from the landing spot" pointed in a random direction (playtest bug).
+	local push = (hrp.Position - prop.pos) * Vector3.new(1, 0, 1)
 	push = if push.Magnitude > 0.1 then push.Unit else Vector3.new(0, 0, 1)
 	Remotes.Knockback:FireClient(player, push * kind.Push + Vector3.new(0, 28, 0), "living")
 	Remotes.Effect:FireAllClients("livingHit", player, hrp.Position, loss, prop.model)
 	local what = if kind.Attack == "stomp" then "stomp" else "snowball"
 	local tip = if kind.Attack == "stomp" then "Jump to dodge the next one!" else "Keep moving to dodge!"
-	Gameplay.notify(player, ("The %s's %s got you! -%s snow. %s"):format(prop.model.Name, what, Format.short(loss), tip), "warn")
+	local lost = if loss > 0 then " -" .. Format.short(loss) .. " snow." else ""
+	Gameplay.notify(player, ("The %s's %s got you!%s %s"):format(prop.model.Name, what, lost, tip), "warn")
 end
 
 local function attack(prop: any, kind: any, target: Player, now: number)
@@ -95,17 +98,36 @@ local function attack(prop: any, kind: any, target: Player, now: number)
 		flight = flight,
 		splash = kind.Splash,
 	})
-	task.delay(total, function()
+	local stomp = kind.Attack == "stomp"
+	-- A stomp lands when clients show the slam (wind-up + 0.1s drop). Players jump when they see
+	-- it, and the jump reaches the server a little later, so being in the air at any of a few
+	-- samples just after the slam counts as a dodge (playtest: jumps at the slam didn't count).
+	task.delay(if stomp then total + 0.1 else total, function()
 		if not prop.model.Parent then
 			return
 		end
+		local airborne: { [Player]: boolean } = {}
+		local function sample()
+			for _, player in Players:GetPlayers() do
+				local p, hum = rootOf(player)
+				if p and hum and (hum.FloorMaterial == Enum.Material.Air or p.AssemblyLinearVelocity.Y > 2) then
+					airborne[player] = true
+				end
+			end
+		end
+		if stomp then
+			for _ = 1, L.StompDodgeSamples do
+				sample()
+				task.wait(L.StompDodgeWindow / L.StompDodgeSamples)
+			end
+		end
+		sample()
 		for _, player in Players:GetPlayers() do
 			-- Players the prop is smashed for don't see it, so it can't hit them.
 			local p, hum = rootOf(player)
 			if p and hum and hum.Health > 0 and eligible(player, prop) then
 				local d = p.Position - landAt
-				local grounded = hum.FloorMaterial ~= Enum.Material.Air
-				if Formulas.livingCatches(kind, d.X, d.Z, grounded) then
+				if Formulas.livingCatches(kind, d.X, d.Z, not airborne[player]) then
 					hit(player, kind, prop, landAt)
 				end
 			end

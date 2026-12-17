@@ -1548,6 +1548,11 @@ local _awesomeFace, awesomeHolder = button({ Parent = rewardCard, AnchorPoint = 
 	closeReward()
 end)
 local buyFace, buyHolder = button({ Parent = rewardCard, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 264), Size = UDim2.fromOffset(240, 69), Text = "R$ 49", ZIndex = 5, Visible = false }, C.robux, function()
+	-- R$ sits where AWESOME! was on the card before: ignore a double tap that lands on it
+	-- right after the previous card closed (playtest: it opened a purchase prompt by accident).
+	if os.clock() - (rewardCard:GetAttribute("ShownAt") or 0) < 0.8 then
+		return
+	end
 	local cur = rewardCurrent
 	closeReward()
 	if cur and cur.onBuy then
@@ -1646,6 +1651,7 @@ local function showNextReward()
 	local offer = spec.offer == true
 	awesomeHolder.Visible = not offer
 	buyHolder.Visible = offer
+	rewardCard:SetAttribute("ShownAt", os.clock())
 	laterBtn.Visible = offer
 	awesomeHolder.Position = UDim2.new(0.5, 0, 0, y)
 	buyHolder.Position = UDim2.new(0.5, 0, 0, y)
