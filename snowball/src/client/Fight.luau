@@ -433,7 +433,7 @@ function Fight.init(ui: any)
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -30, 1, -175),
 		Size = UDim2.fromOffset(112, 112),
-		Text = "❄️\nTHROW",
+		Text = "THROW",
 		Visible = false,
 	}, Col.nav, function() end, { radius = UDim.new(1, 0) })
 	new("UIScale", { Parent = throwFace })
@@ -480,7 +480,7 @@ function Fight.init(ui: any)
 			ui.act("duelRespond", { from = from, accept = accept })
 		end
 	end
-	button({ Parent = requestCard, Position = UDim2.fromOffset(16, 98), Size = UDim2.fromOffset(140, 62), Text = "⚔️ FIGHT!", ZIndex = 32 }, Col.buy, function()
+	button({ Parent = requestCard, Position = UDim2.fromOffset(16, 98), Size = UDim2.fromOffset(140, 62), Text = "FIGHT!", ZIndex = 32 }, Col.buy, function()
 		answer(true)
 	end)
 	button({ Parent = requestCard, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 98), Size = UDim2.fromOffset(140, 62), Text = "No thanks", ZIndex = 32 }, Col.close, function()
@@ -509,7 +509,7 @@ function Fight.init(ui: any)
 	end
 	local joinFace = button({
 		Parent = joinCard, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(136, 56), Text = "JOIN ⚔️", ZIndex = 22,
+		Size = UDim2.fromOffset(136, 56), Text = "JOIN", ZIndex = 22,
 	}, Col.buy, toggleQueue)
 	local function updateQueueButton(face, caption: string)
 		if face.Text ~= caption then
@@ -581,11 +581,7 @@ function Fight.init(ui: any)
 	end
 
 	local function dots(n: number): string
-		local s = ""
-		for i = 1, Config.Duel.WinsNeeded do
-			s ..= if i <= n then "🟡" else "⚪"
-		end
-		return s
+		return n .. "/" .. Config.Duel.WinsNeeded
 	end
 
 	-- Teleport replication can lag behind the fight HUD on phones. Wait for the actual
@@ -644,11 +640,11 @@ function Fight.init(ui: any)
 			reqToken += 1
 			local token = reqToken
 			pendingFrom = data.from
-			reqTitle.Text = "⚔️ " .. tostring(data.name) .. " challenges you!"
+			reqTitle.Text = tostring(data.name) .. " challenges you!"
 			local theirs, mine = data.power or 0, player:GetAttribute("BattlePower") or 0
 			local ratio = if mine > 0 and theirs > 0 then theirs / mine else 1
-			local tag = if ratio >= C.UnevenRatio then "  · ⚠️ they're much stronger" elseif ratio <= 1 / C.UnevenRatio then "  · you're much stronger" else ""
-			reqSub.Text = "⚔️ " .. Format.short(theirs) .. " vs your ⚔️ " .. Format.short(mine) .. tag
+			local tag = if ratio >= C.UnevenRatio then "  · careful, they're much stronger" elseif ratio <= 1 / C.UnevenRatio then "  · you're much stronger" else ""
+			reqSub.Text = "Power " .. Format.short(theirs) .. " vs your " .. Format.short(mine) .. tag
 			requestCard.Visible = true
 			reqBar.Size = UDim2.new(1, -32, 0, 8)
 			TweenService:Create(reqBar, TweenInfo.new(data.timeout or 15, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 8) }):Play()
@@ -686,7 +682,7 @@ function Fight.init(ui: any)
 			closeRequest()
 			duel.name, duel.wins, duel.round = data.name or "?", { 0, 0 }, 0
 			setMode("duel")
-			ui.banner("⚔️ DUEL vs " .. duel.name .. " · ⚔️ " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
+			ui.banner("⚔️ DUEL vs " .. duel.name .. " · Power " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
 		elseif kind == "round" then
 			releaseThrow()
 			Fight.live = false
@@ -727,10 +723,10 @@ function Fight.init(ui: any)
 			duel.ends = -1
 			local lines = {}
 			if data.won and (data.streak or 0) >= 2 then
-				table.insert(lines, { icon = "🔥", text = data.streak .. " win streak! Bigger rewards" })
+				table.insert(lines, { text = data.streak .. " win streak! Bigger rewards" })
 			end
 			if data.forfeit and data.won then
-				table.insert(lines, { icon = "🏃", text = "Your opponent left" })
+				table.insert(lines, { text = "Your opponent left" })
 			end
 			local title = if data.draw then "DRAW!" elseif data.won then "VICTORY!" else "GOOD FIGHT!"
 			shout(title, if data.won then Color3.fromRGB(255, 215, 80) else Color3.fromRGB(200, 225, 255), 2)
@@ -769,11 +765,11 @@ function Fight.init(ui: any)
 				Effects.sound("Fanfare")
 			end
 			local lines = {
-				{ icon = "🔴", text = "Red " .. (data.red or 0) .. "  ·  Blue " .. (data.blue or 0) .. " 🔵" },
-				{ icon = "💥", text = "Your knockouts: " .. (data.kos or 0) },
+				{ text = "Red " .. (data.red or 0) .. "  ·  Blue " .. (data.blue or 0) },
+				{ text = "Your knockouts: " .. (data.kos or 0) },
 			}
 			if data.mvp then
-				table.insert(lines, { icon = "⭐", text = "MVP: " .. data.mvp .. " (" .. (data.mvpKOs or 0) .. " KOs)" })
+				table.insert(lines, { text = "MVP: " .. data.mvp .. " (" .. (data.mvpKOs or 0) .. " KOs)" })
 			end
 			task.delay(1.8, function()
 				ui.reward({ title = title, icon = "⚔️", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
@@ -832,7 +828,7 @@ function Fight.init(ui: any)
 			end
 			local text = if how == "ringout" then "RING OUT!" elseif how == "fell" then "WIPEOUT!" else "KNOCKED OUT!"
 			if by == player and victim ~= player then
-				shout("💥 " .. text, Color3.fromRGB(255, 200, 80), 1.1)
+				shout(text, Color3.fromRGB(255, 200, 80), 1.1)
 				Effects.sound("BigSmash", 1, 1.1)
 				Effects.shake(1.5)
 			elseif victim == player then
@@ -896,7 +892,7 @@ function Fight.init(ui: any)
 			if r and not prompt then
 				prompt = Instance.new("ProximityPrompt")
 				prompt.Name = "DuelPrompt"
-				prompt.ActionText = "Challenge ⚔️"
+				prompt.ActionText = "Challenge"
 				prompt.ObjectText = p.DisplayName
 				prompt.KeyboardKeyCode = Enum.KeyCode.G
 				prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
@@ -924,7 +920,7 @@ function Fight.init(ui: any)
 		end
 	end
 
-	-- "⚔️ Duels" window: your record, the request toggle, and everyone you can challenge.
+	-- "Duels" window: your record, the request toggle, and everyone you can challenge.
 	local px = UDim2.fromOffset
 	local winRefs: any = nil
 	local function unavailable(p: Player): string?
@@ -944,16 +940,16 @@ function Fight.init(ui: any)
 		end
 		local state = ui.state()
 		local mine = player:GetAttribute("BattlePower") or (state and state.BattlePower) or 0
-		refs.power.Text = "⚔️ " .. Format.short(mine) .. " Battle Power"
-		refs.snow.Text = if state and state.Levels then "❄️ Snow rolled  " .. Format.short(state.Snow or 0)
-			.. " / " .. Format.short(Formulas.capacity(state.Levels.Capacity)) else "❄️ Loading snow…"
+		refs.power.Text = Format.short(mine) .. " Battle Power"
+		refs.snow.Text = if state and state.Levels then "Snow rolled  " .. Format.short(state.Snow or 0)
+			.. " / " .. Format.short(Formulas.capacity(state.Levels.Capacity)) else "Loading snow…"
 		for p, row in refs.rows do
 			local power = p:GetAttribute("BattlePower") or 0
 			local ratio = if mine > 0 and power > 0 then power / mine else 1
-			local note = if ratio >= C.UnevenRatio then "  ⚠️ much stronger" elseif ratio <= 1 / C.UnevenRatio then "  much weaker" else "  fair fight"
-			row.power.Text = if power > 0 then "⚔️ " .. Format.short(power) .. note else "Loading power…"
+			local note = if ratio >= C.UnevenRatio then "  much stronger" elseif ratio <= 1 / C.UnevenRatio then "  much weaker" else "  fair fight"
+			row.power.Text = if power > 0 then "Power " .. Format.short(power) .. note else "Loading power…"
 			local why = unavailable(p)
-			row.face.Text = why or "⚔️ Challenge"
+			row.face.Text = why or "Challenge"
 			ui.color(row.face, if why then Col.cant else Col.purple)
 		end
 
@@ -969,9 +965,9 @@ function Fight.init(ui: any)
 			updateQueueButton(refs.queue, caption .. " · " .. left .. "s")
 		else
 			-- The fight only opens with enough players: say so instead of counting down to nothing.
-			refs.next.Text = if fs == "live" then "❄️ Snowball Fight on now"
-				elseif #Players:GetPlayers() < Config.FightEvent.MinPlayers then "❄️ Snowball Fights need " .. Config.FightEvent.MinPlayers .. "+ players: invite a friend!"
-				else "❄️ Next Snowball Fight in " .. Format.time(math.max(0, nextAt - now))
+			refs.next.Text = if fs == "live" then "Snowball Fight on now"
+				elseif #Players:GetPlayers() < Config.FightEvent.MinPlayers then "Snowball Fights need " .. Config.FightEvent.MinPlayers .. "+ players: invite a friend!"
+				else "Next Snowball Fight in " .. Format.time(math.max(0, nextAt - now))
 		end
 	end
 
@@ -984,9 +980,9 @@ function Fight.init(ui: any)
 		local powerLabel = label({ Parent = top, Position = px(14, 6), Size = px(300, 30), Text = "", TextColor3 = Col.gold, TextXAlignment = Enum.TextXAlignment.Left })
 		local snowLabel = label({ Parent = top, Position = px(14, 38), Size = px(300, 24), Text = "", TextColor3 = SHIELD_COLOR, TextXAlignment = Enum.TextXAlignment.Left })
 		label({ Parent = top, Position = px(14, 66), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
-			Text = "🏆 " .. (rec.Wins or 0) .. " wins · " .. (rec.Losses or 0) .. " losses · best streak " .. (rec.BestStreak or 0) })
+			Text = (rec.Wins or 0) .. " wins · " .. (rec.Losses or 0) .. " losses · best streak " .. (rec.BestStreak or 0) })
 		label({ Parent = top, Position = px(14, 91), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.sub,
-			Text = "💥 " .. (rec.KOs or 0) .. " knockouts · " .. (rec.EventWins or 0) .. " team wins" })
+			Text = (rec.KOs or 0) .. " knockouts · " .. (rec.EventWins or 0) .. " team wins" })
 		label({ Parent = top, Position = px(14, 118), Size = px(300, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.text,
 			Text = "Best of 3 · Both earn coins · No bets" })
 		local off = player:GetAttribute("DuelsOff")
@@ -1016,7 +1012,7 @@ function Fight.init(ui: any)
 		local practiceRow = new("Frame", {
 			Parent = body, Position = px(4, 162), Size = px(570, 76), BackgroundColor3 = Col.panel2,
 		}, { corner(12), stroke(nil, 2.5) })
-		label({ Parent = practiceRow, Position = px(14, 6), Size = px(300, 32), Text = "🎯 Solo practice", TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = practiceRow, Position = px(14, 6), Size = px(300, 32), Text = "Solo practice", TextXAlignment = Enum.TextXAlignment.Left })
 		label({ Parent = practiceRow, Position = px(14, 40), Size = px(320, 26), Text = "Roll more snow for stronger hits.", TextColor3 = Col.sub, TextXAlignment = Enum.TextXAlignment.Left })
 		local starting = false
 		button({
@@ -1039,7 +1035,7 @@ function Fight.init(ui: any)
 			return (a:GetAttribute("BattlePower") or 0) > (b:GetAttribute("BattlePower") or 0)
 		end)
 		if #others == 0 then
-			label({ Parent = body, Position = px(4, 254), Size = px(570, 60), TextWrapped = true, TextColor3 = Col.sub, Text = "Nobody else is here yet. Invite a friend to duel! ❄️" })
+			label({ Parent = body, Position = px(4, 254), Size = px(570, 60), TextWrapped = true, TextColor3 = Col.sub, Text = "Nobody else is here yet. Invite a friend to duel!" })
 		end
 		for i, p in others do
 			local row = new("Frame", { Parent = body, Position = px(4, 246 + (i - 1) * 84), Size = px(570, 76), BackgroundColor3 = Col.panel2 },
@@ -1047,7 +1043,7 @@ function Fight.init(ui: any)
 			label({ Parent = row, Position = px(14, 6), Size = px(300, 32), Text = p.DisplayName, TextXAlignment = Enum.TextXAlignment.Left })
 			local power = label({ Parent = row, Position = px(14, 40), Size = px(300, 26), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Col.gold })
 			local target = p
-			local face = button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = px(200, 60), Text = "⚔️ Challenge" }, Col.purple, function()
+			local face = button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = px(200, 60), Text = "Challenge" }, Col.purple, function()
 				local why = unavailable(target)
 				if why then
 					ui.toast(target.DisplayName .. ": " .. why, "warn")
@@ -1093,8 +1089,8 @@ function Fight.init(ui: any)
 			and not mode and not inFight(player) and not requestCard.Visible
 		if joinCard.Visible then
 			local left = (ReplicatedStorage:GetAttribute("FightEnds") or 0) - Workspace:GetServerTimeNow()
-			joinText.Text = "❄️ Snowball Fight in " .. math.max(0, math.ceil(left)) .. "s\n" .. (ReplicatedStorage:GetAttribute("FightQueued") or 0) .. " joined"
-			updateQueueButton(joinFace, if player:GetAttribute("FightQueued") then "LEAVE" else "JOIN ⚔️")
+			joinText.Text = "Snowball Fight in " .. math.max(0, math.ceil(left)) .. "s\n" .. (ReplicatedStorage:GetAttribute("FightQueued") or 0) .. " joined"
+			updateQueueButton(joinFace, if player:GetAttribute("FightQueued") then "LEAVE" else "JOIN")
 			joinCard.Position = UDim2.new(0.5, 0, 1, if isTouch() then -240 else -150)
 		end
 		if not mode then
@@ -1105,20 +1101,20 @@ function Fight.init(ui: any)
 		local shield = if training then practice.shield else player:GetAttribute("Shield") or 0
 		local power = if training then practice.power else player:GetAttribute("BattlePower") or 0
 		shieldFill.Size = UDim2.fromScale(math.clamp(shield / C.Shield, 0, 1), 1)
-		local title = if training then "🎯 Target " else "🛡️ Shield "
-		shieldText.Text = title .. math.ceil(shield) .. " / " .. C.Shield .. "   ·   ⚔️ " .. Format.short(power)
+		local title = if training then "Target " else "Shield "
+		shieldText.Text = title .. math.ceil(shield) .. " / " .. C.Shield .. "   ·   Power " .. Format.short(power)
 		local now = Workspace:GetServerTimeNow()
 		if training then
-			topTitle.Text = "🎯 PRACTICE  ·  " .. Format.time(math.ceil(practice.ends - now))
+			topTitle.Text = "PRACTICE  ·  " .. Format.time(math.ceil(practice.ends - now))
 			topLine.Text = practice.hits .. " hits  ·  " .. practice.kos .. " KOs  ·  " .. math.floor(practice.damage + 0.5) .. " damage"
 		elseif mode == "duel" then
-			topTitle.Text = "⚔️ ROUND " .. duel.round .. (if duel.ends > now then "  ·  " .. Format.time(duel.ends - now) else "")
+			topTitle.Text = "ROUND " .. duel.round .. (if duel.ends > now then "  ·  " .. Format.time(duel.ends - now) else "")
 			topLine.Text = "You " .. dots(duel.wins[1]) .. "   vs   " .. dots(duel.wins[2]) .. " " .. duel.name
 		else
 			local myTeam = player:GetAttribute("Team")
 			local ends = ReplicatedStorage:GetAttribute("FightEnds") or 0
-			topTitle.Text = "❄️ SNOWBALL FIGHT  ·  " .. Format.time(math.max(0, ends - now)) .. (if myTeam then "  ·  you're " .. string.upper(myTeam) else "")
-			topLine.Text = "🔴 RED " .. (ReplicatedStorage:GetAttribute("FightRed") or 0) .. "   —   " .. (ReplicatedStorage:GetAttribute("FightBlue") or 0) .. " BLUE 🔵"
+			topTitle.Text = "SNOWBALL FIGHT  ·  " .. Format.time(math.max(0, ends - now)) .. (if myTeam then "  ·  you're " .. string.upper(myTeam) else "")
+			topLine.Text = "RED " .. (ReplicatedStorage:GetAttribute("FightRed") or 0) .. "   —   " .. (ReplicatedStorage:GetAttribute("FightBlue") or 0) .. " BLUE"
 		end
 	end)
 end

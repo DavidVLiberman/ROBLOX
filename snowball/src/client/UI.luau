@@ -144,7 +144,7 @@ end
 
 local function cantAfford(holder: Frame, faceStroke: UIStroke, cost: number)
 	Effects.sound("Error")
-	UI.toast("Need 💰 " .. Format.short(cost - (state and state.Coins or 0)) .. " more!", "warn", true)
+	UI.toast("Need " .. Format.short(cost - (state and state.Coins or 0)) .. " more coins!", "warn", true)
 	faceStroke.Color = Color3.fromRGB(255, 60, 60)
 	TweenService:Create(faceStroke, TweenInfo.new(0.3), { Color = C.dark }):Play()
 	if holder:GetAttribute("Shaking") then
@@ -374,7 +374,8 @@ function UI.toast(text: string, kind: string?, silent: boolean?)
 	end)
 end
 
--- Server reward messages look like "Day 3 reward: +1.2K 💰, 10 min 2x Snow ⚡, Frost ball skin 🎨".
+-- Server reward messages look like "Day 3 reward: +1.2K coins, 10 min 2x Snow, Frost ball skin"
+-- (built by grantCoinsAndBoost in server/Shop.luau). Keep both sides in sync.
 local SUFFIX_MULT: { [string]: number } = {}
 do
 	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
@@ -405,21 +406,20 @@ local function rewardFromMessage(action: string, msg: string): any
 	for part in string.gmatch(rest, "[^,]+") do
 		part = string.gsub(part, "^%s+", "")
 		part = string.gsub(part, "%s+$", "")
-		if string.find(part, "💰", 1, true) then
+		if string.match(part, "^%+[%d%.]+%a*%s+coins$") then
 			spec.amount = (spec.amount or 0) + (parseShort(part) or 0)
-		elseif string.find(part, "⚡", 1, true) then
-			table.insert(spec.lines, { icon = "⚡", text = (string.gsub(part, "%s*⚡", "")), color = Color3.fromRGB(255, 240, 150) })
-		elseif string.find(part, "🎨", 1, true) then
-			local text = string.gsub(part, "%s*🎨", "")
-			table.insert(spec.lines, { icon = "🎨", text = text, color = Color3.fromRGB(255, 200, 255) })
-			local id = string.match(text, "^(%w+)")
+		elseif string.find(part, "2x Snow", 1, true) then
+			table.insert(spec.lines, { text = part, color = Color3.fromRGB(255, 240, 150) })
+		elseif string.match(part, " ball skin$") then
+			table.insert(spec.lines, { text = part, color = Color3.fromRGB(255, 200, 255) })
+			local id = string.match(part, "^(%w+)")
 			for _, skin in Config.Skins do
 				if skin.Id == id then
 					spec.skinColor = skin.Color
 				end
 			end
 		elseif part ~= "" then
-			table.insert(spec.lines, { icon = "⭐", text = part })
+			table.insert(spec.lines, { text = part })
 		end
 	end
 	if spec.amount and spec.amount <= 0 then
@@ -535,7 +535,7 @@ local spirit = new("Frame", {
 	Size = UDim2.fromOffset(420, 70),
 	BackgroundColor3 = C.panel,
 }, { corner(14), stroke(nil, 3.5), gradient(Color3.fromRGB(120, 190, 255), Color3.fromRGB(46, 112, 214)) })
-local spiritTitle = label({ Parent = spirit, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 26), Text = "⛄ Giant Snowman Spirit" })
+local spiritTitle = label({ Parent = spirit, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 26), Text = "Giant Snowman Spirit" })
 local spiritBg = new("Frame", { Parent = spirit, Position = UDim2.fromOffset(14, 36), Size = UDim2.new(1, -28, 0, 24), BackgroundColor3 = C.dark }, { corner(10) })
 local spiritFill = new("Frame", { Parent = spiritBg, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ice }, { corner(10), gradient(Color3.fromRGB(170, 235, 255), Color3.fromRGB(70, 160, 255)) })
 local spiritText = label({ Parent = spiritBg, Size = UDim2.fromScale(1, 1), Text = "0 / 38", ZIndex = 3 })
@@ -584,12 +584,12 @@ do
 end
 
 local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Position = UDim2.fromOffset(40, 6), Text = "0 / 40", ZIndex = 3 })
-local _, sellHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "💰 SELL", Visible = false }, C.robux, function()
+local _, sellHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "SELL", Visible = false }, C.robux, function()
 	act("sell")
 end)
 -- Auto-roll toggle, mirrored on the other side of the snow bar.
 do
-	local autoFace = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -46, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "🔁 AUTO" }, C.nav, function()
+	local autoFace = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -46, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "AUTO" }, C.nav, function()
 		local ok, why = AutoRoll.toggle()
 		if not ok and why then
 			UI.toast(why, "warn", true)
@@ -600,10 +600,10 @@ do
 		return state
 	end
 		AutoRoll.onChange = function(on: boolean, why: string?)
-		autoFace.Text = if on then "🔁 ON" else "🔁 AUTO"
+		autoFace.Text = if on then "AUTO ON" else "AUTO"
 		setButtonColor(autoFace, if on then C.buy else C.nav)
 		if on then
-			UI.toast("🔁 Auto-roll ON · move or jump to stop", "good", true)
+			UI.toast("Auto-roll ON · move or jump to stop", "good", true)
 		elseif why then
 			UI.toast(why, "warn", true)
 		end
@@ -802,10 +802,10 @@ renderers.Upgrades = function()
 		end
 		label({ Parent = f, Position = UDim2.fromOffset(80, 44), Size = UDim2.new(1, -260, 0, 28), Text = u.Desc .. ":  " .. now .. " → " .. nxt, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
 		if level >= u.Max then
-			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 40), Text = "MAX ⭐", TextColor3 = C.gold })
+			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 40), Text = "MAX", TextColor3 = C.gold })
 		else
 			local cost = Formulas.upgradeCost(key, level)
-			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 56), Text = "💰 " .. Format.short(cost) }, if state.Coins >= cost then C.buy else C.cant, function()
+			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 56), Text = Format.short(cost) .. " Coins" }, if state.Coins >= cost then C.buy else C.cant, function()
 				act("upgrade", key)
 			end, { cost = cost })
 		end
@@ -819,7 +819,7 @@ renderers.Zones = function()
 		return
 	end
 	local hub = card(0, 64)
-	label({ Parent = hub, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 44), Text = "🏠 Snowy Village (Hub)", TextXAlignment = Enum.TextXAlignment.Left })
+	label({ Parent = hub, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 44), Text = "Snowy Village (Hub)", TextXAlignment = Enum.TextXAlignment.Left })
 	button({ Parent = hub, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 50), Text = "Teleport" }, C.nav, function()
 		act("teleport", 0)
 		closeWindow()
@@ -833,15 +833,15 @@ renderers.Zones = function()
 			Text = caption .. (if upgrade then " · Upgrade Bigger Ball" else " · In reach"),
 			TextColor3 = if upgrade then C.gold else C.green, TextXAlignment = Enum.TextXAlignment.Left })
 		local unlocked = state.Zones[tostring(i)] == true
-		label({ Parent = f, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -200, 0, 36), Text = (if unlocked then "📍 " else "🔒 ") .. zone.Name, TextColor3 = zone.Color, TextXAlignment = Enum.TextXAlignment.Left })
-		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   ⚔️ Avalanche zone (opt in from ⚙️ Settings)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = f, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -200, 0, 36), Text = zone.Name .. (if unlocked then "" else " (locked)"), TextColor3 = zone.Color, TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   Avalanche zone (opt in from Settings)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
 		if unlocked then
 			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 54), Text = "Teleport" }, C.nav, function()
 				act("teleport", i)
 				closeWindow()
 			end)
 		elseif state.Zones[tostring(i - 1)] then
-			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 54), Text = "💰 " .. Format.short(zone.Cost) }, if state.Coins >= zone.Cost then C.buy else C.cant, function()
+			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 54), Text = Format.short(zone.Cost) .. " Coins" }, if state.Coins >= zone.Cost then C.buy else C.cant, function()
 				local ok = act("unlockZone", i)
 				if ok then
 					closeWindow()
@@ -871,7 +871,7 @@ renderers.Rebirth = function()
 	end
 	local cost = Formulas.rebirthCost(state.Rebirths)
 	local f = card(1, 330)
-	label({ Parent = f, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 44), Text = "♻️ Rebirth " .. state.Rebirths .. " → " .. (state.Rebirths + 1) })
+	label({ Parent = f, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 44), Text = "Rebirth " .. state.Rebirths .. " → " .. (state.Rebirths + 1) })
 	label({ Parent = f, Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, 34), Text = "GAIN: snow x" .. Formulas.rebirthMult(state.Rebirths) .. "  →  x" .. Formulas.rebirthMult(state.Rebirths + 1) .. " forever", TextColor3 = C.green })
 	local nextSkin = nil
 	for _, skin in Config.Skins do
@@ -883,7 +883,7 @@ renderers.Rebirth = function()
 	label({ Parent = f, Position = UDim2.fromOffset(16, 98), Size = UDim2.new(1, -32, 0, 70), Text = "LOSE: coins, upgrades and zones 3+.  KEEP: skins, codes and the first two zones." .. skinText, TextColor3 = C.sub, TextWrapped = true })
 	local pbg = new("Frame", { Parent = f, Position = UDim2.fromOffset(16, 178), Size = UDim2.new(1, -32, 0, 34), BackgroundColor3 = Color3.fromRGB(12, 22, 44) }, { corner(10) })
 	new("Frame", { Parent = pbg, Size = UDim2.fromScale(math.clamp(state.Coins / cost, 0, 1), 1), BackgroundColor3 = C.purple }, { corner(10) })
-	label({ Parent = pbg, Size = UDim2.fromScale(1, 1), Text = "💰 " .. Format.short(state.Coins) .. " / " .. Format.short(cost), ZIndex = 3 })
+	label({ Parent = pbg, Size = UDim2.fromScale(1, 1), Text = Format.short(state.Coins) .. " / " .. Format.short(cost) .. " Coins", ZIndex = 3 })
 	local armed = os.clock() < rebirthArmedUntil
 	button({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 228), Size = UDim2.fromOffset(300, 68), Text = if armed then "TAP AGAIN TO REBIRTH" else "REBIRTH!" }, if state.Coins < cost then C.cant elseif armed then C.close else C.purple, function()
 		if os.clock() >= rebirthArmedUntil then
@@ -919,14 +919,14 @@ renderers.Skins = function()
 		new("Frame", { Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(80, 80), BackgroundColor3 = skin.Color }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(Color3.new(1, 1, 1), 2) })
 		label({ Parent = f, Position = UDim2.fromOffset(6, 98), Size = UDim2.new(1, -12, 0, 28), Text = skin.Name })
 		if state.Skin == skin.Id then
-			label({ Parent = f, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 40), Text = "Equipped ✅", TextColor3 = C.green })
+			label({ Parent = f, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 40), Text = "Equipped", TextColor3 = C.green })
 		elseif usable then
 			button({ Parent = f, Position = UDim2.fromOffset(14, 132), Size = UDim2.new(1, -28, 0, 48), Text = "Equip" }, C.nav, function()
 				act("equipSkin", skin.Id)
 			end)
 		else
-			local req = if skin.Rebirths then "♻️ Rebirth " .. skin.Rebirths elseif skin.Pass then "💎 " .. skin.Pass .. " pass" else "🎁 Daily streak"
-			label({ Parent = f, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 36), Text = "🔒 " .. req, TextColor3 = C.grey })
+			local req = if skin.Rebirths then "Rebirth " .. skin.Rebirths elseif skin.Pass then skin.Pass .. " pass" else "Daily streak"
+			label({ Parent = f, Position = UDim2.fromOffset(6, 136), Size = UDim2.new(1, -12, 0, 36), Text = "Needs " .. req, TextColor3 = C.grey })
 		end
 	end
 end
@@ -1035,7 +1035,7 @@ local function updateRewardsTimers()
 		return
 	end
 	updateQuestBars()
-	r.daily.Text = if wantReady then "🎁 CLAIM DAY " .. (state.DailyDay % #Config.Daily.Rewards + 1) else "⏳ " .. Format.time(w)
+	r.daily.Text = if wantReady then "CLAIM DAY " .. (state.DailyDay % #Config.Daily.Rewards + 1) else "Next in " .. Format.time(w)
 	setButtonColor(r.daily, if wantReady then C.buy else C.cant)
 	local elapsed = giftElapsedNow()
 	for i, face in r.gifts do
@@ -1064,22 +1064,22 @@ renderers.Rewards = function()
 		local list = state.Quests.List
 		local day = state.Quests.Day
 		local qc = card(0, 52 + #list * 62)
-		label({ Parent = qc, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 0, 30), Text = "📜 Daily Quests", TextXAlignment = Enum.TextXAlignment.Left })
+		label({ Parent = qc, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.55, -14, 0, 30), Text = "Daily Quests", TextXAlignment = Enum.TextXAlignment.Left })
 		questResetLabel = label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.new(0.45, -14, 0, 22), Text = "", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Right })
 		local coins = Format.short(questCoins())
 		for i, q in list do
 			local y = 44 + (i - 1) * 62
 			local done = q.Progress >= q.Goal
-			label({ Parent = qc, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -200, 0, 26), Text = q.Icon .. " " .. q.Text, TextXAlignment = Enum.TextXAlignment.Left })
+			label({ Parent = qc, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -200, 0, 26), Text = q.Text, TextXAlignment = Enum.TextXAlignment.Left })
 			local bg = new("Frame", { Parent = qc, Position = UDim2.fromOffset(14, y + 30), Size = UDim2.new(1, -200, 0, 20), BackgroundColor3 = C.dark }, { corner(8) })
 			local fill = new("Frame", { Parent = bg, Size = UDim2.fromScale(math.clamp(q.Progress / q.Goal, 0, 1), 1), BackgroundColor3 = if done then C.buy else C.ice }, { corner(8) })
 			local text = label({ Parent = bg, Size = UDim2.fromScale(1, 1), Text = "", ZIndex = 3 })
 			questRefs[q.Id] = { fill = fill, text = text }
 			if q.Claimed then
-				label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 6), Size = UDim2.fromOffset(160, 40), Text = "Claimed ✅", TextColor3 = C.green })
+				label({ Parent = qc, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 6), Size = UDim2.fromOffset(160, 40), Text = "Claimed", TextColor3 = C.green })
 			else
 				local id = q.Id
-				button({ Parent = qc, Name = "Claim_" .. id, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 2), Size = UDim2.fromOffset(160, 50), Text = if done then "CLAIM 💰" .. coins else "💰 " .. coins }, if done then C.buy else C.cant, function()
+				button({ Parent = qc, Name = "Claim_" .. id, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, y + 2), Size = UDim2.fromOffset(160, 50), Text = if done then "CLAIM +" .. coins else "+" .. coins .. " Coins" }, if done then C.buy else C.cant, function()
 					if act("quest", { Id = id, Day = day }) then
 						rerender()
 					end
@@ -1089,7 +1089,7 @@ renderers.Rewards = function()
 	end
 
 	local daily = card(1, 200)
-	label({ Parent = daily, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), Text = "📅 Daily Streak (missed days never reset it!)" })
+	label({ Parent = daily, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), Text = "Daily Streak (missed days never reset it!)" })
 	local row = new("Frame", { Parent = daily, Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 78), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
 	})
@@ -1111,36 +1111,33 @@ renderers.Rewards = function()
 			stroke(Color3.fromRGB(10, 20, 40), 2).Parent = tile
 		end
 		label({ Parent = tile, Size = UDim2.new(1, -6, 0.32, 0), Position = UDim2.fromOffset(3, 3), Text = "Day " .. i })
-		label({ Parent = tile, Size = UDim2.new(1, -6, 0.5, 0), Position = UDim2.new(0, 3, 0.4, 0), Text = if r.Skin then "🎨" elseif r.BoostMinutes then "⚡" else "💰", TextColor3 = C.gold })
-		if claimed then
-			label({ Parent = tile, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.7, 0.55), Text = "✅", ZIndex = 4 })
-		end
+		label({ Parent = tile, Size = UDim2.new(1, -6, 0.5, 0), Position = UDim2.new(0, 3, 0.4, 0), Text = if claimed then "DONE" elseif r.Skin then "SKIN" elseif r.BoostMinutes then "2x" else "COINS", TextColor3 = if claimed then C.green else C.gold })
 		if big then
 			local ribbon = new("Frame", { Parent = tile, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 2), Size = UDim2.fromOffset(40, 16), Rotation = 12, BackgroundColor3 = Color3.fromRGB(235, 60, 60), ZIndex = 5 }, { corner(4), stroke(C.dark, 1.5) })
 			label({ Parent = ribbon, Size = UDim2.fromScale(1, 1), Text = "BIG!", ZIndex = 6 })
 		end
 	end
-	local dailyFace = button({ Parent = daily, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 134), Size = UDim2.fromOffset(260, 54), Text = if w > 0 then "⏳ " .. Format.time(w) else "🎁 CLAIM DAY " .. nextDay }, if w > 0 then C.cant else C.buy, function()
+	local dailyFace = button({ Parent = daily, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 134), Size = UDim2.fromOffset(260, 54), Text = if w > 0 then "Next in " .. Format.time(w) else "CLAIM DAY " .. nextDay }, if w > 0 then C.cant else C.buy, function()
 		act("daily")
 	end)
 	rewardsRefs = { daily = dailyFace, dailyReady = w <= 0, gifts = {}, quests = questRefs, questReset = questResetLabel }
 	updateQuestBars()
 
-	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 32), Text = "⏱️ Playtime Gifts (this session)" })
+	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 32), Text = "Playtime Gifts (this session)" })
 	local elapsed = giftElapsedNow()
 	for i, g in Config.PlaytimeGifts do
 		local f = card(2 + i, 60)
 		local what = {}
 		if g.Coins then
-			table.insert(what, "💰 " .. g.Coins .. "x capacity")
+			table.insert(what, g.Coins .. "x capacity in coins")
 		end
 		if g.BoostMinutes then
-			table.insert(what, "⚡ " .. g.BoostMinutes .. " min 2x snow")
+			table.insert(what, g.BoostMinutes .. " min 2x snow")
 		end
 		label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = g.Minutes .. " min: " .. table.concat(what, " + "), TextXAlignment = Enum.TextXAlignment.Left })
 		local left = g.Minutes * 60 - elapsed
 		if giftsClaimed[i] then
-			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 34), Text = "Claimed ✅", TextColor3 = C.green })
+			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 34), Text = "Claimed", TextColor3 = C.green })
 		else
 			rewardsRefs.gifts[i] = button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 48), Text = if left > 0 then Format.time(left) else "CLAIM" }, if left > 0 then C.cant else C.buy, function()
 				local ok = act("playtime", i)
@@ -1157,7 +1154,7 @@ renderers.Codes = function()
 	clear()
 	listLayout()
 	local f = card(1, 200)
-	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 36), Text = "🎟️ Enter a code" })
+	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 36), Text = "Enter a code" })
 	local box = new("TextBox", {
 		Parent = f,
 		Position = UDim2.fromOffset(20, 56),
@@ -1174,7 +1171,7 @@ renderers.Codes = function()
 	button({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(220, 60), Text = "REDEEM" }, C.buy, function()
 		act("redeem", box.Text)
 	end)
-	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 60), Text = "New codes drop at like & visit milestones!\nFollow @SnowballSmashRBX & join the Discord 💬", TextColor3 = C.sub })
+	label({ Parent = content, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 60), Text = "New codes drop at like & visit milestones!\nFollow @SnowballSmashRBX & join the Discord", TextColor3 = C.sub })
 end
 
 local function promptPass(id: number)
@@ -1208,9 +1205,9 @@ local TAG_COLORS = {
 	["TOP PICK"] = Color3.fromRGB(150, 80, 240),
 }
 local STORE_TABS = {
-	{ "Passes", "⭐ Passes" },
-	{ "Coins", "💰 Coins" },
-	{ "Boosts", "⚡ Boosts" },
+	{ "Passes", "Passes" },
+	{ "Coins", "Coins" },
+	{ "Boosts", "Boosts" },
 }
 local function storeItems(tab: string): { any }
 	local items = {}
@@ -1267,12 +1264,12 @@ renderers.Store = function()
 		local coins = if item.kind == "product" then productCoins(p) else nil
 		local benefit = p.Desc
 		if coins then
-			benefit = "💰 " .. Format.short(coins) .. " coins" .. (if p.BoostMinutes then " + " .. p.BoostMinutes .. " min 2x Snow" else "")
+			benefit = Format.short(coins) .. " coins" .. (if p.BoostMinutes then " + " .. p.BoostMinutes .. " min 2x Snow" else "")
 		end
 		label({ Parent = f, Position = UDim2.fromOffset(8, 114), Size = UDim2.new(1, -16, 0, 40), Text = benefit, TextColor3 = if coins then Color3.fromRGB(255, 235, 140) else C.sub, TextWrapped = true })
 		if item.kind == "pass" and hasPass(item.key) then
 			local stamp = new("Frame", { Parent = f, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 44), Rotation = -8, BackgroundColor3 = C.buy }, { corner(10), stroke(C.dark, 3) })
-			label({ Parent = stamp, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), Text = "OWNED ✅" })
+			label({ Parent = stamp, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), Text = "OWNED" })
 		else
 			button({ Parent = f, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(150, 55), Text = "R$ " .. p.Price }, C.robux, function()
 				if item.kind == "pass" then
@@ -1310,9 +1307,9 @@ renderers.Settings = function()
 	clear()
 	listLayout()
 	local rows = {
-		{ "Music", "🎵 Music" },
-		{ "Sfx", "🔊 Sound effects" },
-		{ "LowGfx", "🥔 Low graphics (less snow & particles)" },
+		{ "Music", "Music" },
+		{ "Sfx", "Sound effects" },
+		{ "LowGfx", "Low graphics (less snow & particles)" },
 	}
 	for i, r in rows do
 		local key, text = r[1], r[2]
@@ -1331,7 +1328,7 @@ renderers.Settings = function()
 	-- Avalanche (PvP) is opt-in and saved on the server.
 	local pvpOn = state ~= nil and state.PvP == true
 	local f = card(#rows + 1, 96)
-	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = "⚔️ Avalanche mode", TextXAlignment = Enum.TextXAlignment.Left })
+	label({ Parent = f, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -200, 0, 40), Text = "Avalanche mode", TextXAlignment = Enum.TextXAlignment.Left })
 	label({ Parent = f, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -200, 0, 32), Text = "+" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Glacier & Summit. Lose 30% if flattened. 30s switch delay.", TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
 	button({ Parent = f, Name = "Avalanche", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(130, 52), Text = if pvpOn then "ON" else "OFF" }, if pvpOn then C.buy else C.cant, function()
 		if act("pvp", not pvpOn) then
@@ -1613,7 +1610,7 @@ local function showNextReward()
 	local y = 190
 	rewardAmount.Visible = spec.amount ~= nil
 	if spec.amount then
-		rewardAmount.Text = "+0 💰"
+		rewardAmount.Text = "+0 Coins"
 		y += 56
 	end
 	for _, c in rewardLines:GetChildren() do
@@ -1626,7 +1623,7 @@ local function showNextReward()
 			Parent = rewardLines,
 			Position = UDim2.fromOffset(0, (i - 1) * 34),
 			Size = UDim2.fromOffset(400, 30),
-			Text = (line.icon or "") .. "  " .. (line.text or ""),
+			Text = if line.icon and line.icon ~= "" then line.icon .. "  " .. (line.text or "") else (line.text or ""),
 			TextColor3 = line.color or C.text,
 			ZIndex = 4,
 		})
@@ -1665,7 +1662,7 @@ local function showNextReward()
 			while token == countToken do
 				local t = math.min((os.clock() - t0) / 0.6, 1)
 				local e = 1 - (1 - t) * (1 - t) -- Quad Out
-				rewardAmount.Text = "+" .. Format.short(amount * e) .. " 💰"
+				rewardAmount.Text = "+" .. Format.short(amount * e) .. " Coins"
 				if ticks < 10 and os.clock() - lastTick >= 0.06 then
 					lastTick = os.clock()
 					ticks += 1
@@ -1689,7 +1686,7 @@ closeReward = function()
 	local spec = rewardCurrent
 	local center = rewardCard.AbsolutePosition + rewardCard.AbsoluteSize / 2
 	if spec and spec.amount then
-		rewardAmount.Text = "+" .. Format.short(spec.amount) .. " 💰"
+		rewardAmount.Text = "+" .. Format.short(spec.amount) .. " Coins"
 	end
 	TweenService:Create(rewardCardScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.8 }):Play()
 	TweenService:Create(rewardDim, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
@@ -1721,13 +1718,13 @@ openStarterOffer = function()
 	local lines = {}
 	local coins = productCoins(sp)
 	if coins then
-		table.insert(lines, { icon = "💰", text = Format.short(coins) .. " coins", color = Color3.fromRGB(255, 235, 140) })
+		table.insert(lines, { text = Format.short(coins) .. " coins", color = Color3.fromRGB(255, 235, 140) })
 	end
 	if sp.BoostMinutes then
-		table.insert(lines, { icon = "⚡", text = sp.BoostMinutes .. " min 2x Snow", color = Color3.fromRGB(255, 240, 150) })
+		table.insert(lines, { text = sp.BoostMinutes .. " min 2x Snow", color = Color3.fromRGB(255, 240, 150) })
 	end
 	UI.reward({
-		title = "⭐ STARTER PACK",
+		title = "STARTER PACK",
 		icon = "⭐",
 		color = C.robux,
 		lines = lines,
@@ -2091,7 +2088,7 @@ do
 					break
 				end
 			end
-			name = if value >= goal then name .. " ready!" else name .. "  " .. Format.short(value) .. " / " .. Format.short(goal) .. " 💰"
+			name = if value >= goal then name .. " ready!" else name .. "  " .. Format.short(value) .. " / " .. Format.short(goal) .. " Coins"
 		end
 		setButtonColor(face, if value >= goal then C.buy elseif first then C.purple else C.nav)
 		face.Text = name .. "  >"
@@ -2243,7 +2240,7 @@ local function frame()
 	local bEnd = ReplicatedStorage:GetAttribute("BlizzardEnd") or 0
 	local blizzard = bEnd > now
 	if blizzard then
-		spiritTitle.Text = "🌨️ BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW"
+		spiritTitle.Text = "BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW"
 		local started = ReplicatedStorage:GetAttribute("BlizzardStart") or bEnd - Config.Snowman.BlizzardDuration
 		spiritFill.Size = UDim2.fromScale(math.clamp((bEnd - now) / math.max(1, bEnd - started), 0, 1), 1)
 		spiritFill.BackgroundColor3 = C.purple
@@ -2253,14 +2250,14 @@ local function frame()
 		local p = ReplicatedStorage:GetAttribute("SpiritPoints") or 0
 		local g = ReplicatedStorage:GetAttribute("SpiritGoal") or 30
 		local you = player:GetAttribute("SpiritMine") or 0
-		spiritTitle.Text = "⛄ Team Spirit · sell half +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
+		spiritTitle.Text = "Team Spirit · sell half +" .. Config.Snowman.SellPoints .. " · smash +" .. Config.Snowman.SmashPoints
 		spiritFill.Size = UDim2.fromScale(math.clamp(p / g, 0, 1), 1)
 		spiritText.Text = string.format("%g / %d  ·  you +%g", math.floor(p * 10 + 0.5) / 10, g, math.floor(you * 10 + 0.5) / 10)
 		spiritFill.BackgroundColor3 = C.ice
 		local frac = if g > 0 then p / g else 0
 		if frac >= (UIC.SnowmanAlmostAwake or 0.8) and frac < 1 and not spiritWarned then
 			spiritWarned = true
-			UI.banner("⛄ The Giant Snowman is almost awake! Sell half a ball or smash!", C.nav)
+			UI.banner("The Giant Snowman is almost awake! Sell half a ball or smash!", C.nav)
 		elseif frac < 0.5 then
 			spiritWarned = false
 		end
@@ -2270,7 +2267,7 @@ local function frame()
 			UI.banner("🌨️ BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW FOR EVERYONE", C.purple, 3)
 			Effects.sound("Blizzard")
 		else
-			UI.toast("🌨️ The blizzard has passed. Fill the Snowman again!", "event", true)
+			UI.toast("The blizzard has passed. Fill the Snowman again!", "event", true)
 		end
 	end
 	lastBlizzard = blizzard
@@ -2279,9 +2276,9 @@ local function frame()
 		return
 	end
 
-	rebirthLabel.Text = "♻️ " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   ⚔️ " .. Format.short(state.BattlePower or 0)
+	rebirthLabel.Text = "Rebirth " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   Power " .. Format.short(state.BattlePower or 0)
 	local boostLeft = state.BoostEnds - serverNow()
-	boostLabel.Text = if boostLeft > 0 then "⚡ 2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "👑 VIP" else "")
+	boostLabel.Text = if boostLeft > 0 then "2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "VIP" else "")
 	boostLabel.Parent.Visible = boostLabel.Text ~= ""
 
 	local cap = Formulas.capacity(state.Levels.Capacity)
@@ -2310,7 +2307,7 @@ local function frame()
 		zoneLabel.Text = "Snowy Village  ·  Roll through the arch"
 	else
 		local zone = Config.Zones[z]
-		zoneLabel.Text = "📍 " .. zone.Name .. "  x" .. Format.short(zone.Mult) .. " ❄️" .. (if not zone.PvP then "" elseif state.PvP then "  ⚔️ AVALANCHE ON" else "  🛡️ Avalanche off")
+		zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. " snow" .. (if not zone.PvP then "" elseif state.PvP then "  AVALANCHE ON" else "  Avalanche off")
 	end
 
 	-- Hints / tutorial
@@ -2330,13 +2327,13 @@ local function frame()
 		pulseHint = false
 		hintLabel.TextTransparency = 0
 		if state.Tutorial == 0 then
-			hintLabel.Text = if z == 0 then "👉 Walk forward into the Meadow to start rolling!" else "❄️ Keep walking to roll up snow!"
+			hintLabel.Text = if z == 0 then "Walk forward into the Meadow to start rolling!" else "Keep walking to roll up snow!"
 		elseif state.Tutorial == 1 then
-			hintLabel.Text = "❄️ Fill your ball, then sell it for coins!"
+			hintLabel.Text = "Fill your ball, then sell it for coins!"
 		elseif state.Tutorial == 2 then
-			hintLabel.Text = "🛒 Spend your coins on Upgrades!"
+			hintLabel.Text = "Spend your coins on Upgrades!"
 		elseif state.Tutorial == 3 then
-			hintLabel.Text = "💥 Bigger balls SMASH fences, trees & houses!"
+			hintLabel.Text = "Bigger balls SMASH fences, trees & houses!"
 		else
 			hintLabel.Text = ""
 		end

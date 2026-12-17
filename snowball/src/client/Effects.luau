@@ -364,7 +364,7 @@ function Effects.init()
 		if kind == "sell" then
 			local r = root(who)
 			if r and (mine or (Workspace.CurrentCamera.CFrame.Position - r.Position).Magnitude < 120) then
-				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " 💰", Color3.fromRGB(255, 215, 70), if mine then 1.3 else 0.7)
+				floatText(r.Position + Vector3.new(0, 5, 0), "+" .. Format.short(a) .. " coins", Color3.fromRGB(255, 215, 70), if mine then 1.3 else 0.7)
 			end
 			if mine then
 				Effects.sound("Sell", 1, 1)
@@ -391,7 +391,7 @@ function Effects.init()
 					Effects.sound(if radius >= 6 then "BigSmash" else "Smash", 1, 0.85 + math.random() * 0.3)
 					-- reward is the snow actually added: 0 when your ball was already full.
 					if reward and reward > 0 then
-						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " ❄️", Color3.fromRGB(150, 225, 255), 1.2)
+						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! +" .. Format.short(reward) .. " snow", Color3.fromRGB(150, 225, 255), 1.2)
 					elseif reward ~= nil then
 						floatText(pos + Vector3.new(0, radius + 3, 0), "SMASH! (ball FULL)", Color3.fromRGB(255, 170, 70), 1)
 					end

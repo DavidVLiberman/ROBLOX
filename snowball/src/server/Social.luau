@@ -61,7 +61,7 @@ function Social.onPlayer(player: Player)
 		data.WelcomeBoost = true
 		Gameplay.addBoost(data, Config.Friends.WelcomeBoostMinutes)
 		Gameplay.markDirty(player)
-		Gameplay.notify(player, "🎁 Welcome! 2x snow for " .. Config.Friends.WelcomeBoostMinutes .. " minutes", "good")
+		Gameplay.notify(player, "Welcome! 2x snow for " .. Config.Friends.WelcomeBoostMinutes .. " minutes", "good")
 	end
 end
 

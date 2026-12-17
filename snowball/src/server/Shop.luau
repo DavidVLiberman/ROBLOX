@@ -26,15 +26,15 @@ local function grantCoinsAndBoost(player: Player, data: any, reward: any): strin
 	if reward.Coins then
 		local coins = math.floor(Gameplay.capacity(data) * reward.Coins * Formulas.rebirthMult(data.Rebirths))
 		data.Coins += coins
-		table.insert(parts, "+" .. Format.short(coins) .. " 💰")
+		table.insert(parts, "+" .. Format.short(coins) .. " coins")
 	end
 	if reward.BoostMinutes then
 		Gameplay.addBoost(data, reward.BoostMinutes)
-		table.insert(parts, reward.BoostMinutes .. " min 2x Snow ⚡")
+		table.insert(parts, reward.BoostMinutes .. " min 2x Snow")
 	end
 	if reward.Skin and not data.Skins[reward.Skin] then
 		data.Skins[reward.Skin] = true
-		table.insert(parts, reward.Skin .. " ball skin 🎨")
+		table.insert(parts, reward.Skin .. " ball skin")
 	end
 	Gameplay.markDirty(player)
 	return table.concat(parts, ", ")
@@ -113,7 +113,7 @@ actions.quest = function(player, data, request)
 	local coins = math.floor(Gameplay.capacity(data) * Config.QuestReward)
 	data.Coins += coins
 	Gameplay.markDirty(player)
-	return true, "Quest reward: +" .. Format.short(coins) .. " 💰"
+	return true, "Quest reward: +" .. Format.short(coins) .. " coins"
 end
 
 actions.upgrade = function(player, data, name)
@@ -127,7 +127,7 @@ actions.upgrade = function(player, data, name)
 	end
 	local cost = Formulas.upgradeCost(name, level)
 	if data.Coins < cost then
-		return false, "Need " .. Format.short(cost - data.Coins) .. " more 💰"
+		return false, "Need " .. Format.short(cost - data.Coins) .. " more coins"
 	end
 	data.Coins -= cost
 	data.Levels[name] = level + 1
@@ -155,7 +155,7 @@ actions.unlockZone = function(player, data, index)
 		return false, "Unlock the previous zone first"
 	end
 	if data.Coins < zone.Cost then
-		return false, "Need " .. Format.short(zone.Cost - data.Coins) .. " more 💰"
+		return false, "Need " .. Format.short(zone.Cost - data.Coins) .. " more coins"
 	end
 	data.Coins -= zone.Cost
 	data.Zones[key] = true
@@ -178,7 +178,7 @@ end
 actions.rebirth = function(player, data)
 	local cost = Formulas.rebirthCost(data.Rebirths)
 	if data.Coins < cost then
-		return false, "Need " .. Format.short(cost - data.Coins) .. " more 💰"
+		return false, "Need " .. Format.short(cost - data.Coins) .. " more coins"
 	end
 	data.Rebirths += 1
 	data.Coins = 0
@@ -194,7 +194,7 @@ actions.rebirth = function(player, data)
 	Gameplay.teleport(player, 0)
 	Remotes.Effect:FireAllClients("rebirth", player, data.Rebirths)
 	Badges.award(player, "FirstRebirth")
-	return true, "♻️ REBIRTH " .. data.Rebirths .. "! Snow is now x" .. Formulas.rebirthMult(data.Rebirths)
+	return true, "REBIRTH " .. data.Rebirths .. "! Snow is now x" .. Formulas.rebirthMult(data.Rebirths)
 end
 
 actions.equipSkin = function(player, data, id)
@@ -219,7 +219,7 @@ actions.redeem = function(player, data, code)
 	code = string.upper((code:gsub("%s", "")))
 	local reward = Codes[code]
 	if not reward then
-		return false, "That code doesn't exist (yet 👀)"
+		return false, "That code doesn't exist (yet!)"
 	end
 	if data.Codes[code] then
 		return false, "Already redeemed"
@@ -255,7 +255,7 @@ actions.playtime = function(player, data, index)
 		return false, "Not ready yet"
 	end
 	claimed[index] = true
-	return true, "🎁 Gift: " .. grantCoinsAndBoost(player, data, gift)
+	return true, "Gift: " .. grantCoinsAndBoost(player, data, gift)
 end
 
 actions.sell = function(player, data)
@@ -299,8 +299,8 @@ actions.pvp = function(player, data, on)
 	if on then Gameplay.shield(player) end
 	Gameplay.markDirty(player)
 	return true, if on
-		then "⚔️ Avalanche ON: +" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Avalanche zones. Big balls can flatten you!"
-		else "🛡️ Avalanche OFF: nobody can flatten you, and you can't flatten anyone"
+		then "Avalanche ON: +" .. math.floor(Config.PvP.OptInBonus * 100) .. "% snow in Avalanche zones. Big balls can flatten you!"
+		else "Avalanche OFF: nobody can flatten you, and you can't flatten anyone"
 end
 
 actions.giftTimes = function(player, data)
@@ -354,7 +354,7 @@ function Shop.init()
 			return false, "Not ready"
 		end
 		if FIGHT_BLOCKED[action] and Shop.isFighting and Shop.isFighting(player) then
-			return false, "Finish your snowball fight first! ⚔️"
+			return false, "Finish your snowball fight first!"
 		end
 		local ok, a, b, c = pcall(handler, player, data, arg)
 		if not ok then

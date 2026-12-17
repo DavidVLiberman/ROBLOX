@@ -48,7 +48,7 @@ local function buildBoard()
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(255, 220, 90)
-	title.Text = "🏆 BIGGEST SELL EVER 🏆"
+	title.Text = "BIGGEST SELL EVER"
 	title.Parent = bg
 	for i = 1, 10 do
 		local row = Instance.new("TextLabel")
@@ -95,7 +95,7 @@ local function refresh()
 		if e then
 			local v = e.value
 			local shown = if v > 1e15 then 10 ^ ((v - 1e15) / 1e6) else v
-			rows[i].Text = "  " .. i .. ".  " .. nameOf(tonumber(e.key) or 0) .. "  —  💰 " .. Format.short(shown)
+			rows[i].Text = "  " .. i .. ".  " .. nameOf(tonumber(e.key) or 0) .. "  —  " .. Format.short(shown) .. " coins"
 		else
 			rows[i].Text = "  " .. i .. ".  ---"
 		end

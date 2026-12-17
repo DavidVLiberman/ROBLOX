@@ -54,7 +54,6 @@ function Quests.snapshot(data: any)
 		table.insert(list, {
 			Id = row.Id,
 			Text = string.format(row.Text, goal),
-			Icon = row.Icon,
 			Goal = goal,
 			Progress = math.floor(q.Progress[row.Id] or 0),
 			Claimed = q.Claimed[row.Id] == true,

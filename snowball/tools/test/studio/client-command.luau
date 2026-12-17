@@ -53,7 +53,7 @@ end
 replace("local Action = remotes[^\n]+",[[
 local Action={calls=0,InvokeServer=function(self,key)
     if key=="giftTimes" then return true,13,{} end
-    if key=="redeem" then return true,"Code redeemed: +200 💰" end
+    if key=="redeem" then return true,"Code redeemed: +200 coins" end
     assert(key=="rebirth")
     self.calls+=1
     return false

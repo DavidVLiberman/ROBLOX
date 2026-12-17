@@ -177,3 +177,18 @@ Optional, about 10 more: quests scroll, lock, check/claimed stamp, trophy, auto-
 - A small **snow cap on top of every icon** to tie the set together.
 - Aim for the glossy look of PS99 and Grow a Garden rather than the flat white silhouettes of Bee Swarm.
 - Draw at 256 px, export at 128 px, and test at 40 px on a phone.
+
+## 5. Addendum (Dec 17, 2026): Steal an Egg
+
+*Researcher agent `ui-emoji-cleanup`. I checked 5 in-game screenshots from guide sites. The counts below are my own from those screenshots.*
+
+### Steal an Egg
+Steal an Egg went viral in Aug 2026 and peaked above 500K players. MassivelyOP later reported that Roblox removed it ([MassivelyOP](https://massivelyop.com/2026/08/29/roblox-clamps-down-on-gen-ai-brainrot-scrolling-games-after-steal-an-egg-goes-viral/), [player.one](https://www.player.one/robloxs-steal-egg-beating-some-platforms-biggest-games-164086)), so I could not open its live page.
+
+| | |
+|---|---|
+| Emoji level in UI | **One per screen at most.** The HUD, buttons, Pet Index and shop show **0 emojis**. The only emoji is a face after the biome name in the zone banner ("Snow 😟", "Lake 😐"), which works as a difficulty marker ([gamepass guide](https://allthings.how/steal-an-egg-how-to-get-gamepasses-in-roblox/), [selling guide](https://allthings.how/steal-an-egg-on-roblox-how-to-sell-eggs-for-money/), [beginner guide](https://allthings.how/steal-an-egg-beginner-guide-biomes-speed-and-pets-explained/)) |
+| Instead | **Buttons:** flat green/blue buttons with a drawn white icon and a word ("cart image + Shop", "book image + Index"), plus square icon tiles for eggs and pets.<br>**Currency:** plain stroked text such as `$37.9M` in green, and a drawn boot icon for speed (`47K`).<br>**Pet Index:** reward chips are drawn icons (boot, cash stack) with `+420` and `$100`, and the button just says `CLAIM!`. |
+| Takeaway | Steal an Egg and the 10 games in section 1 agree. Numbers carry a drawn icon or a plain prefix (`$`), never an emoji. At most one emoji appears, in a short announcement-style banner. |
+
+**What this means for Snowball Smash:** emojis stay only in short banners and toasts, at most one each, at the start. HUD numbers use words ("Coins", "Snow", "Power") until drawn icons exist. Menu tiles keep one emoji each as a placeholder icon.
