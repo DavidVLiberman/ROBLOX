@@ -20,12 +20,13 @@ Config.TickRate = 0.2 -- seconds between server gameplay ticks
 -- (highest zone unlocked). Levels a save already has above its cap are kept (never clamped); only
 -- buying more waits for the next zone. Tuned by tools/test/pacing.luau against the targets in
 -- docs/research-grind-pacing.md (made grindier at the owner's request).
+-- Icon fields name a drawn icon in src/client/Icons.luau ("kind", "kindN" or "kind:TAG"), not an emoji.
 Config.Upgrades = {
-	Capacity = { Name = "Bigger Ball", Icon = "⚪", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 84,
+	Capacity = { Name = "Bigger Ball", Icon = "ball", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 84,
 		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
-	Power = { Name = "Roll Power", Icon = "💪", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 84,
+	Power = { Name = "Roll Power", Icon = "snow", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 84,
 		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
-	Speed = { Name = "Fast Boots", Icon = "👟", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
+	Speed = { Name = "Fast Boots", Icon = "speed", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
 }
 Config.UpgradeCap = { Base = 4, PerZone = 4, Upgrades = { Capacity = true, Power = true } }
 Config.UpgradeOrder = { "Capacity", "Power", "Speed" }
@@ -485,23 +486,23 @@ Config.Skins = {
 
 -- Monetization: paste your real IDs here. 0 = not set up yet. ---------------
 Config.GamePasses = {
-	DoubleSnow = { Id = 0, Price = 199, Name = "2x Snow", Desc = "Gather twice the snow forever", Icon = "❄️", Tag = "TOP PICK" },
-	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins", Icon = "💰" },
-	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full", Icon = "🤖" },
-	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed", Icon = "👟" },
-	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, sell anywhere, VIP tag", Icon = "👑" },
+	DoubleSnow = { Id = 0, Price = 199, Name = "2x Snow", Desc = "Gather twice the snow forever", Icon = "snow:2x", Tag = "TOP PICK" },
+	DoubleCoins = { Id = 0, Price = 249, Name = "2x Coins", Desc = "Sell snow for twice the coins", Icon = "coin:2x" },
+	AutoSell = { Id = 0, Price = 149, Name = "Auto Sell", Desc = "Your ball sells itself when it's full", Icon = "coin2:AUTO" },
+	Speed = { Id = 0, Price = 99, Name = "Speed Boots", Desc = "+30% walk speed", Icon = "speed" },
+	VIP = { Id = 0, Price = 299, Name = "VIP", Desc = "+25% coins, Galaxy ball, sell anywhere, VIP tag", Icon = "crown" },
 }
 Config.PassOrder = { "DoubleSnow", "DoubleCoins", "AutoSell", "Speed", "VIP" }
 
 -- Developer products. Coins packs scale with your capacity.
 Config.Products = {
-	StarterPack = { Id = 0, Price = 49, Name = "Starter Pack", Desc = "50x capacity coins + 30 min 2x boost (once)", CapacityCoins = 50, BoostMinutes = 30, Once = true, Icon = "⭐", Tag = "ONE TIME" },
-	CoinsSmall = { Id = 0, Price = 25, Name = "Coin Pouch", Desc = "15x capacity in coins", CapacityCoins = 15, Icon = "💰" },
-	CoinsMedium = { Id = 0, Price = 75, Name = "Coin Sack", Desc = "50x capacity in coins", CapacityCoins = 50, Icon = "💰", Tag = "POPULAR" },
-	CoinsLarge = { Id = 0, Price = 199, Name = "Coin Chest", Desc = "150x capacity in coins", CapacityCoins = 150, Icon = "💰" },
-	CoinsHuge = { Id = 0, Price = 499, Name = "Coin Vault", Desc = "450x capacity in coins", CapacityCoins = 450, Icon = "💰", Tag = "BEST VALUE" },
-	InstantFill = { Id = 0, Price = 19, Name = "Instant Fill", Desc = "Fill your snowball to max right now", Fill = true, Icon = "❄️" },
-	ServerBlizzard = { Id = 0, Price = 59, Name = "Server Blizzard", Desc = "Start a x3 blizzard for the whole server", Blizzard = true, Icon = "🌨️" },
+	StarterPack = { Id = 0, Price = 49, Name = "Starter Pack", Desc = "50x capacity coins + 30 min 2x boost (once)", CapacityCoins = 50, BoostMinutes = 30, Once = true, Icon = "gift", Tag = "ONE TIME" },
+	CoinsSmall = { Id = 0, Price = 25, Name = "Coin Pouch", Desc = "15x capacity in coins", CapacityCoins = 15, Icon = "coin" },
+	CoinsMedium = { Id = 0, Price = 75, Name = "Coin Sack", Desc = "50x capacity in coins", CapacityCoins = 50, Icon = "coin2", Tag = "POPULAR" },
+	CoinsLarge = { Id = 0, Price = 199, Name = "Coin Chest", Desc = "150x capacity in coins", CapacityCoins = 150, Icon = "coin3" },
+	CoinsHuge = { Id = 0, Price = 499, Name = "Coin Vault", Desc = "450x capacity in coins", CapacityCoins = 450, Icon = "coin4", Tag = "BEST VALUE" },
+	InstantFill = { Id = 0, Price = 19, Name = "Instant Fill", Desc = "Fill your snowball to max right now", Fill = true, Icon = "ball:MAX" },
+	ServerBlizzard = { Id = 0, Price = 59, Name = "Server Blizzard", Desc = "Start a x3 blizzard for the whole server", Blizzard = true, Icon = "snow:x3" },
 }
 Config.ProductOrder = { "StarterPack", "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge", "InstantFill", "ServerBlizzard" }
 

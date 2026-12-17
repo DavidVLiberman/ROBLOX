@@ -20,7 +20,7 @@ local Effects = require(script.Parent.Effects)
 local Audio = require(script.Parent.Audio)
 
 local player = Players.LocalPlayer
-local UI = { starterTrail = require(script.Parent.StarterTrail) }
+local UI = { starterTrail = require(script.Parent.StarterTrail), icons = require(script.Parent.Icons) }
 local UIC = Config.UI or {}
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -426,7 +426,7 @@ local function rewardFromMessage(action: string, msg: string): any
 	if action == "daily" and prefix then
 		title = string.upper(prefix) .. "!"
 	end
-	local spec: any = { title = title, lines = {}, icon = if action == "redeem" then "🎟️" else "🎁" }
+	local spec: any = { title = title, lines = {}, icon = if action == "redeem" then "ticket" else "gift" }
 	for part in string.gmatch(rest, "[^,]+") do
 		part = string.gsub(part, "^%s+", "")
 		part = string.gsub(part, "%s+$", "")
@@ -514,15 +514,16 @@ local coinPill = new("Frame", {
 }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(255, 230, 110), Color3.fromRGB(245, 160, 20)) })
 local coinPillScale = new("UIScale", { Parent = coinPill })
 shine(coinPill, 20)
+-- Drawn coin (src/client/Icons.luau) instead of an emoji: it gets the same dark outline as the pill.
 local coinIcon = new("Frame", {
 	Parent = coinPill,
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, -6, 0.5, 0),
-	Size = UDim2.fromOffset(66, 66),
-	BackgroundColor3 = Color3.fromRGB(255, 220, 80),
+	Position = UDim2.new(0, -10, 0.5, 0),
+	Size = UDim2.fromOffset(76, 76),
+	BackgroundTransparency = 1,
 	ZIndex = 3,
-}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(255, 245, 170), Color3.fromRGB(240, 170, 30)) })
-label({ Parent = coinIcon, Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Text = "💰", ZIndex = 4 })
+})
+UI.icons.draw(coinIcon, "coin", 4)
 local coinsLabel = label({ Parent = coinPill, Position = UDim2.fromOffset(70, 6), Size = UDim2.new(1, -118, 1, -12), Text = "0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 -- "+" opens the Store on the Coins tab.
 do
@@ -604,7 +605,7 @@ do
 		BackgroundColor3 = Color3.fromRGB(150, 220, 255),
 		ZIndex = 4,
 	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(nil, 3.5), gradient(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 190, 255)) })
-	label({ Parent = barIcon, Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), Text = "❄️", ZIndex = 5 })
+	UI.icons.draw(new("Frame", { Parent = barIcon, Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), BackgroundTransparency = 1, ZIndex = 5 }), "snow", 5)
 end
 
 local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Position = UDim2.fromOffset(40, 6), Text = "0 / 40", ZIndex = 3 })
@@ -817,7 +818,7 @@ renderers.Upgrades = function()
 		local u = Config.Upgrades[key]
 		local level = state.Levels[key] or 0
 		local f = card(i)
-		label({ Parent = f, Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(60, 70), Text = u.Icon })
+		UI.icons.draw(new("Frame", { Parent = f, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(60, 62), BackgroundTransparency = 1 }), u.Icon)
 		label({ Parent = f, Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -260, 0, 32), Text = u.Name .. "  (Lv " .. level .. ")", TextXAlignment = Enum.TextXAlignment.Left })
 		local now, nxt
 		if key == "Capacity" then
@@ -1303,7 +1304,7 @@ renderers.Store = function()
 		local p = item.p
 		local f = new("Frame", { Parent = grid, LayoutOrder = i, BackgroundColor3 = C.panel2 }, { corner(14), stroke(nil, 3), gradient(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 205, 230)) })
 		local iconSize = if touch then 60 else 72
-		label({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(iconSize, iconSize), Text = p.Icon or "💎" })
+		UI.icons.draw(new("Frame", { Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(iconSize, iconSize), BackgroundTransparency = 1 }), p.Icon or "gem")
 		label({ Parent = f, Position = UDim2.fromOffset(8, iconSize + 10), Size = UDim2.new(1, -16, 0, 30), Text = p.Name })
 		local coins = if item.kind == "product" then productCoins(p) else nil
 		local benefit = p.Desc
@@ -1553,7 +1554,7 @@ for i = 1, 12 do
 	})
 	rayFrames[i] = r
 end
-local rewardIcon = label({ Parent = rewardCard, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 125), Size = UDim2.fromOffset(110, 110), Text = "🎁", ZIndex = 3 })
+local rewardIcon = label({ Parent = rewardCard, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 125), Size = UDim2.fromOffset(110, 110), Text = "", ZIndex = 3 })
 local rewardIconScale = new("UIScale", { Parent = rewardIcon })
 local rewardSkin = new("Frame", {
 	Parent = rewardCard,
@@ -1655,7 +1656,7 @@ local function showNextReward()
 	else
 		rewardSkin.Visible = false
 		rewardIcon.Visible = true
-		rewardIcon.Text = spec.icon or (if spec.amount then "💰" else "🎁")
+		UI.icons.draw(rewardIcon, spec.icon or (if spec.amount then "coin3" else "gift"), 3)
 		popIn(rewardIconScale)
 	end
 
@@ -1778,7 +1779,7 @@ openStarterOffer = function()
 	end
 	UI.reward({
 		title = "STARTER PACK",
-		icon = "⭐",
+		icon = "gift",
 		color = C.robux,
 		lines = lines,
 		offer = true,
@@ -1887,20 +1888,21 @@ Buddies.init({
 renderers.Buddies = Buddies.render
 do
 	local MENU = {
-		{ "Upgrades", "🛒", "Upgrades", C.green },
-		{ "Zones", "🗺️", "Zones", C.ice },
-		{ "Rebirth", "♻️", "Rebirth", C.purple },
-		{ "Skins", "🎨", "Ball Skins", C.orange },
-		{ "Rewards", "🎁", "Rewards", C.gold },
-		{ "Codes", "🎟️", "Codes", Color3.fromRGB(255, 110, 170) },
-		{ "Store", "💎", "Store", Color3.fromRGB(80, 200, 255) },
-		{ "Settings", "⚙️", "Settings", C.grey },
-		{ "Buddies", "❄️", "Snow Buddies", Color3.fromRGB(145,120,255) },
-		{ "Duels", "⚔️", "Duels", Color3.fromRGB(230, 80, 100) },
+		-- Icons are drawn shapes (src/client/Icons.luau), not emojis; the caption under each names it.
+		{ "Upgrades", "arrow", "Upgrades", C.green },
+		{ "Zones", "pin", "Zones", C.ice },
+		{ "Rebirth", "rebirth", "Rebirth", C.purple },
+		{ "Skins", "skins", "Ball Skins", C.orange },
+		{ "Rewards", "gift", "Rewards", C.gold },
+		{ "Codes", "ticket", "Codes", Color3.fromRGB(255, 110, 170) },
+		{ "Store", "gem", "Store", Color3.fromRGB(80, 200, 255) },
+		{ "Settings", "gear", "Settings", C.grey },
+		{ "Buddies", "snow", "Snow Buddies", Color3.fromRGB(145,120,255) },
+		{ "Duels", "swords", "Duels", Color3.fromRGB(230, 80, 100) },
 	}
 	for i, m in MENU do
 		local key, icon, title, color = m[1], m[2], m[3], m[4]
-		WINDOW_TITLES[key] = icon .. " " .. title
+		WINDOW_TITLES[key] = title
 		local b, holder = button({ Parent = menu, LayoutOrder = i, Size = UDim2.fromOffset(78, 78), Text = "" }, color, function()
 			if key == "Rewards" then
 				refreshGiftTimes()
@@ -1912,7 +1914,7 @@ do
 			-- Display an original companion on the collection tile.
 			require(script.Parent.BuddyModels).portrait(b, "Pip", UDim2.fromScale(.15,-.06), UDim2.fromScale(.7,.73), false)
 		else
-			label({ Parent = b, Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+			UI.icons.draw(new("Frame", { Parent = b, Size = UDim2.new(0.9, 0, 0.56, 0), Position = UDim2.fromScale(0.05, 0.06), BackgroundTransparency = 1, ZIndex = 3 }), icon, 3)
 		end
 		label({ Parent = b, Name = "Caption", Size = UDim2.new(1, 4, 0.3, 0), Position = UDim2.new(0, -2, 0.66, 0), Text = key, ZIndex = 3 })
 		menuHolders[key] = holder
@@ -1958,24 +1960,24 @@ do
 			pad.PaddingTop = UDim.new(0, 2)
 			pad.PaddingBottom = UDim.new(0, 2)
 		end
-		label({ Parent = face, Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.02), Text = icon, ZIndex = 3 })
+		UI.icons.draw(new("Frame", { Parent = face, Size = UDim2.new(0.9, 0, 0.54, 0), Position = UDim2.fromScale(0.05, 0.05), BackgroundTransparency = 1, ZIndex = 3 }), icon, 3)
 		local sub = label({ Parent = face, Name = "Caption", Size = UDim2.new(1, 4, 0.32, 0), Position = UDim2.new(0, -2, 0.64, 0), Text = "", ZIndex = 3 })
 		local bf, bt = badge(face)
 		rail[key] = { face = face, holder = holder, sub = sub, badge = bf, badgeText = bt, wobble = false, phase = order * 0.7 }
 	end
-	railTile("Gift", 1, "🎁", C.gold, function()
+	railTile("Gift", 1, "gift", C.gold, function()
 		refreshGiftTimes()
 		showWindow("Rewards")
 	end)
-	railTile("Daily", 2, "⭐", C.nav, function()
+	railTile("Daily", 2, "calendar", C.nav, function()
 		refreshGiftTimes()
 		showWindow("Rewards")
 	end)
-	railTile("Starter", 3, "⭐", C.robux, function()
+	railTile("Starter", 3, "gem", C.robux, function()
 		openStarterOffer()
 	end)
 	rail.Starter.holder.Visible = false
-	railTile("Invite", 4, "👋", C.buy, function()
+	railTile("Invite", 4, "person:+", C.buy, function()
 		local SocialService = game:GetService("SocialService")
 		local okCan, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
 		if okCan and can then
@@ -2089,7 +2091,7 @@ local function checkTiers(cap: number)
 	end
 	if best and best.req > (lastTierReq :: number) then
 		lastTierReq = best.req
-		UI.banner("💥 You can now SMASH " .. plural(best.kind) .. "!", C.orange)
+		UI.banner("You can now SMASH " .. plural(best.kind) .. "!", C.orange)
 		Effects.sound("Upgrade")
 		local root = myRoot()
 		local pos = root and Balls.nearestProp(best.kind, root.Position)
@@ -2136,7 +2138,7 @@ local function onBigMoment(kind: string, a: any)
 		end
 		local zone = Config.Zones[tonumber(a) or 0]
 		if zone then
-			UI.banner("🗺️ NEW ZONE: " .. zone.Name .. " (x" .. Format.short(zone.Mult) .. " snow)", darken(zone.Color, 0.2))
+			UI.banner("NEW ZONE: " .. zone.Name .. " (x" .. Format.short(zone.Mult) .. " snow)", darken(zone.Color, 0.2))
 			Effects.flash(Color3.new(1, 1, 1), 0.6)
 			if tonumber(a) == (UIC.StarterOfferZone or 2) then
 				task.delay(3.5, maybeAutoOffer)
@@ -2144,7 +2146,7 @@ local function onBigMoment(kind: string, a: any)
 		end
 	elseif kind == "rebirth" then
 		local n = tonumber(a) or 0
-		UI.banner("♻️ REBIRTH " .. n .. "! x" .. Formulas.rebirthMult(n) .. " SNOW & COINS FOREVER", C.purple, 3)
+		UI.banner("REBIRTH " .. n .. "! x" .. Formulas.rebirthMult(n) .. " SNOW & COINS FOREVER", C.purple, 3)
 		Effects.flash(C.purple, 0.55)
 	end
 end
@@ -2382,7 +2384,7 @@ local function frame()
 	end
 
 	rebirthLabel.Text = if isTouch() -- shorter on touch screens so the text stays readable
-		then "♻️ " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")  ⚔️ " .. Format.short(state.BattlePower or 0)
+		then "Rebirth " .. state.Rebirths .. " · Power " .. Format.short(state.BattlePower or 0)
 		else "Rebirth " .. state.Rebirths .. " (x" .. Formulas.rebirthMult(state.Rebirths) .. ")   Power " .. Format.short(state.BattlePower or 0)
 	local boostLeft = state.BoostEnds - serverNow()
 	boostLabel.Text = if boostLeft > 0 then "2x Snow: " .. Format.time(boostLeft) else (if hasPass("VIP") then "VIP" else "")
@@ -2416,7 +2418,7 @@ local function frame()
 	else
 		local zone = Config.Zones[z]
 		if isTouch() then -- shorter on touch screens so the text stays readable over a narrow bar
-			zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. (if not zone.PvP then "" elseif state.PvP then "  ⚔️ ON" else "  ⚔️ off")
+			zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. (if not zone.PvP then "" elseif state.PvP then "  PvP ON" else "  PvP off")
 		else
 			zoneLabel.Text = zone.Name .. "  x" .. Format.short(zone.Mult) .. " snow" .. (if not zone.PvP then "" elseif state.PvP then "  AVALANCHE ON" else "  Avalanche off")
 		end
@@ -2659,8 +2661,10 @@ function UI.init()
 	local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 	notify.OnClientEvent:Connect(function(text: string, kind: string?)
 		-- Purchases get the reward card instead of a toast.
-		if type(text) == "string" and kind == "good" and string.sub(text, 1, #"💎") == "💎" then
-			UI.reward({ title = "THANK YOU!", icon = "💎", lines = { { icon = "", text = (string.gsub(text, "^💎%s*", "")) } } })
+		-- Matches the two purchase messages in server/Monetization.luau ("Thanks for buying X!",
+		-- "You got X! Thank you!"). Keep both sides in sync.
+		if type(text) == "string" and kind == "good" and (string.find(text, "^Thanks for buying ") or string.find(text, "! Thank you!$")) then
+			UI.reward({ title = "THANK YOU!", icon = "gem", lines = { { icon = "", text = text } } })
 			return
 		end
 		UI.toast(text, kind)

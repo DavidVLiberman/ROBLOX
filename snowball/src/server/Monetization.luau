@@ -130,7 +130,7 @@ local function grantProduct(player: Player, data: any, name: string, product: an
 		end
 	end
 	Gameplay.markDirty(player)
-	Gameplay.notify(player, "💎 Thanks for buying " .. product.Name .. "!", "good")
+	Gameplay.notify(player, "Thanks for buying " .. product.Name .. "!", "good")
 	return true
 end
 
@@ -140,7 +140,7 @@ function Monetization.init()
 			local name = passNameById(passId)
 			if name then
 				applyPass(player, name)
-				Gameplay.notify(player, "💎 You got " .. Config.GamePasses[name].Name .. "! Thank you!", "good")
+				Gameplay.notify(player, "You got " .. Config.GamePasses[name].Name .. "! Thank you!", "good")
 			end
 		end
 	end)

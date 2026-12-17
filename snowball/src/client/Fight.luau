@@ -700,7 +700,7 @@ function Fight.init(ui: any)
 			closeRequest()
 			duel.name, duel.wins, duel.round = data.name or "?", { 0, 0 }, 0
 			setMode("duel")
-			ui.banner("⚔️ DUEL vs " .. duel.name .. " · Power " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
+			ui.banner("DUEL vs " .. duel.name .. " · Power " .. Format.short(data.power or 0), Color3.fromRGB(205, 60, 90), 2.5)
 		elseif kind == "round" then
 			releaseThrow()
 			Fight.live = false
@@ -753,11 +753,11 @@ function Fight.init(ui: any)
 			end
 			task.delay(1.8, function()
 				if mode and (mode ~= "duel" or duel.ends ~= -1) then return end
-				ui.reward({ title = title, icon = if data.won then "🏆" else "❄️", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
+				ui.reward({ title = title, icon = if data.won then "trophy" else "snow", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
 			end)
 		elseif kind == "eventOpen" then
 			if not mode and not inFight(player) then
-				ui.banner("❄️ SNOWBALL FIGHT! Red vs Blue · tap JOIN", Color3.fromRGB(110, 90, 230), 3)
+				ui.banner("SNOWBALL FIGHT! Red vs Blue · tap JOIN", Color3.fromRGB(110, 90, 230), 3)
 				Effects.sound("Fanfare", 0.6, 1.1)
 			end
 		elseif kind == "eventStart" then
@@ -790,7 +790,7 @@ function Fight.init(ui: any)
 				table.insert(lines, { text = "MVP: " .. data.mvp .. " (" .. (data.mvpKOs or 0) .. " KOs)" })
 			end
 			task.delay(1.8, function()
-				ui.reward({ title = title, icon = "⚔️", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
+				ui.reward({ title = title, icon = "swords", lines = lines, amount = if (data.coins or 0) > 0 then data.coins else nil })
 			end)
 		end
 	end)
