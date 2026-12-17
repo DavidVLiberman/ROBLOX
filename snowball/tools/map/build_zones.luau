@@ -283,19 +283,19 @@ local function gateText(gate, i: number)
 		if d:IsA("TextLabel") and d.Parent and d.Parent.Parent then
 			local host = d.Parent.Parent.Name
 			if host == "Banner" then
-				d.Text = if string.find(d.Text, "SNOW", 1, true) then "❄️ " .. name .. "  " .. mult .. " ❄️" else "❄️ " .. name .. " ❄️"
+				d.Text = if string.find(d.Text, "SNOW", 1, true) then name .. "  ·  " .. mult else name
 			elseif host == "Wall" then
-				local lines = { "🔒 " .. name, "💰 " .. Format.short(zone.Cost) .. " to unlock", mult }
+				local lines = { "LOCKED: " .. name, Format.short(zone.Cost) .. " coins to unlock", mult }
 				if (zone.Rebirths or 0) > 0 then
 					table.insert(lines, "REBIRTH " .. zone.Rebirths .. " NEEDED")
 				end
 				if zone.PvP then
-					table.insert(lines, "⚠️ AVALANCHE ZONE")
+					table.insert(lines, "AVALANCHE ZONE")
 				end
 				d.Text = table.concat(lines, "\n")
 			end
 		elseif d:IsA("ProximityPrompt") then
-			d.ActionText = "Unlock (" .. Format.short(zone.Cost) .. " 💰)"
+			d.ActionText = "Unlock (" .. Format.short(zone.Cost) .. " coins)"
 			d.ObjectText = name
 		end
 	end
@@ -709,6 +709,27 @@ end
 if #overBudget > 0 then
 	error(table.concat(overBudget, "\n"))
 end
+
+-- 6. Signs use words, not emojis (docs/research-ui-emojis-2.md): strip emoji from every sign
+-- and prompt in the map, Studio-built ones included.
+local function noEmoji(t: string): string
+	t = string.gsub(t, "[\240-\244][\128-\191][\128-\191][\128-\191]", "") -- U+10000 and up
+	t = string.gsub(t, "\226[\152-\158][\128-\191]", "") -- U+2600-27BF symbols
+	t = string.gsub(t, "\226\172[\128-\191]", "") -- U+2B00-2B3F (star)
+	t = string.gsub(t, "\239\184\143", "") -- variation selector
+	t = string.gsub(t, "[ \t]+\n", "\n")
+	t = string.gsub(t, "\n[ \t]+", "\n")
+	t = string.gsub(t, "  +", "  ")
+	return (string.match(t, "^%s*(.-)%s*$"))
+end
+for _, d in map:GetDescendants() do
+	if d:IsA("TextLabel") then
+		d.Text = noEmoji(d.Text)
+	elseif d:IsA("ProximityPrompt") then
+		d.ActionText, d.ObjectText = noEmoji(d.ActionText), noEmoji(d.ObjectText)
+	end
+end
+
 local bytes = patchNumbers(roblox.serializeModel({ map }))
 -- Read it back: every generated number attribute must survive exactly.
 do
