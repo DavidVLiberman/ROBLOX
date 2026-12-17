@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 LUNE=${LUNE:-lune}; ROJO=${ROJO:-rojo}
 [ "${SKIP_SFX:-0}" = 1 ] || python3 tools/sfx/make_sfx.py
 # The Studio map is authoritative. Never overwrite it with the old generator.
+# Zones 6-20 (and zone 1-5 decoration) are generated into map/Map.rbxm by
+# tools/map/build_zones.luau and committed; re-run it by hand after changing it:
+#   $LUNE run tools/map/build_zones.luau
 $LUNE run tools/test/compile.luau
 $LUNE run tools/test/format.luau
 $LUNE run tools/test/pacing.luau # economy targets: docs/research-grind-pacing.md
@@ -20,5 +23,6 @@ $LUNE run tools/test/events.luau
 $LUNE run tools/test/combat.luau
 $LUNE run tools/test/fights.luau
 $LUNE run tools/test/living.luau
+$LUNE run tools/test/zones.luau # all 20 zones: gates, pads, props per tier, bosses, part budget
 $LUNE run tools/test/admin.luau
 $LUNE run tools/test/hud.luau # phone HUD sizes; pictures: python3 tools/hud/coverage.py
