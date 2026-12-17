@@ -8,6 +8,8 @@ also works together to wake the **Giant Snowman**, which triggers a ×3 Blizzard
 - **Game plan and research:** [`docs/game-plan.md`](docs/game-plan.md), [`docs/research-market.md`](docs/research-market.md)
 - **Social media launch kit:** [`docs/social-media-kit.md`](docs/social-media-kit.md)
 
+The [first-route map comparison](docs/map-research.md) explains the blue boot tracks, the globe at spawn and the zone previews. The shortest tested introduction follows the tracks through the fence, present and bush in Snowy Meadow. Hatch from the HUD, then follow the gold tracks to sell.
+
 ## Open it in Roblox Studio (5 minutes)
 
 1. Download `SnowballSmash.rbxl` from this folder on GitHub (branch `claude/compassionate-turing-k39ouh`):

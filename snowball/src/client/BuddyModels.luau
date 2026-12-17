@@ -227,6 +227,10 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 	return model
 end
 
+function Models.display(id)
+	return create(id, false, 1, true)
+end
+
 
 -- Rarity flair for companions in the world: a soft light from Epic up, sparkles from Legendary
 -- up and on every Golden/Rainbow, and a level label for your team and rare guests.
