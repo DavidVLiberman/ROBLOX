@@ -1,7 +1,21 @@
 --!strict
 local Format = {}
 
-local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+-- K, M, B, T, then the usual simulator short scale: Qa Qi Sx Sp Oc No Dc, then UDc DDc ... NoDc,
+-- Vg UVg ... (vigintillion), Tg (trigintillion) ... up to Ng (nonagintillion) and Ce (10^303).
+-- Every finite double gets a suffix, so no "1e+21" text ever reaches the screen.
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No" }
+do
+	local units = { "", "U", "D", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No" }
+	local tens = { "Dc", "Vg", "Tg", "Qag", "Qig", "Sxg", "Spg", "Ocg", "Nog" }
+	for _, ten in tens do
+		for _, unit in units do
+			table.insert(SUFFIXES, unit .. ten)
+		end
+	end
+	table.insert(SUFFIXES, "Ce") -- 10^303, the last power of 1000 below the double limit
+end
+Format.SUFFIXES = SUFFIXES
 
 function Format.short(n: number): string
 	if n ~= n then
@@ -9,10 +23,16 @@ function Format.short(n: number): string
 	end
 	local neg = n < 0
 	n = math.abs(n)
+	if n == math.huge then
+		return if neg then "-∞" else "∞"
+	end
 	if n < 1000 then
 		local s = tostring(math.floor(n))
 		return if neg then "-" .. s else s
 	end
+	-- Nudge up by a hair: dividing by 1000 eleven times turns 1e33 into 999.99..., which must
+	-- read "1Dc", not "999No".
+	n *= 1 + 1e-12
 	local i = 1
 	while n >= 1000 and i < #SUFFIXES do
 		n /= 1000

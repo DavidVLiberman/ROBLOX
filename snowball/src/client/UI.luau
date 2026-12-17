@@ -828,8 +828,12 @@ renderers.Upgrades = function()
 			now, nxt = string.format("%.0f", Formulas.walkSpeed(level, false)), string.format("%.0f", Formulas.walkSpeed(level + 1, false))
 		end
 		label({ Parent = f, Position = UDim2.fromOffset(80, 44), Size = UDim2.new(1, -260, 0, 28), Text = u.Desc .. ":  " .. now .. " → " .. nxt, TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
-		if level >= u.Max then
+		local nextZone = Config.Zones[Formulas.highestZone(state.Zones) + 1]
+		if level >= u.Max or (level >= Formulas.upgradeMax(key, state.Zones) and not nextZone) then
 			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 40), Text = "MAX", TextColor3 = C.gold })
+		elseif level >= Formulas.upgradeMax(key, state.Zones) then
+			-- Capped for this zone: the next zone raises the cap (levels above it are kept).
+			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(170, 56), Text = "Unlock " .. nextZone.Name .. " to raise the cap", TextColor3 = C.gold, TextWrapped = true })
 		else
 			local cost = Formulas.upgradeCost(key, level)
 			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 56), Text = Format.short(cost) .. " Coins" }, if state.Coins >= cost then C.buy else C.cant, function()
@@ -852,17 +856,26 @@ renderers.Zones = function()
 		closeWindow()
 	end)
 	for i, zone in Config.Zones do
+		-- Zones the map hasn't built yet: the next one shows as "Coming soon", later ones stay hidden.
+		local built = Formulas.zoneBuilt(i)
+		if not built and not Formulas.zoneBuilt(i - 1) then
+			break
+		end
 		local f = card(i, 115)
-		local target = Config.FirstTargets[i]
+		local target = Config.FirstTargets[i] or zone.PropTiers[1]
 		local upgrade = Formulas.capacity(state.Levels.Capacity) < target.Req
 		local caption = target.Name .. " · " .. Format.short(target.Req) .. " snow"
 		label({ Parent = f, Position = UDim2.fromOffset(14, 78), Size = UDim2.new(1, -190, 0, 26),
-			Text = caption .. (if upgrade then " · Upgrade Bigger Ball" else " · In reach"),
-			TextColor3 = if upgrade then C.gold else C.green, TextXAlignment = Enum.TextXAlignment.Left })
+			Text = if built then caption .. (if upgrade then " · Upgrade Bigger Ball" else " · In reach") else (zone.Tagline or ""),
+			TextColor3 = if not built then C.sub elseif upgrade then C.gold else C.green, TextXAlignment = Enum.TextXAlignment.Left })
 		local unlocked = state.Zones[tostring(i)] == true
+		local blocked = Formulas.zoneBlocked(i, state.Rebirths)
 		label({ Parent = f, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -200, 0, 36), Text = zone.Name .. (if unlocked then "" else " (locked)"), TextColor3 = zone.Color, TextXAlignment = Enum.TextXAlignment.Left })
 		label({ Parent = f, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -200, 0, 28), Text = "x" .. Format.short(zone.Mult) .. " snow" .. (if zone.PvP then "   Avalanche zone (opt in from Settings)" else ""), TextColor3 = C.sub, TextXAlignment = Enum.TextXAlignment.Left })
-		if unlocked then
+		if not unlocked and blocked then
+			-- "Coming soon!" or "Needs Rebirth 3"
+			label({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 40), Text = blocked, TextColor3 = if built then C.purple else C.grey })
+		elseif unlocked then
 			button({ Parent = f, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 54), Text = "Teleport" }, C.nav, function()
 				act("teleport", i)
 				closeWindow()
@@ -899,7 +912,7 @@ renderers.Rebirth = function()
 	local cost = Formulas.rebirthCost(state.Rebirths)
 	local f = card(1, 330)
 	label({ Parent = f, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 44), Text = "Rebirth " .. state.Rebirths .. " → " .. (state.Rebirths + 1) })
-	label({ Parent = f, Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, 34), Text = "GAIN: snow x" .. Formulas.rebirthMult(state.Rebirths) .. "  →  x" .. Formulas.rebirthMult(state.Rebirths + 1) .. " forever", TextColor3 = C.green })
+	label({ Parent = f, Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, 34), Text = "GAIN: snow & coins x" .. Formulas.rebirthMult(state.Rebirths) .. "  →  x" .. Formulas.rebirthMult(state.Rebirths + 1) .. " forever", TextColor3 = C.green })
 	local nextSkin = nil
 	for _, skin in Config.Skins do
 		if skin.Rebirths and skin.Rebirths > state.Rebirths and (not nextSkin or skin.Rebirths < nextSkin.Rebirths) then
@@ -907,7 +920,7 @@ renderers.Rebirth = function()
 		end
 	end
 	local skinText = if nextSkin then ("  Next skin: " .. nextSkin.Name .. " at rebirth " .. nextSkin.Rebirths .. ".") else ""
-	label({ Parent = f, Position = UDim2.fromOffset(16, 98), Size = UDim2.new(1, -32, 0, 70), Text = "LOSE: coins, upgrades and zones 3+.  KEEP: skins, codes and the first two zones." .. skinText, TextColor3 = C.sub, TextWrapped = true })
+	label({ Parent = f, Position = UDim2.fromOffset(16, 98), Size = UDim2.new(1, -32, 0, 70), Text = "LOSE: coins, Bigger Ball and Roll Power.  KEEP: every zone, Fast Boots, skins and Buddies." .. skinText, TextColor3 = C.sub, TextWrapped = true })
 	local pbg = new("Frame", { Parent = f, Position = UDim2.fromOffset(16, 178), Size = UDim2.new(1, -32, 0, 34), BackgroundColor3 = Color3.fromRGB(12, 22, 44) }, { corner(10) })
 	new("Frame", { Parent = pbg, Size = UDim2.fromScale(math.clamp(state.Coins / cost, 0, 1), 1), BackgroundColor3 = C.purple }, { corner(10) })
 	label({ Parent = pbg, Size = UDim2.fromScale(1, 1), Text = Format.short(state.Coins) .. " / " .. Format.short(cost) .. " Coins", ZIndex = 3 })
@@ -1828,6 +1841,42 @@ function UI.banner(text: string, color: Color3, duration: number?)
 	pumpBanner()
 end
 
+-- Zone-entry card: the zone's name and tagline when you walk into a different zone.
+-- (In a do block: UI.luau is near Luau's 200-locals-per-function limit.)
+do
+	local zoneCard = new("Frame", {
+		Parent = gui, Name = "ZoneCard", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 200),
+		Size = UDim2.new(0.8, 0, 0, 72), BackgroundTransparency = 1, Visible = false, ZIndex = 35,
+	}, { new("UISizeConstraint", { MaxSize = Vector2.new(520, 72) }) })
+	local title = label({ Parent = zoneCard, Size = UDim2.new(1, 0, 0, 42), Text = "", ZIndex = 36 })
+	local tagline = label({ Parent = zoneCard, Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 26), Text = "", ZIndex = 36 })
+	local lastZone, shown = -1, 0
+	function UI.zoneEntered(z: number)
+		if z == lastZone then
+			return
+		end
+		local first = lastZone < 0
+		lastZone = z
+		local zone = Config.Zones[z]
+		if first or not zone or not zone.Tagline then
+			return
+		end
+		shown += 1
+		local mine = shown
+		title.Text = zone.Name
+		title.TextColor3 = zone.Color
+		tagline.Text = zone.Tagline
+		zoneCard.Position = UDim2.new(0.5, 0, 0, 180)
+		zoneCard.Visible = true
+		TweenService:Create(zoneCard, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 200) }):Play()
+		task.delay(2.8, function()
+			if shown == mine then
+				zoneCard.Visible = false
+			end
+		end)
+	end
+end
+
 -- Menu buttons -----------------------------------------------------------------
 local badges: { [string]: Frame } = {}
 local menuHolders: { [string]: Frame } = {}
@@ -2095,7 +2144,7 @@ local function onBigMoment(kind: string, a: any)
 		end
 	elseif kind == "rebirth" then
 		local n = tonumber(a) or 0
-		UI.banner("♻️ REBIRTH " .. n .. "! x" .. Formulas.rebirthMult(n) .. " SNOW FOREVER", C.purple, 3)
+		UI.banner("♻️ REBIRTH " .. n .. "! x" .. Formulas.rebirthMult(n) .. " SNOW & COINS FOREVER", C.purple, 3)
 		Effects.flash(C.purple, 0.55)
 	end
 end
@@ -2131,6 +2180,9 @@ do
 			value = state.Coins
 			for i, area in Config.Zones do
 				if not state.Zones[tostring(i)] then
+					if Formulas.zoneBlocked(i, state.Rebirths) then
+						break -- not built yet or needs a rebirth: the goal is the rebirth
+					end
 					destination, name, goal = "Zones", area.Name, area.Cost
 					if value >= goal and zone == i-1 then
 						local map = Workspace:FindFirstChild("Map")
@@ -2355,6 +2407,7 @@ local function frame()
 	sellHolder.Visible = hasPass("AutoSell") or hasPass("VIP")
 
 	local z = zoneIndex()
+	UI.zoneEntered(z)
 	-- On the first approach, give the globe sign room above Pip. Show team
 	-- progress as soon as the player can contribute. Never hide a live blizzard.
 	spirit.Visible = bottom.Visible and (blizzard or z ~= 0 or state.Smashed > 0 or not isTouch())
@@ -2439,7 +2492,7 @@ local function frame()
 	local anyUpgrade = false
 	for _, key in Config.UpgradeOrder do
 		local level = state.Levels[key] or 0
-		if level < Config.Upgrades[key].Max and state.Coins >= Formulas.upgradeCost(key, level) then
+		if level < Formulas.upgradeMax(key, state.Zones) and state.Coins >= Formulas.upgradeCost(key, level) then
 			anyUpgrade = true
 		end
 	end
@@ -2448,7 +2501,7 @@ local function frame()
 	local nextZone = nil
 	for i, zone in Config.Zones do
 		if not state.Zones[tostring(i)] then
-			nextZone = zone
+			nextZone = if Formulas.zoneBlocked(i, state.Rebirths) then nil else zone
 			break
 		end
 	end

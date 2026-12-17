@@ -125,6 +125,10 @@ actions.upgrade = function(player, data, name)
 	if level >= u.Max then
 		return false, "Maxed out!"
 	end
+	if level >= Formulas.upgradeMax(name, data.Zones) then
+		local nextZone = Config.Zones[Formulas.highestZone(data.Zones) + 1]
+		return false, if nextZone then "Unlock " .. nextZone.Name .. " to raise the cap" else "Maxed out!"
+	end
 	local cost = Formulas.upgradeCost(name, level)
 	if data.Coins < cost then
 		return false, "Need " .. Format.short(cost - data.Coins) .. " more coins"
@@ -154,6 +158,11 @@ actions.unlockZone = function(player, data, index)
 	if not data.Zones[tostring(index - 1)] then
 		return false, "Unlock the previous zone first"
 	end
+	-- Not built in the map yet, or needs more rebirths.
+	local blocked = Formulas.zoneBlocked(index, data.Rebirths)
+	if blocked then
+		return false, if blocked == "Coming soon!" then zone.Name .. " is coming soon!" else blocked .. " to unlock " .. zone.Name
+	end
 	if data.Coins < zone.Cost then
 		return false, "Need " .. Format.short(zone.Cost - data.Coins) .. " more coins"
 	end
@@ -171,6 +180,9 @@ actions.teleport = function(player, data, index)
 	if index ~= 0 and not data.Zones[tostring(index)] then
 		return false, "Zone is locked"
 	end
+	if index ~= 0 and not Formulas.zoneBuilt(index) then
+		return false, "That zone is coming soon!"
+	end
 	Gameplay.teleport(player, index)
 	return true
 end
@@ -180,21 +192,18 @@ actions.rebirth = function(player, data)
 	if data.Coins < cost then
 		return false, "Need " .. Format.short(cost - data.Coins) .. " more coins"
 	end
+	-- Rebirth keeps every zone and Fast Boots; coins, snow, Bigger Ball and Roll Power reset.
 	data.Rebirths += 1
 	data.Coins = 0
 	data.Snow = 0
-	data.Levels = { Capacity = 0, Power = 0, Speed = 0 }
-	local zones = {}
-	for i = 1, Config.ZonesKeptOnRebirth do
-		zones[tostring(i)] = true
-	end
-	data.Zones = zones
+	data.Levels.Capacity = 0
+	data.Levels.Power = 0
 	Gameplay.markDirty(player)
 	Gameplay.applyWalkSpeed(player)
 	Gameplay.teleport(player, 0)
 	Remotes.Effect:FireAllClients("rebirth", player, data.Rebirths)
 	Badges.award(player, "FirstRebirth")
-	return true, "REBIRTH " .. data.Rebirths .. "! Snow is now x" .. Formulas.rebirthMult(data.Rebirths)
+	return true, "REBIRTH " .. data.Rebirths .. "! Snow and coins are now x" .. Formulas.rebirthMult(data.Rebirths)
 end
 
 actions.equipSkin = function(player, data, id)

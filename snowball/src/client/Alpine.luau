@@ -20,6 +20,17 @@ local moods = {
 	{ hour = 17.3, sky = rgb(241,183,228), tint = rgb(251,237,255), haze = 1.95, cover = 0.35 }, -- alpenglow
 	{ hour = 18.5, sky = rgb(141,160,255), tint = rgb(229,235,255), haze = 1.35, cover = 0.12 }, -- aurora
 }
+-- Zones past the hand-tuned five take their mood from Config.Zones[i].Palette.
+do
+	local Config = require(ReplicatedStorage.Shared.Config)
+	local white = Color3.new(1, 1, 1)
+	for i = #moods + 1, #Config.Zones do
+		local p = Config.Zones[i].Palette
+		if p then
+			moods[i] = { hour = p.Hour or 15, sky = p.Sky, tint = white:Lerp(p.Fog, 0.5), haze = p.Haze or 1.6, cover = p.Cover or 0.3 }
+		end
+	end
+end
 local storm = { hour = 17, sky = rgb(171,218,255), tint = rgb(218,239,255), haze = 2.65, cover = 0.76 }
 
 local function layer(parent, className)
@@ -44,7 +55,7 @@ function Alpine.init()
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local blizzard = workspace:GetServerTimeNow() < (ReplicatedStorage:GetAttribute("BlizzardEnd") or 0)
-			local mood = if blizzard then storm else moods[root and Formulas.zoneAt(root.Position.Z) or 0]
+			local mood = if blizzard then storm else moods[root and Formulas.zoneAt(root.Position.Z) or 0] or moods[0]
 			local low = Effects.quality < 1
 			if low ~= reduced then
 				reduced = low

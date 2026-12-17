@@ -15,6 +15,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local Data = require(script.Parent.Data)
 local Gameplay = require(script.Parent.Gameplay)
 local Buddies = require(script.Parent.Buddies)
@@ -84,8 +85,9 @@ local function findPass(name: string): string?
 	return nil
 end
 
+-- Only zones the map has ground for (Config can list zones that aren't built yet).
 local function zoneCount(): number
-	return #Config.Zones
+	return Formulas.builtZones
 end
 
 type Ctx = { player: Player, data: any, args: { string } }
@@ -126,10 +128,10 @@ command("upgrade", "/upgrade all max", "raise Capacity, Power, Speed or all (lev
 	local done = {}
 	for _, key in Config.UpgradeOrder do
 		if which == "all" or string.lower(key) == which then
-			local u = Config.Upgrades[key]
 			local lvl = c.data.Levels[key] or 0
-			local add = Admin.parseAmount(amount) or u.Max
-			c.data.Levels[key] = math.clamp(math.floor(lvl + add), 0, u.Max)
+			local top = Formulas.upgradeMax(key, c.data.Zones) -- the cap for the zones you have
+			local add = Admin.parseAmount(amount) or top
+			c.data.Levels[key] = math.clamp(math.floor(lvl + add), 0, math.max(top, lvl))
 			table.insert(done, key .. " " .. c.data.Levels[key])
 		end
 	end

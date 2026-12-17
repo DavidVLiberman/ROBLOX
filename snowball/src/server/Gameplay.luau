@@ -253,7 +253,7 @@ function Gameplay.sell(player: Player): boolean
 	end
 	lastSell[player] = now
 	local fullish = data.Snow >= Gameplay.capacity(data) * 0.5
-	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"), Buddies.bonus(data, "Coins"))
+	local coins = Formulas.sellValue(data.Snow, hasPass(player, "DoubleCoins"), hasPass(player, "VIP"), Buddies.bonus(data, "Coins"), data.Rebirths)
 	data.Coins += coins
 	data.BestSell = math.max(data.BestSell, coins)
 	data.Snow = 0
@@ -303,6 +303,9 @@ local function smash(player: Player, data: any, prop: Prop)
 		reward *= Config.Living.RewardMult -- they fight back, so they pay more
 	end
 	reward *= Gameplay.friendMult(player)
+	-- One smash adds at most Config.SmashCap of a full ball, so chaining big props can't fill a
+	-- ball in a few bumps (docs/research-grind-pacing.md: the main reason 30M took 30 minutes).
+	reward = math.min(reward, Gameplay.capacity(data) * Config.SmashCap)
 	local added = addSnow(player, data, reward)
 	data.Smashed += 1
 	trainBuddies(player, data, 1)
@@ -596,6 +599,12 @@ local function indexMap()
 end
 
 function Gameplay.init()
+	-- Config may list zones the map hasn't built yet: they can't be entered or unlocked.
+	local built = Formulas.setBuiltZones(map())
+	ReplicatedStorage:SetAttribute("BuiltZones", built)
+	if built < #Config.Zones then
+		print(("[Gameplay] map has %d of %d zones; the rest show as coming soon"):format(built, #Config.Zones))
+	end
 	indexMap()
 	-- Send new goals at midnight even when the player is standing still.
 	task.spawn(function()

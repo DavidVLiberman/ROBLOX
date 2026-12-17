@@ -14,9 +14,44 @@ export type Data = {
 	BoostEnds: number,
 }
 
+-- cost(level) = BaseCost x Growth per level, and from each Steeper step's From level on that
+-- step's Growth instead. The first levels cost what they always did; later ones climb faster
+-- than what they give (Bigger Ball x1.55, Roll Power x1.3 a level).
 function Formulas.upgradeCost(name: string, level: number): number
 	local u = Config.Upgrades[name]
-	return math.floor(u.BaseCost * u.Growth ^ level)
+	local cost, from, growth = u.BaseCost, 0, u.Growth
+	for _, step in u.Steeper or {} do
+		if level <= step.From then
+			break
+		end
+		cost *= growth ^ (step.From - from)
+		from, growth = step.From, step.Growth
+	end
+	return math.floor(cost * growth ^ (level - from))
+end
+
+-- Highest zone index unlocked in a save's Zones table ({ ["1"] = true, ... }).
+function Formulas.highestZone(zones: { [string]: boolean }?): number
+	local top = 1
+	for key, on in zones or {} do
+		local i = tonumber(key)
+		if on and i and i > top and Config.Zones[i] then
+			top = i
+		end
+	end
+	return top
+end
+
+-- The level an upgrade can be bought up to right now. Bigger Ball and Roll Power are capped per
+-- zone (Config.UpgradeCap): the cap rises with every zone you unlock, so income can't run away
+-- from the zone prices. Levels a save already has above the cap are kept; only buying stops.
+function Formulas.upgradeMax(name: string, zones: { [string]: boolean }?): number
+	local u = Config.Upgrades[name]
+	local cap = Config.UpgradeCap
+	if not cap or not cap.Upgrades[name] then
+		return u.Max
+	end
+	return math.min(u.Max, cap.Base + cap.PerZone * Formulas.highestZone(zones))
 end
 
 function Formulas.capacity(level: number): number
@@ -32,8 +67,15 @@ function Formulas.powerMult(level: number): number
 	return Config.PowerGrowth ^ level
 end
 
+-- Rebirth N+1 costs Config.Rebirth.Costs[N+1] (each about the price of the zone it opens), then
+-- every rebirth past the list costs Growth times the one before.
 function Formulas.rebirthCost(rebirths: number): number
-	return math.floor(Config.Rebirth.BaseCost * Config.Rebirth.Growth ^ rebirths)
+	local costs = Config.Rebirth.Costs
+	local n = rebirths + 1
+	if n <= #costs then
+		return costs[n]
+	end
+	return math.floor(costs[#costs] * Config.Rebirth.Growth ^ (n - #costs))
 end
 
 function Formulas.rebirthMult(rebirths: number): number
@@ -59,8 +101,9 @@ function Formulas.rollRate(powerLevel: number, zoneIndex: number, rebirths: numb
 	return r
 end
 
-function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean, buddyPercent: number?): number
-	local v = snow
+-- Coins for selling `snow`. Rebirths multiply coins as well as snow (Config.Rebirth).
+function Formulas.sellValue(snow: number, doubleCoins: boolean, vip: boolean, buddyPercent: number?, rebirths: number?): number
+	local v = snow * Formulas.rebirthMult(rebirths or 0)
 	if doubleCoins then
 		v *= 2
 	end
@@ -126,12 +169,50 @@ function Formulas.diameter(snow: number): number
 	return math.min(b.MinDiameter + b.Scale * l ^ b.Exponent, b.MaxDiameter)
 end
 
--- Which zone (1..n) a Z coordinate is in, 0 for the hub.
+-- How many zones the map has ground for: Spawns.Zone1..ZoneN without gaps. Config can list
+-- zones the map hasn't built yet; those show "Coming soon" and can't be unlocked or entered.
+-- Server and client each call setBuiltZones(map) once the map exists. Until then (and in the
+-- Lune tests, which have no map) every Config zone counts as built.
+Formulas.builtZones = #Config.Zones
+
+function Formulas.setBuiltZones(map: any): number
+	local spawns = map and map:FindFirstChild("Spawns")
+	if spawns then
+		local n = 0
+		while n < #Config.Zones and spawns:FindFirstChild("Zone" .. (n + 1)) do
+			n += 1
+		end
+		Formulas.builtZones = math.max(n, 1)
+	end
+	return Formulas.builtZones
+end
+
+function Formulas.zoneBuilt(index: number): boolean
+	return index >= 1 and index <= Formulas.builtZones and Config.Zones[index] ~= nil
+end
+
+-- Which zone (1..n) a Z coordinate is in, 0 for the hub. Past the last built zone counts as
+-- that zone (there is no ground beyond it).
 function Formulas.zoneAt(z: number): number
 	if z < 0 then
 		return 0
 	end
-	return math.clamp(math.floor(z / Config.ZoneLength) + 1, 1, #Config.Zones)
+	return math.clamp(math.floor(z / Config.ZoneLength) + 1, 1, Formulas.builtZones)
+end
+
+-- Why zone `index` can't be unlocked yet, or nil if only coins stand in the way.
+function Formulas.zoneBlocked(index: number, rebirths: number): string?
+	local zone = Config.Zones[index]
+	if not zone then
+		return "Unknown zone"
+	end
+	if not Formulas.zoneBuilt(index) then
+		return "Coming soon!"
+	end
+	if (zone.Rebirths or 0) > rebirths then
+		return "Needs Rebirth " .. zone.Rebirths
+	end
+	return nil
 end
 
 -- Living props (snowmen fight back): flight time of a thrown snowball, who a hit catches,

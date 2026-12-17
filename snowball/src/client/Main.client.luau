@@ -3,6 +3,9 @@
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 
+-- Config can list zones the map hasn't built yet; zone lookups stop at the last built one.
+require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Formulas")).setBuiltZones(workspace:WaitForChild("Map"))
+
 local UI = require(script.Parent.UI)
 local Balls = require(script.Parent.Balls)
 local Effects = require(script.Parent.Effects)
