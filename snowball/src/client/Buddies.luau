@@ -31,7 +31,7 @@ function Buddies.init(ui)
 		local lid = new("Frame",{Parent=globe,Size=px(192,192),Position=px(4,0),BackgroundColor3=C.ice},
 			{corner(100),stroke(C.text,4),ui.gradient(C.text, C.nav)})
 		new("Frame",{Parent=lid,Size=px(42,21),Position=px(36,27),Rotation=-30,BackgroundColor3=C.text},{corner(25)})
-		text(lid,40,41,112,112,"❄️")
+		require(script.Parent.Icons).draw(new("Frame",{Parent=lid,Position=px(40,41),Size=px(112,112),BackgroundTransparency=1,ZIndex=3}),"snow",3)
 		local base = new("Frame",{Parent=globe,Size=px(150,34),Position=px(25,164),BackgroundColor3=C.gold,ZIndex=3},
 			{corner(12),stroke(),ui.gradient(C.text,C.orange)})
 		local shown = false

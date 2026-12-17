@@ -84,4 +84,4 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 local _ = Remotes
-print("❄️ " .. Config.GameName .. " server ready")
+print(Config.GameName .. " server ready")
