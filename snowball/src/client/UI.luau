@@ -336,12 +336,12 @@ function UI.toast(text: string, kind: string?, silent: boolean?)
 		LayoutOrder = toastOrder,
 		BackgroundColor3 = C.panel,
 		BackgroundTransparency = 0.1,
-		Size = UDim2.fromOffset(540, 40),
+		Size = UDim2.new(1, -20, 0, if isTouch() then 46 else 40),
 		ZIndex = 70,
 	}, {
 		corner(10),
 		stroke(color, 3),
-		label({ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), Text = text, TextColor3 = Color3.new(1, 1, 1), ZIndex = 71 }),
+		label({ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), Text = text, TextColor3 = Color3.new(1, 1, 1), TextWrapped = true, ZIndex = 71 }),
 	})
 	local kids = toastHolder:GetChildren()
 	local frames = 0
@@ -350,7 +350,7 @@ function UI.toast(text: string, kind: string?, silent: boolean?)
 			frames += 1
 		end
 	end
-	if frames > 4 then
+	if frames > (if isTouch() then 3 else 4) then
 		for _, k in kids do
 			if k:IsA("Frame") and k ~= t then
 				k:Destroy()
@@ -584,12 +584,12 @@ do
 end
 
 local barText = label({ Parent = barBg, Size = UDim2.new(1, -60, 1, -12), Position = UDim2.fromOffset(40, 6), Text = "0 / 40", ZIndex = 3 })
-local _, sellHolder = button({ Parent = bottom, AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "SELL", Visible = false }, C.robux, function()
+local _, sellHolder = button({ Parent = bottom, Name = "SellButton", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 14, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "SELL", Visible = false }, C.robux, function()
 	act("sell")
 end)
 -- Auto-roll toggle, mirrored on the other side of the snow bar.
 do
-	local autoFace = button({ Parent = bottom, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -46, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "AUTO" }, C.nav, function()
+	local autoFace = button({ Parent = bottom, Name = "AutoButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0, -46, 0, 54), Size = UDim2.fromOffset(130, 69), Text = "AUTO" }, C.nav, function()
 		local ok, why = AutoRoll.toggle()
 		if not ok and why then
 			UI.toast(why, "warn", true)
@@ -685,7 +685,7 @@ local function closeWindow()
 	openName = nil
 	windowToken += 1
 	local token = windowToken
-	TweenService:Create(windowScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+	TweenService:Create(windowScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 * (windowScale:GetAttribute("Base") or 1) }):Play()
 	TweenService:Create(windowDim, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
 	if blur and blur.Size > 0 then
 		TweenService:Create(blur, TweenInfo.new(0.12), { Size = 0 }):Play()
@@ -732,15 +732,16 @@ local function openWindow(name: string, title: string?)
 	window.Visible = true
 	windowDim.Visible = true
 	if not wasOpen then
-		windowScale.Scale = 0.6
-		TweenService:Create(windowScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		local base = windowScale:GetAttribute("Base") or 1
+		windowScale.Scale = 0.6 * base
+		TweenService:Create(windowScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = base }):Play()
 		TweenService:Create(windowDim, TweenInfo.new(0.15), { BackgroundTransparency = 0.5 }):Play()
 		Effects.sound("Pop")
 		if not isTouch() and Effects.quality >= 1 then
 			TweenService:Create(getBlur(), TweenInfo.new(0.2), { Size = 10 }):Play()
 		end
 	else
-		windowScale.Scale = 1
+		windowScale.Scale = windowScale:GetAttribute("Base") or 1
 		windowDim.BackgroundTransparency = 0.5
 	end
 	content.CanvasPosition = Vector2.zero
@@ -1249,7 +1250,8 @@ renderers.Store = function()
 	end
 	local grid = new("Frame", { Parent = content, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, {
 		new("UIGridLayout", {
-			CellSize = if touch then UDim2.fromOffset(170, 210) else UDim2.fromOffset(180, 220),
+			-- Phones get taller cards so the description never slides under the buy button.
+			CellSize = if touch then UDim2.fromOffset(176, 244) else UDim2.fromOffset(180, 220),
 			CellPadding = UDim2.fromOffset(12, 12),
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -1259,14 +1261,16 @@ renderers.Store = function()
 	for i, item in storeItems(storeTab) do
 		local p = item.p
 		local f = new("Frame", { Parent = grid, LayoutOrder = i, BackgroundColor3 = C.panel2 }, { corner(14), stroke(nil, 3), gradient(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 205, 230)) })
-		label({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(72, 72), Text = p.Icon or "💎" })
-		label({ Parent = f, Position = UDim2.fromOffset(8, 82), Size = UDim2.new(1, -16, 0, 30), Text = p.Name })
+		local iconSize = if touch then 60 else 72
+		label({ Parent = f, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(iconSize, iconSize), Text = p.Icon or "💎" })
+		label({ Parent = f, Position = UDim2.fromOffset(8, iconSize + 10), Size = UDim2.new(1, -16, 0, 30), Text = p.Name })
 		local coins = if item.kind == "product" then productCoins(p) else nil
 		local benefit = p.Desc
 		if coins then
 			benefit = Format.short(coins) .. " coins" .. (if p.BoostMinutes then " + " .. p.BoostMinutes .. " min 2x Snow" else "")
 		end
-		label({ Parent = f, Position = UDim2.fromOffset(8, 114), Size = UDim2.new(1, -16, 0, 40), Text = benefit, TextColor3 = if coins then Color3.fromRGB(255, 235, 140) else C.sub, TextWrapped = true })
+		-- Phones: one more line of room (and the buy button sits below it, see CellSize).
+		label({ Parent = f, Position = UDim2.fromOffset(8, iconSize + 42), Size = UDim2.new(1, -16, 0, if touch then 66 else 40), Text = benefit, TextColor3 = if coins then Color3.fromRGB(255, 235, 140) else C.sub, TextWrapped = true })
 		if item.kind == "pass" and hasPass(item.key) then
 			local stamp = new("Frame", { Parent = f, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(150, 44), Rotation = -8, BackgroundColor3 = C.buy }, { corner(10), stroke(C.dark, 3) })
 			label({ Parent = stamp, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), Text = "OWNED" })
@@ -2426,21 +2430,35 @@ end
 local function rescale()
 	local vp = Workspace.CurrentCamera.ViewportSize
 	local touch = isTouch()
-	local tile = if touch then 64 else 78
+	local tile = if touch then 52 else 78
 	for _, t in rail do
 		t.holder.Size = UDim2.fromOffset(tile, tile)
 	end
+	-- SELL / AUTO beside the snow bar: smaller on phones.
+	local side = if touch then UDim2.fromOffset(104, 56) else UDim2.fromOffset(130, 69)
+	sellHolder.Size = side
+	local autoHolder = bottom:FindFirstChild("AutoButton")
+	if autoHolder and autoHolder:IsA("GuiObject") then
+		autoHolder.Size = side
+		autoHolder.Position = if touch then UDim2.new(0, -14, 0, 62) else UDim2.new(0, -46, 0, 54)
+	end
+	spirit.Size = if touch then UDim2.fromOffset(330, 62) else UDim2.fromOffset(420, 70)
+	-- Toasts: narrower on phones so they don't blanket the top of the screen.
+	toastHolder.Size = UDim2.fromOffset(if touch then 430 else 560, 300)
+	toastHolder.Position = UDim2.new(0.5, 0, 0, if touch then 84 else 92)
 	if touch then
-		-- Keep the center clear for the snowball and companions. Leave the corners for movement and jumping.
-		uiScale.Scale = math.clamp(math.min(vp.X / 1050, vp.Y / 620), 0.62, 1.05)
-		bottom.Position = UDim2.new(0.5, 0, 1, -24)
-		bottom.Size = UDim2.fromOffset(400, 120)
-		sellHolder.Position = UDim2.new(1, 14, 0, 54)
-		-- Menu goes to a 5x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
+		-- Phones: a compact HUD (the old one covered most of a phone screen). Keep the centre clear
+		-- for the snowball, and leave the bottom corners to the thumbstick and jump button.
+		uiScale.Scale = math.clamp(math.min(vp.X / 1200, vp.Y / 700), 0.5, 0.95)
+		bottom.Position = UDim2.new(0.5, 0, 1, -16)
+		bottom.Size = UDim2.fromOffset(340, 120)
+		sellHolder.Position = UDim2.new(1, 14, 0, 62)
+		-- Menu: a small 5x2 block under the coin/rebirth pills, clear of the thumbstick (bottom-left).
 		menu.AnchorPoint = Vector2.new(0, 0)
-		menu.Position = UDim2.fromOffset(12, 146)
-		menu.Size = UDim2.fromOffset(400, 154)
-		menuGrid.CellSize = UDim2.fromOffset(72, 72)
+		menu.Position = UDim2.fromOffset(12, 136)
+		menu.Size = UDim2.fromOffset(5 * 56 + 4 * 8, 2 * 56 + 8)
+		menuGrid.CellSize = UDim2.fromOffset(56, 56)
+		menuGrid.CellPadding = UDim2.fromOffset(8, 8)
 		menuGrid.FillDirectionMaxCells = 5
 		-- Right rail: a row in the top-right corner (the jump-button corner stays empty).
 		railLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -2449,11 +2467,16 @@ local function rescale()
 		rightRail.AnchorPoint = Vector2.new(1, 0)
 		rightRail.Position = UDim2.new(1, -12, 0, 12)
 		rightRail.Size = UDim2.fromOffset(4 * tile + 3 * 10 + 6, tile + 6)
+		-- Windows (Store, Upgrades...) keep their readable size even though the HUD shrank:
+		-- scale them back up, as far as the phone's height allows.
+		local fit = (vp.Y - 40) / (460 * uiScale.Scale)
+		windowScale:SetAttribute("Base", math.max(1, math.min(fit, 0.64 / uiScale.Scale)))
 	else
 		menu.AnchorPoint = Vector2.new(0, 0.5)
 		menu.Position = UDim2.new(0, 12, 0.5, 20)
 		menu.Size = UDim2.fromOffset(172, 430)
 		menuGrid.CellSize = UDim2.fromOffset(78, 78)
+		menuGrid.CellPadding = UDim2.fromOffset(10, 10)
 		menuGrid.FillDirectionMaxCells = 2
 		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.55, 1.15)
 		bottom.Position = UDim2.new(0.5, 0, 1, -18)
@@ -2464,6 +2487,10 @@ local function rescale()
 		rightRail.AnchorPoint = Vector2.new(1, 0.5)
 		rightRail.Position = UDim2.new(1, -12, 0.5, -40)
 		rightRail.Size = UDim2.fromOffset(tile + 6, 4 * tile + 3 * 10 + 6)
+		windowScale:SetAttribute("Base", 1)
+	end
+	if window.Visible then
+		windowScale.Scale = windowScale:GetAttribute("Base") or 1
 	end
 end
 
