@@ -61,7 +61,7 @@ do
 		p.Character = { PivotTo = function() p.pivots += 1 end }
 		function p:GetAttribute(k) return attrs[k] end
 		function p:SetAttribute(k, v) attrs[k] = v end
-		saved[p] = { Zones = { ["1"] = true }, Coins = 0 }
+		saved[p] = { Zones = { ["1"] = true }, Coins = 0, Buddies = { Eggs = {} } }
 		return p
 	end
 	local owner, friend = mkPlayer("Owner"), mkPlayer("Friend")
@@ -101,6 +101,13 @@ do
 
 	A.run(owner, "tp", { "4" })
 	check(saved[owner].Zones["4"] == true, "/tp on yourself still unlocks the zone")
+
+	A.run(owner, "eggs", { "secret", "5" })
+	A.run(owner, "eggs", { "3" })
+	A.run(owner, "globes", { "2" })
+	A.run(owner, "eggs", { "nope", "2" })
+	local eggs = saved[owner].Buddies.Eggs
+	check(eggs.Secret == 5 and eggs.Basic == 5 and eggs.nope == nil, "/eggs secret 5, /eggs 3 and /globes 2 give free eggs")
 
 	A.run(owner, "coins", { "1m", "@Friend" })
 	check(saved[friend].AdminUsed == true, "giving coins to someone keeps them off the leaderboard")

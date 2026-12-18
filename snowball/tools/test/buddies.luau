@@ -12,8 +12,8 @@ local Shared = { Config = Config }
 Shared.Formulas = load("shared/Formulas", { script = { Parent = Shared }, require = resolve })
 local Formulas = Shared.Formulas
 
-local function fixture(rolls, saved)
-	local p = { attrs = {}, writes = 0 }
+local function fixture(rolls, saved, extra)
+	local p = { attrs = {}, writes = 0, DisplayName = "Tester", announced = {} }
 	function p:SetAttribute(k, v)
 		if k == "BuddyTiers" or k == "BuddyLevels" then self.attrs[k] = v return end -- visual tiers, not a team write
 		assert(k == "EquippedBuddies")
@@ -23,19 +23,22 @@ local function fixture(rolls, saved)
 	function p:GetAttribute(k) return self.attrs[k] end
 	local d = { Smashed = 0, Rebirths = 0, BestSell = 1, Snow = 0, Coins = 0,
 		Levels = { Capacity = 0, Power = 0, Speed = 0 }, Tutorial = 4,
-		Buddies = saved or { Owned = {}, Equipped = {}, Hatched = 0 } }
+		Zones = { ["1"] = true }, Buddies = saved or { Owned = {}, Equipped = {}, Hatched = 0 } }
+	for k, v in extra or {} do d[k] = v end
 	local server = {
-		Remotes = { Action = {}, Effect = { FireAllClients = function() end } },
+		Remotes = { Action = {}, Effect = { FireAllClients = function() end },
+			Notify = { FireAllClients = function(_, text, kind) table.insert(p.announced, { text = text, kind = kind }) end } },
 		Data = { get = function(who) if who == p then return d end end },
 		Event = { active = function() return false end, add = function() end },
 		WorldEvent = { mult = function() return 1 end, mods = function() return {} end },
 		Quests = { add = function() return false end }, Codes = {},
 		Badges = { award = function() end, onLeave = function() end },
 	}
-	local rng = { calls = 0 }
+	local rng = { calls = 0, ranges = {} }
 	function rng:NextInteger(lo, hi)
-		assert(lo == 1 and hi == 100, "draw must use 1..100")
+		assert(lo == 1 and (hi == 100 or rng.anyRange), "draw must use 1..100 for the Basic egg")
 		self.calls += 1
+		table.insert(self.ranges, hi)
 		return assert(rolls[self.calls], "unexpected draw")
 	end
 	local env = {
@@ -79,46 +82,40 @@ local function team(p, d, expected)
 end
 
 do
+	-- No more free globe every 10 smashes: one free Basic egg on join, then eggs cost coins.
 	local p, d, fire, B, rng = fixture({1, 46})
-	local function check(smashes, ready, left)
-		d.Smashed = smashes
-		local s = B.snapshot(d)
-		assert(s.Ready == ready and s.Remaining == left, "wrong milestones at " .. smashes)
-	end
-	check(0, 0, 3)
-	check(2, 0, 1)
-	assert(not fire("hatch") and rng.calls == 0)
-	check(3, 1, 10)
-	local ok, id = fire("hatch", "Flake")
-	assert(ok and id == "Pip" and d.Buddies.Hatched == 1)
-	assert(not fire("hatch") and rng.calls == 1)
-	check(12, 0, 1)
-	assert(not fire("hatch") and rng.calls == 1)
-	check(13, 1, 10)
-	assert(fire("hatch") and d.Buddies.Hatched == 2)
+	assert(d.Buddies.FreeEgg == true and d.Buddies.Eggs.Basic == 1 and B.snapshot(d).Ready == 1)
+	d.Smashed = 999
+	assert(B.snapshot(d).Ready == 1, "smashing no longer earns globes")
+	assert(not fire("hatch", "Flake") and rng.calls == 0, "a Buddy id is not an egg")
+	local ok, ids = fire("hatch", { Egg = "Basic", Count = 1 })
+	assert(ok and ids[1] == "Pip" and d.Buddies.Hatched == 1 and d.Buddies.Eggs.Basic == nil)
+	assert(not fire("hatch") and rng.calls == 1, "no free egg and no coins")
+	d.Coins = Config.Eggs[1].Price
+	assert(fire("hatch") and d.Coins == 0 and d.Buddies.Hatched == 2)
 	assert(not fire("hatch") and rng.calls == 2)
 	team(p, d, "Pip,Tuck")
 	d.Coins = Formulas.rebirthCost(0)
-	assert(fire("rebirth") and d.Rebirths == 1 and d.Smashed == 13)
+	assert(fire("rebirth") and d.Rebirths == 1)
 	assert(not fire("hatch") and rng.calls == 2)
 	team(p, d, "Pip,Tuck")
-	local other, profile, rejoin, fresh = fixture({}, d.Buddies)
-	profile.Smashed = d.Smashed
+	-- Rejoin: the free egg is never given twice and the team is kept.
+	local other, profile, rejoin, fresh = fixture({}, d.Buddies, { Smashed = d.Smashed })
 	assert(fresh.snapshot(profile).Ready == 0 and not rejoin("hatch"))
 	team(other, profile, "Pip,Tuck")
-	print("PASS  3, 12, 13, replay, client choice ignored, rebirth and rejoin")
+	print("PASS  one free egg on join, no smash globes, paid hatch, client choice ignored, rebirth and rejoin")
 end
 
 do
-	local p, d, fire, B = fixture({45, 1, 46, 74, 100})
-	d.Smashed = 43
-	assert(B.snapshot(d).Ready == 5)
+	-- An old save with 43 smashes had earned 5 globes and opened none: 5 Basic eggs + the free one.
+	local p, d, fire, B = fixture({45, 1, 46, 74, 100, 1}, nil, { Smashed = 43 })
+	assert(B.snapshot(d).Ready == 6 and d.Buddies.GlobesConverted == true)
 	assert(fire("hatch") and fire("hatch"))
 	team(p, d, "Pip")
 	assert(d.Buddies.Owned.Pip == 2 and B.bonus(d, "Snow") == 2)
 	assert(fire("hatch") and fire("hatch") and fire("hatch"))
 	team(p, d, "Pip,Tuck,Bramble")
-	assert(d.Buddies.Owned.Flake == 1 and B.snapshot(d).Ready == 0)
+	assert(d.Buddies.Owned.Flake == 1 and B.snapshot(d).Ready == 1)
 	local count = p.writes
 	assert(not fire("equipBuddy", "Flake") and not fire("equipBuddy", "Tuck"))
 	assert(p.writes == count)
@@ -135,7 +132,7 @@ do
 		Hatched = 5,
 	})
 	team(p, d, "Pip,Bramble,Flake")
-	assert(B.snapshot(d).Ready == 0 and fire("unequipBuddy", "Pip"))
+	assert(B.snapshot(d).Ready == 1 and fire("unequipBuddy", "Pip"))
 	for _, id in { "Unknown", "Tuck", "Lumi", false, 7, {} } do
 		assert(not fire("equipBuddy", id), "invalid or unowned ID accepted")
 	end
@@ -147,40 +144,46 @@ end
 do
 	local expected = { Pip = 45, Tuck = 28, Bramble = 15, Sleet = 8, Lumi = 3, Flake = 1 }
 	local total, rolls = 0, {}
-	for _, row in Config.Buddies do
+	for _, row in Formulas.eggPool("Basic") do
 		assert(row.Chance == expected[row.Id])
 		total += row.Chance
 	end
-	assert(#Config.Buddies == 6 and total == 100)
+	assert(#Formulas.eggPool("Basic") == 6 and total >= 100)
 	for n = 1, 100 do rolls[n] = n end
 	local p, d, _, B, rng = fixture(rolls)
-	d.Smashed = 993
+	d.Buddies.Eggs.Basic = 100
 	for roll = 1, 100 do
-		local ok, id = B.hatch(p, d)
-		assert(ok and expected[id], "invalid roll " .. roll)
-		expected[id] -= 1
+		local ok, ids = B.hatch(p, d, "Basic", 1)
+		assert(ok and expected[ids[1]], "invalid roll " .. roll)
+		expected[ids[1]] -= 1
 	end
 	for id, missing in expected do assert(missing == 0, "odds mismatch " .. id) end
-	assert(not B.hatch(p, d) and rng.calls == 100 and d.Buddies.Hatched == 100)
-	print("PASS  all 100 rolls match 45/28/15/8/3/1 odds")
+	assert(not B.hatch(p, d, "Basic", 1) and rng.calls == 100 and d.Buddies.Hatched == 100)
+	print("PASS  all 100 Basic egg rolls match 45/28/15/8/3/1 odds")
 end
 
 do
-	assert(Config.BuddyBonusCap == 6 and Config.BuddySlots == 3)
+	assert(Config.BuddySlots == 3)
 	local p, d, fire, B, _, gameplay = fixture({89, 97, 100})
-	d.Smashed = 23
+	d.Buddies.Eggs.Basic = 3
 	assert(fire("hatch") and fire("hatch") and fire("hatch"))
 	team(p, d, "Sleet,Lumi,Flake")
 	local s = B.snapshot(d)
-	assert(s.Snow == 6 and s.Coins == 6)
+	assert(s.Snow == 8 and s.Coins == 8)
 	local base = Formulas.rollRate(0, 1, 0, false, false, false)
-	assert(math.abs(gameplay.rate(p, d, 1) - base * 1.06) < 1e-9)
-	assert(Formulas.sellValue(100, false, false, s.Coins) == 106)
-	assert(Formulas.sellValue(37, true, true, s.Coins) == 98)
+	assert(math.abs(gameplay.rate(p, d, 1) - base * 1.08) < 1e-9)
+	assert(Formulas.sellValue(100, false, false, s.Coins) == 108)
+	assert(Formulas.sellValue(37, true, true, s.Coins) == 99)
 	p.attrs.Pass_DoubleCoins, p.attrs.Pass_VIP = true, true
 	d.Snow = 37
-	assert(gameplay.sell(p) and d.Coins == 98 and d.Snow == 0)
-	print("PASS  capped +6% snow and coins applied once, VIP and double coins round down")
+	assert(gameplay.sell(p) and d.Coins == 99 and d.Snow == 0)
+	-- The team total is capped: three Secret-egg Buddies can't pass BuddyBonusCap.
+	d.Buddies.Owned = { Wintermoon = 1, Yulelight = 1, Frostcrown = 1 }
+	d.Buddies.Equipped = { "Wintermoon", "Yulelight", "Frostcrown" }
+	s = B.snapshot(d)
+	assert(s.Snow == Config.BuddyBonusCap and s.Coins == Config.BuddyBonusCap)
+	assert(s.Battle <= Config.BuddyBattleCap and s.Speed <= Config.BuddySpeedCap)
+	print("PASS  +8% snow and coins applied once, team cap, VIP and double coins round down")
 end
 do
 	local p, d, fire, B = fixture({})
@@ -254,7 +257,7 @@ do
 	assert(B.train(p2,d2,1) == nil and Formulas.buddyLevel(xp.Pip) == 10)
 	local s = B.snapshot(d2)
 	assert(s.Speed == Config.BuddySpeedCap and s.Battle == Config.BuddyBattleCap)
-	assert(s.Snow == 6 and s.Coins == 6)
+	assert(s.Snow == 8 and s.Coins == 6)
 	print("PASS  equipped-only XP, thresholds, migration, crafting, best battle and stat caps")
 end
 do

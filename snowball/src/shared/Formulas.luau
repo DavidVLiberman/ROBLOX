@@ -286,14 +286,28 @@ function Formulas.eggPool(id: string): { any }
 	return pools[id] or {}
 end
 
--- Hatch weights for one egg under a luck multiplier: Rare and up are multiplied, Common and
--- Uncommon stay. Returns the egg's pool, the weights in pool order and their sum.
+-- Hatch weights for one egg under a luck multiplier. Luck multiplies every Buddy that is Rare or
+-- up AND rarer than the egg's lowest rarity; the rest stay (so luck still matters in eggs that
+-- hold no Common or Uncommon). Returns the weights in pool order, their sum and the pool.
+local rank = {}
+for i, name in Config.Rarities do
+	rank[name] = i
+end
+Formulas.rarityRank = rank
+function Formulas.lucky(row: any, eggId: string?): boolean
+	local lowest = math.huge
+	for _, other in pools[eggId or row.Egg] or {} do
+		lowest = math.min(lowest, rank[other.Rarity] or 1)
+	end
+	local r = rank[row.Rarity] or 1
+	return r >= rank.Rare and r > lowest
+end
 function Formulas.hatchWeights(luck: number?, eggId: string?): ({ number }, number, { any })
 	local pool = pools[eggId or "Basic"] or {}
 	local weights, sum = {}, 0
 	for i, row in pool do
 		local w = row.Chance
-		if row.Rarity ~= "Common" and row.Rarity ~= "Uncommon" then
+		if (luck or 1) ~= 1 and Formulas.lucky(row, eggId or "Basic") then
 			w *= luck or 1
 		end
 		weights[i] = w
