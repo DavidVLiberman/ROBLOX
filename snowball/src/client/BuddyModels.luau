@@ -22,19 +22,95 @@ Models.rainbowAt = rainbowAt
 -- and radii use the same order. Small details can drop away on distant teams.
 local SCALE = .8
 local looks = {
-	-- body, iris, high point, crown base
+	-- body, iris, high point, crown base[, shape, accent, extras]. The six originals build their
+	-- own species; later Buddies reuse one of those six shapes ("Shape") with their own colours,
+	-- an accent colour (hat, earmuffs, collar, wings or scarf) and extra parts (see addExtras).
 	Pip = {rgb(255,200,40), rgb(255,170,60), 2.49, 2.16},
 	Tuck = {rgb(70,150,220), rgb(80,200,255), 2.10, 2.05},
 	Bramble = {rgb(255,180,210), rgb(255,110,160), 2.73, 2.10},
 	Sleet = {rgb(255,140,70), rgb(255,190,60), 2.34, 2.05},
 	Lumi = {rgb(190,160,255), rgb(255,210,80), 2.84, 2.00},
 	Flake = {rgb(250,252,255), rgb(90,170,255), 2.98, 2.15},
+	-- Rare Egg
+	Mitten = {rgb(235,90,90), rgb(255,120,120), 2.10, 2.05, "Tuck", rgb(255,255,255)},
+	Snowdrop = {rgb(240,250,255), rgb(120,220,140), 2.49, 2.16, "Pip", rgb(120,220,140)},
+	Icicle = {rgb(150,225,255), rgb(60,150,255), 2.98, 2.15, "Flake", rgb(60,130,230), {"Spikes"}},
+	Cocoa = {rgb(160,100,70), rgb(255,200,120), 2.73, 2.10, "Bramble", rgb(255,240,220)},
+	Glimmer = {rgb(255,225,120), rgb(255,140,60), 2.84, 2.00, "Lumi", rgb(255,180,60)},
+	Squall = {rgb(110,140,220), rgb(200,230,255), 2.62, 2.05, "Sleet", rgb(60,80,150), {"Wings"}},
+	-- Legendary Egg
+	Pinecone = {rgb(120,175,90), rgb(255,200,80), 2.49, 2.16, "Pip", rgb(150,95,55)},
+	Mallow = {rgb(255,205,225), rgb(255,120,170), 2.10, 2.05, "Tuck", rgb(255,150,200)},
+	Chillpaw = {rgb(170,200,230), rgb(80,130,255), 2.98, 2.15, "Flake", rgb(80,120,220)},
+	Hailstone = {rgb(200,210,225), rgb(120,170,255), 2.73, 2.10, "Bramble", rgb(90,140,230), {"Spikes"}},
+	Wintergleam = {rgb(140,255,220), rgb(80,200,255), 2.84, 2.00, "Lumi", rgb(60,180,160), {"Aura"}},
+	Polaris = {rgb(70,90,200), rgb(255,235,130), 3.25, 2.15, "Flake", rgb(255,220,90), {"Horn", "Star"}},
+	-- Mythic Egg
+	Snowquill = {rgb(225,235,255), rgb(90,160,255), 2.84, 2.00, "Lumi", rgb(150,190,255), {"Wings"}},
+	Frostmane = {rgb(120,200,255), rgb(255,255,255), 2.73, 2.10, "Bramble", rgb(230,250,255), {"Spikes", "Wings"}},
+	Crystalwing = {rgb(190,150,255), rgb(120,255,230), 2.49, 2.16, "Pip", rgb(120,230,255), {"Wings"}},
+	Solstice = {rgb(255,170,70), rgb(255,240,120), 2.62, 2.05, "Sleet", rgb(255,90,60), {"Sun"}},
+	Everfrost = {rgb(90,230,255), rgb(255,255,255), 3.25, 2.15, "Flake", rgb(40,110,200), {"Horn", "Spikes"}},
+	Starflurry = {rgb(255,240,150), rgb(120,150,255), 2.84, 2.00, "Lumi", rgb(255,200,90), {"Wings", "Aura"}},
+	-- Secret Egg
+	Iceheart = {rgb(110,190,255), rgb(255,90,130), 2.10, 2.05, "Tuck", rgb(255,90,130), {"Heart"}},
+	Rimeclaw = {rgb(215,235,245), rgb(80,170,255), 2.62, 2.05, "Sleet", rgb(70,120,190), {"Spikes"}},
+	Northwind = {rgb(150,175,210), rgb(230,245,255), 2.73, 2.10, "Bramble", rgb(80,100,160), {"Wings", "Aura"}},
+	Glacia = {rgb(60,200,230), rgb(255,255,255), 3.25, 2.15, "Flake", rgb(200,245,255), {"Horn", "Wings"}},
+	Frostcrown = {rgb(255,215,90), rgb(120,200,255), 2.75, 2.16, "Pip", rgb(120,200,255), {"Star", "Aura"}},
+	Yulelight = {rgb(255,90,120), rgb(255,235,130), 2.84, 2.00, "Lumi", rgb(60,190,110), {"Wings", "Aura", "Heart"}},
+	Wintermoon = {rgb(40,50,120), rgb(255,235,150), 3.4, 2.15, "Flake", rgb(150,120,255), {"Moon", "Aura", "Wings"}},
 }
 local function height(id, tier)
-	local style = looks[id]
+	local style = looks[id] or looks.Pip
 	if tier == 3 then return style[3] + .27 end
 	if tier == 2 then return math.max(style[3], style[4]+.48) end
 	return style[3]
+end
+
+-- Extra parts that make a reused shape its own Buddy. y is in the same units as the builders.
+local ICE, NEON = rgb(185,240,255), rgb(255,255,255)
+local function addExtras(oval, look, shape, silhouette, simple)
+	local top, accent = look[3], look[6] or ICE
+	local head = ({ Pip = 1.7, Tuck = 1.75, Bramble = 1.9, Sleet = 1.85, Lumi = 1.95, Flake = 2.0 })[shape] or 1.8
+	for _, extra in look[7] do
+		if extra == "Wings" then
+			for _, s in {-1,1} do
+				oval("Wing2",s*1.05,1.25,.55, .14,.62,.5,accent,-s*.7,.35)
+				if not simple then oval("WingTip",s*1.45,1.62,.7, .1,.36,.3,ICE,-s*.95,.35) end
+			end
+		elseif extra == "Spikes" then
+			for i, v in {{0,1.55,.75},{0,1.15,.95},{0,.75,1.0}} do
+				if simple and i == 3 then break end
+				oval("Spike",v[1],v[2],v[3], .13,.34,.13,ICE,0,-.9)
+			end
+		elseif extra == "Horn" then
+			oval("Horn",0,head+.55,-.35, .1,.38,.1,accent,0,-.35)
+			if not simple then oval("HornTip",0,head+.9,-.48, .05,.12,.05,NEON,0,-.35) end
+		elseif extra == "Star" and not silhouette then
+			local star = rgb(255,235,130)
+			for i=0,4 do
+				local a = i*math.pi*2/5
+				oval("Star",math.sin(a)*.12,top-.12+math.cos(a)*.12,.1, .06,.15,.06,star,-a)
+			end
+		elseif extra == "Sun" and not silhouette then
+			for i=1,(if simple then 6 else 10) do
+				local a = i/(if simple then 6 else 10)*math.pi*2
+				oval("Glint",math.cos(a)*.95,head-.2+math.sin(a)*.95,.75, .11,.11,.06,rgb(255,190,60))
+			end
+		elseif extra == "Heart" and not silhouette then
+			for _, s in {-1,1} do oval("Gem",s*.09,.85,-.98, .12,.12,.07,accent) end
+			oval("Gem",0,.75,-.97, .1,.12,.07,accent,math.pi/4)
+		elseif extra == "Aura" and not silhouette and not simple then
+			for i=1,8 do
+				local a = i/8*math.pi*2
+				oval("Aurora",math.cos(a)*1.35,.5,math.sin(a)*1.35, .07,.07,.07,Config.RarityColors.Secret:Lerp(accent,.5))
+			end
+		elseif extra == "Moon" and not silhouette then
+			oval("Glint",0,top-.25,.15, .26,.26,.12,rgb(255,235,150))
+			oval("Moonshade",.12,top-.17,.07, .23,.23,.12,look[1])
+		end
+	end
 end
 
 local function create(id: string, silhouette: boolean, tier: number?, simple: boolean?)
@@ -42,7 +118,10 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 	local model = Instance.new("Model")
 	model.Name = "Buddy_" .. id
 	model:SetAttribute("Tier", tier)
-	local base, iris = looks[id][1], looks[id][2]
+	local look = looks[id] or looks.Pip
+	local shape = look[5] or (if looks[id] then id else "Pip")
+	local base, iris = look[1], look[2]
+	local accent = look[6]
 	local detail = not simple and not silhouette
 	local tintIndex = 0
 	local function oval(name, x,y,z, rx,ry,rz, color, roll, pitch, yaw)
@@ -95,7 +174,7 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 		end
 	end
 
-	if id == "Pip" then
+	if shape == "Pip" then
 		oval("Body",0,.95,0, 1.05,.98,1,base)
 		oval("Belly",0,.42,-.55, .55,.32,.36,white)
 		for _,s in {-1,1} do
@@ -104,22 +183,22 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 		end
 		face(1.05,.38,-.88,1)
 		oval("Beak",0,.84,-1.02, .14,.115,.175,peach)
-		oval("Beanie",.05,1.78,0, .78,.42,.78,rgb(80,150,255),-.12)
+		oval("Beanie",.05,1.78,0, .78,.42,.78,accent or rgb(80,150,255),-.12)
 		oval("Cuff",.02,1.61,0, .90,.165,.90, white,-.12)
 		if tier ~= 2 then oval("Pom",.22,2.25,0, .24,.24,.24,white) end
-	elseif id == "Tuck" then
+	elseif shape == "Tuck" then
 		oval("Body",0,.95,.05, 1,1.05,.95,base)
 		oval("Belly",0,.85,-.35, .82,.88,.7,white)
 		for _,s in {-1,1} do
 			oval("Flipper",s*.98,.65,0, .2,.55,.42,base,s*.5)
 			oval("Foot",s*.32,.05,-.35, .24,.1,.34,peach)
-			oval("Earmuff",s*.98,1.35,.1, .25,.26,.26,rgb(255,120,170))
+			oval("Earmuff",s*.98,1.35,.1, .25,.26,.26,accent or rgb(255,120,170))
 		end
 		oval("Band",0,1.1,.105, 1.06,1,.09,white)
 		oval("Tail",0,.25,.81, .3,.15,.23,base)
 		face(1.12,.36,-.98,1)
 		oval("Beak",0,.92,-1.11, .09,.08,.14,peach)
-	elseif id == "Bramble" then
+	elseif shape == "Bramble" then
 		local brown = rgb(153,101,71)
 		oval("Body",0,1.25,0, 1,.9,.92,base)
 		oval("Belly",0,.45,.08, .66,.55,.62,base)
@@ -135,12 +214,12 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 			oval("Hoof",s*.3,.08,-.38, .18,.12,.22,brown)
 		end
 		face(1.32,.38,-.81,1)
-		oval("Collar",0,.62,.03, .70,.10,.67,rgb(201,32,54))
+		oval("Collar",0,.62,.03, .70,.10,.67,accent or rgb(201,32,54))
 		oval("Bell",0,.56,-.66, .2,.2,.2,GOLD)
 		if detail then oval("BellHole",0,.5,-.85, .045,.045,.045,ink) end
 		oval("Tail",0,.55,.7, .22,.2,.2,white)
-	elseif id == "Sleet" then
-		local dark = rgb(90,45,35)
+	elseif shape == "Sleet" then
+		local dark = accent or rgb(90,45,35)
 		oval("Body",0,1.22,0, 1.08,.88,.95,base)
 		oval("Belly",0,.45,.08, .66,.55,.6,base)
 		oval("Chest",0,.45,-.45, .45,.38,.25,dark)
@@ -160,8 +239,8 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 		for i,v in {{.55,.3,.5},{.95,.5,.65},{1.22,.85,.70},{1.3,1.22,.62},{1.2,1.55,.5}} do
 			oval("RingedTail",v[1],v[2],v[3], .32,.32,.32,if i%2==1 then base else dark)
 		end
-	elseif id == "Lumi" then
-		local deep = rgb(120,90,220)
+	elseif shape == "Lumi" then
+		local deep = accent or rgb(120,90,220)
 		oval("Body",0,.98,0, 1.02,1.05,.92,base)
 		oval("Belly",0,.55,-.62, .55,.45,.25,white)
 		for _,s in {-1,1} do
@@ -183,8 +262,8 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 				oval("Star",math.sin(a)*.13,2.55+math.cos(a)*.13,0, .065,.16,.067,star,-a)
 			end
 		end
-	elseif id == "Flake" then
-		local blue,red = rgb(120,195,255),rgb(235,30,60)
+	elseif shape == "Flake" then
+		local blue,red = rgb(120,195,255),accent or rgb(235,30,60)
 		oval("Body",0,1.25,0,1.05,.92,.95,base)
 		oval("Belly",0,.45,.05, .68,.55,.62,base)
 		for _,s in {-1,1} do
@@ -208,8 +287,9 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 		end
 	end
 
+	if look[7] then addExtras(oval, look, shape, silhouette, simple) end
 	if not silhouette and tier == 2 then
-		local top = looks[id][4]
+		local top = look[4]
 		oval("Crown",0,top,0, .37,.12,.35,GOLD)
 		for i=-1,1 do
 			oval("CrownPoint",i*.225,top+.135,-.1,.095,.21-math.abs(i)*.034,.088,rgb(255,225,90),-i*.24)
@@ -234,11 +314,9 @@ end
 
 -- Rarity flair for companions in the world: a soft light from Epic up, sparkles from Legendary
 -- up and on every Golden/Rainbow, and a level label for your team and rare guests.
-local RARITY = {
-	Common = rgb(189,207,237), Uncommon = rgb(126,244,183), Rare = rgb(122,213,255),
-	Epic = rgb(212,169,255), Legendary = rgb(255,210,91), Mythic = rgb(255,138,175),
-}
-local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+local RARITY = Config.RarityColors
+local RANK = {}
+for i, name in Config.Rarities do RANK[name] = i end
 Models.rarityColor = RARITY
 local function decorate(model: Model, id: string, tier: number, own: boolean, low: boolean)
 	local buddy = catalog[id]
@@ -325,7 +403,8 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 	view.ZIndex = 2
 	local camera = Instance.new("Camera")
 	local top = height(id, tier)
-	local target = Vector3.new(if id=="Sleet" or id=="Flake" then .08 else 0, (top*.5-1)*SCALE, 0)
+	local shape = (looks[id] and looks[id][5]) or id
+	local target = Vector3.new(if shape=="Sleet" or shape=="Flake" then .08 else 0, (top*.5-1)*SCALE, 0)
 	camera.FieldOfView = math.max(26, math.deg(2*math.atan((top+.38)*SCALE*.5/5)))
 	camera.CFrame = CFrame.lookAt(target+Vector3.new(.90,.62,-4.92), target)
 	camera.Parent = view

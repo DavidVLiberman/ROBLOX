@@ -1,32 +1,58 @@
 --!nonstrict
--- The crush count is the only source of globes. No balances or rolls come from clients.
+-- Eggs and Buddies. Every roll and every charge happens here, on the server: clients only name
+-- an egg and a count. Free eggs (the join egg, old snow globes) wait in Buddies.Eggs.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Buddies = {}
 local maxXP = Config.BuddyXP[#Config.BuddyXP]
 local rng = Random.new()
 local catalog = {}
-local total = 0
-for _, row in Config.Buddies do
-	assert(not catalog[row.Id] and row.Chance > 0 and row.Chance % 1 == 0, "Invalid Buddy catalog")
-	catalog[row.Id] = row
-	total += row.Chance
+for _, egg in Config.Eggs do
+	local sum = 0
+	for _, row in Formulas.eggPool(egg.Id) do
+		assert(not catalog[row.Id] and row.Chance > 0 and row.Chance % 1 == 0, "Invalid Buddy catalog")
+		assert(string.match(row.Id, "^%w+$") and table.find(Config.Rarities, row.Rarity), "Invalid Buddy " .. row.Id)
+		catalog[row.Id] = row
+		sum += row.Chance
+	end
+	assert(sum == egg.Total and sum > 0, egg.Id .. " odds must total " .. egg.Total)
 end
-assert(total == 100, "Buddy odds must total 100%")
+for _, row in Config.Buddies do
+	assert(catalog[row.Id], "Buddy " .. row.Id .. " is in no egg")
+end
 
 -- Set by Main to the running world event's luck multiplier (1 = normal odds).
 Buddies.luck = function(): number
 	return 1
 end
+-- Set by Main: true when Roblox policy restricts paid random items for this player
+-- (PolicyService ArePaidRandomItemsRestricted). Coins can be bought with Robux, so buying an egg
+-- with coins is then refused. Free eggs still open.
+Buddies.restricted = function(_player: Player): boolean
+	return false
+end
 
-local function earned(smashed: number): number
-	return math.max(0, 1 + math.floor((smashed - Config.FirstGlobe) / Config.GlobeInterval))
+-- Snow globes an old save earned (one at FirstGlobe smashes, then every GlobeInterval). Only used
+-- once per save, to turn the unopened ones into Basic eggs.
+local function legacyGlobes(smashed: number): number
+	return math.max(0, 1 + math.floor(((tonumber(smashed) or 0) - Config.FirstGlobe) / Config.GlobeInterval))
+end
+
+local function eggCount(b: any): number
+	local n = 0
+	for _, count in b.Eggs do
+		n += count
+	end
+	return n
 end
 
 local function tierOf(b: any, id: string): number
 	return math.clamp(math.floor(tonumber(b.Tier and b.Tier[id]) or 1), 1, #Config.BuddyTiers)
 end
 Buddies.tierOf = tierOf
+function Buddies.row(id: string): any
+	return catalog[id]
+end
 
 local function levelOf(b, id)
 	return Formulas.buddyLevel(b.XP[id] or 0)
@@ -75,6 +101,32 @@ function Buddies.onPlayer(player: Player, data: any)
 	local b = data.Buddies
 	if type(b.Tier) ~= "table" then b.Tier = {} end
 	if type(b.XP) ~= "table" then b.XP = {} end
+	if type(b.Owned) ~= "table" then b.Owned = {} end
+	if type(b.Equipped) ~= "table" then b.Equipped = {} end
+	b.Hatched = math.max(0, math.floor(tonumber(b.Hatched) or 0))
+	-- Eggs waiting to be opened: { [eggId] = count }. Unknown or broken entries are dropped.
+	if type(b.Eggs) ~= "table" then b.Eggs = {} end
+	for id, n in b.Eggs do
+		if not Formulas.egg(id) or type(n) ~= "number" or not (n >= 1 and n < math.huge) then
+			b.Eggs[id] = nil
+		else
+			b.Eggs[id] = math.floor(n)
+		end
+	end
+	-- One-time migrations, each behind its own new saved flag (old keys are never renamed):
+	-- globes an old save had earned but not opened become Basic eggs (nothing is taken away;
+	-- a new save has none), then every player gets one free Basic egg.
+	if b.GlobesConverted ~= true then
+		local unopened = legacyGlobes(data.Smashed) - b.Hatched
+		if unopened > 0 then
+			b.Eggs.Basic = (b.Eggs.Basic or 0) + unopened
+		end
+		b.GlobesConverted = true
+	end
+	if b.FreeEgg ~= true then
+		b.Eggs.Basic = (b.Eggs.Basic or 0) + 1
+		b.FreeEgg = true
+	end
 	for _, values in { b.XP, b.Tier } do
 		local isXP = values == b.XP
 		for id, value in values do
@@ -134,13 +186,12 @@ end
 
 function Buddies.snapshot(data: any)
 	local b = data.Buddies
-	local count = earned(data.Smashed)
 	return {
 		Owned = b.Owned,
 		Equipped = b.Equipped,
 		Hatched = b.Hatched,
-		Ready = math.max(0, count - b.Hatched),
-		Remaining = Config.FirstGlobe + count * Config.GlobeInterval - data.Smashed,
+		Eggs = b.Eggs,
+		Ready = eggCount(b), -- free eggs waiting to be opened
 		Snow = Buddies.bonus(data, "Snow"),
 		Coins = Buddies.bonus(data, "Coins"),
 		Battle = Buddies.bonus(data, "Battle"),
@@ -150,29 +201,69 @@ function Buddies.snapshot(data: any)
 	}
 end
 
-function Buddies.hatch(player: Player, data: any): (boolean, string)
-	local b = data.Buddies
-	if b.Hatched >= earned(data.Smashed) then
-		return false, "Smash more props to earn a snow globe!"
-	end
-	-- 2x Luck world events multiply the Rare-and-up weights (Formulas.hatchWeights).
+local function roll(eggId: string): any
+	-- World-event luck multiplies the Rare-and-up weights (Formulas.hatchWeights). At normal luck
+	-- the roll is a whole number from 1 to the egg's Total, so the odds are exact.
 	local luck = Buddies.luck()
-	local weights, sum = Formulas.hatchWeights(luck)
-	local roll = if luck == 1 then rng:NextInteger(1, total) else rng:NextNumber() * sum
-	for i, row in Config.Buddies do
-		roll -= weights[i]
-		if roll <= 0 or i == #Config.Buddies then
-			local id = row.Id
-			b.Hatched += 1
-			b.Owned[id] = (b.Owned[id] or 0) + 1
-			if b.Owned[id] == 1 and #b.Equipped < Config.BuddySlots then
-				table.insert(b.Equipped, id)
-				publish(player, b)
-			end
-			return true, id
+	local weights, sum, pool = Formulas.hatchWeights(luck, eggId)
+	local r = if luck == 1 then rng:NextInteger(1, sum) else rng:NextNumber() * sum
+	for i, row in pool do
+		r -= weights[i]
+		if r <= 0 or i == #pool then
+			return row
 		end
 	end
 	error("Invalid Buddy odds")
+end
+
+-- Open `count` eggs (1, or EggMulti.Count from EggMulti.Rebirths rebirths). Free eggs of that kind
+-- are used first; the rest are bought with coins, which needs the egg's zone. Nothing changes
+-- unless the whole request can be paid for. Returns the hatched Buddy ids in order.
+function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (boolean, any)
+	local b = data.Buddies
+	local egg = Formulas.egg(eggId or "Basic")
+	if not egg then
+		return false, "Choose an egg"
+	end
+	count = if count == nil then 1 else count
+	if count ~= 1 and count ~= Config.EggMulti.Count then
+		return false, "Hatch 1 or " .. Config.EggMulti.Count .. " eggs"
+	end
+	if count > 1 and (data.Rebirths or 0) < Config.EggMulti.Rebirths then
+		return false, "Hatch x" .. count .. " unlocks at Rebirth " .. Config.EggMulti.Rebirths
+	end
+	local free = math.min(count, b.Eggs[egg.Id] or 0)
+	local paid = count - free
+	local cost = paid * egg.Price
+	if paid > 0 then
+		if not Formulas.eggUnlocked(egg, data.Zones) then
+			return false, "Unlock " .. Config.Zones[egg.Zone].Name .. " to buy the " .. egg.Name
+		end
+		if Buddies.restricted(player) then
+			return false, if free > 0 then "Open your free eggs one at a time" else "Eggs can't be bought with coins here. Free eggs still open!"
+		end
+		if (tonumber(data.Coins) or 0) < cost then
+			return false, "Not enough coins"
+		end
+	end
+	data.Coins -= cost
+	if free > 0 then
+		b.Eggs[egg.Id] -= free
+		if b.Eggs[egg.Id] <= 0 then b.Eggs[egg.Id] = nil end
+	end
+	local ids, changed = {}, false
+	for _ = 1, count do
+		local id = roll(egg.Id).Id
+		b.Hatched += 1
+		b.Owned[id] = (b.Owned[id] or 0) + 1
+		if b.Owned[id] == 1 and #b.Equipped < Config.BuddySlots then
+			table.insert(b.Equipped, id)
+			changed = true
+		end
+		table.insert(ids, id)
+	end
+	if changed then publish(player, b) end
+	return true, ids
 end
 
 function Buddies.setEquipped(player: Player, data: any, id: any, equip: boolean): (boolean, string?)

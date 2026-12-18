@@ -266,10 +266,35 @@ command("buddy", "/buddy all rainbow max", "give a Buddy (or all): normal|golden
 	return ("Gave %d Buddy species (%s%s)"):format(#rows, Config.BuddyTiers[tier].Name, if maxLevel then ", max level" else "")
 end)
 
-command("globes", "/globes 10", "add snow globes to open in Buddies", function(c)
-	local n = math.floor(Admin.parseAmount(c.args[1] or "1") or 1)
-	c.data.Smashed += n * Config.GlobeInterval
-	return "+" .. n .. " snow globes"
+-- Free eggs to open in Buddies (opening a given egg never needs its zone or coins).
+local function giveEggs(c: any, eggName: string?, amount: string?): string
+	local egg = nil
+	for _, row in Config.Eggs do
+		if string.lower(row.Id) == string.lower(eggName or "") or string.lower(row.Name) == string.lower(eggName or "") then
+			egg = row
+		end
+	end
+	if not egg then
+		local names = {}
+		for _, row in Config.Eggs do
+			table.insert(names, row.Id)
+		end
+		return "Unknown egg. Try: " .. table.concat(names, ", ")
+	end
+	local n = math.clamp(math.floor(Admin.parseAmount(amount or "1") or 1), 1, 1000)
+	local eggs = c.data.Buddies.Eggs
+	eggs[egg.Id] = (eggs[egg.Id] or 0) + n
+	Gameplay.markDirty(c.player)
+	return "+" .. n .. " " .. egg.Name .. (if n == 1 then "" else "s") .. " to open in Buddies"
+end
+command("eggs", "/eggs secret 10", "add free eggs to open in Buddies (basic, rare, legendary, mythic, secret)", function(c)
+	if c.args[1] and Admin.parseAmount(c.args[1]) then
+		return giveEggs(c, "Basic", c.args[1]) -- "/eggs 10" means Basic eggs
+	end
+	return giveEggs(c, c.args[1] or "Basic", c.args[2])
+end)
+command("globes", "/globes 10", "add Basic eggs to open in Buddies (old name for /eggs basic)", function(c)
+	return giveEggs(c, "Basic", c.args[1])
 end)
 
 command("pass", "/pass all", "turn on a game pass for you (all, DoubleSnow, DoubleCoins, AutoSell, Speed, VIP)", function(c)
