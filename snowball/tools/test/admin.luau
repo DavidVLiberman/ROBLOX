@@ -61,7 +61,7 @@ do
 		p.Character = { PivotTo = function() p.pivots += 1 end }
 		function p:GetAttribute(k) return attrs[k] end
 		function p:SetAttribute(k, v) attrs[k] = v end
-		saved[p] = { Zones = { ["1"] = true }, Coins = 0, Buddies = { Eggs = {} } }
+		saved[p] = { Zones = { ["1"] = true }, Coins = 0, Buddies = { Eggs = {}, Owned = {}, Equipped = {}, Mutation = {} } }
 		return p
 	end
 	local owner, friend = mkPlayer("Owner"), mkPlayer("Friend")
@@ -73,10 +73,16 @@ do
 		markDirty = function() end, shield = function() end,
 		character = function(p) return p.Character, { Position = roblox.Vector3.new(0, 3, 2000) } end,
 	}
-	local Formulas = { builtZones = 20, zoneAt = function(z) return math.floor((z + 100) / 240) + 1 end }
+	local Formulas = { builtZones = 20, zoneAt = function(z) return math.floor((z + 100) / 240) + 1 end,
+		egg = function(id) return { Name = id .. " Egg" } end }
 	local Format = { abbreviate = tostring }
-	local parent = { Data = Data, Gameplay = Gameplay, Buddies = stub, Monetization = stub, Event = stub, FightEvent = stub }
-	local mocks = { [Config] = true, [Data] = true, [Gameplay] = true, [Formulas] = true, [Format] = true }
+	local restocks = 0
+	local Buddies = { onPlayer = function() end, restockCart = function()
+		restocks += 1
+		return { Key = "F1" }, { { Name = "Sale", Egg = "Basic" }, { Name = "Lucky", Egg = "Rare" } }
+	end }
+	local parent = { Data = Data, Gameplay = Gameplay, Buddies = Buddies, Monetization = stub, Event = stub, FightEvent = stub }
+	local mocks = { [Config] = true, [Data] = true, [Gameplay] = true, [Formulas] = true, [Format] = true, [Buddies] = true }
 	services.Players = { GetPlayers = function() return { owner, friend } end }
 	services.ReplicatedStorage = { Shared = { Config = Config, Format = Format, Formulas = Formulas } }
 	local benv = setmetatable({
@@ -108,6 +114,20 @@ do
 	A.run(owner, "eggs", { "nope", "2" })
 	local eggs = saved[owner].Buddies.Eggs
 	check(eggs.Secret == 5 and eggs.Basic == 5 and eggs.nope == nil, "/eggs secret 5, /eggs 3 and /globes 2 give free eggs")
+
+	A.run(owner, "mutate", { "pip", "molten" })
+	local ob = saved[owner].Buddies
+	check(ob.Mutation.Pip == "Molten" and ob.Owned.Pip == 1 and table.find(ob.Equipped, "Pip") ~= nil, "/mutate pip molten gives a Molten Pip")
+	A.run(owner, "mutate", { "pip", "aurora" })
+	A.run(owner, "mutate", { "pip", "lava" })
+	check(ob.Mutation.Pip == "Aurora", "/mutate sets any mutation; unknown names change nothing")
+	A.run(owner, "mutate", { "pip", "none" })
+	check(ob.Mutation.Pip == nil and ob.Owned.Pip == 1, "/mutate pip none clears it and keeps the Buddy")
+	local notesBefore = #notes
+	A.run(owner, "cart", { "restock" })
+	check(restocks == 1 and string.find(notes[#notes], "Sale Basic Egg", 1, true) ~= nil and #notes == notesBefore + 1, "/cart restock restocks this server and lists the offers")
+	A.run(owner, "cart", {})
+	check(restocks == 1, "/cart alone only shows the usage")
 
 	A.run(owner, "coins", { "1m", "@Friend" })
 	check(saved[friend].AdminUsed == true, "giving coins to someone keeps them off the leaderboard")

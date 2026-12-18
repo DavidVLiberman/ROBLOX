@@ -18,6 +18,8 @@ $LUNE run tools/test/inspect.luau
 $LUNE run tools/test/quests.luau
 $LUNE run tools/test/buddies.luau
 $LUNE run tools/test/eggs.luau # eggs: odds, prices, unlocks, free egg, globe migration, luck
+$LUNE run tools/test/mutations.luau # Buddy mutations: odds per event, best only, stats and caps, migration
+$LUNE run tools/test/cart.luau # Egg Cart: UTC stock, offers, discounts, per-player stock, policy, coins
 $LUNE run tools/test/spirit.luau
 $LUNE run tools/test/session.luau
 $LUNE run tools/test/events.luau
