@@ -124,6 +124,8 @@ test("reconcile and release",function()
     local a=assert(d.load(p))
     assert(a.Coins==56 and a.Settings.LowGfx==false and a.Settings.Sfx==false)
     if wrappers.Buddies then assert(a.Buddies.Hatched==0 and a.Quests.Day==-1) end
+    -- New egg keys reach old saves (one-time flags start false; Buddies.onPlayer acts on them).
+    assert(type(a.Buddies.Eggs)=="table" and a.Buddies.FreeEgg==false and a.Buddies.GlobesConverted==false and a.Settings.SkipHatch==false)
     a.Coins=101 assert(d.save(p) and w.data.p_1.Coins==101 and w.data.p_1._lock)
     assert(w.metadata.test and w.ids[1]==1)
     d.release(p)

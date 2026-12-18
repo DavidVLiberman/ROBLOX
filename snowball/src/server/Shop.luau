@@ -53,12 +53,25 @@ end
 
 local actions: { [string]: (Player, any, any) -> (boolean, string?) } = {}
 
-actions.hatch = function(player, data)
-	local ok, result = Buddies.hatch(player, data)
+-- request = { Egg = "Rare", Count = 1 or 3 } (a bare egg id or nothing opens one Basic egg).
+-- The server checks the unlock, the coins and the count, charges and rolls (Buddies.hatch).
+actions.hatch = function(player, data, request)
+	local eggId, count = request, 1
+	if type(request) == "table" then
+		eggId, count = request.Egg, request.Count
+	end
+	local ok, result = Buddies.hatch(player, data, eggId, count)
 	if ok then
 		Gameplay.markDirty(player)
 		Gameplay.applyWalkSpeed(player)
 		Badges.award(player, "FirstBuddy")
+		-- Very rare hatches are announced to everyone in the server.
+		for _, id in result do
+			local row = Buddies.row(id)
+			if Config.AnnounceRarity[row.Rarity] then
+				Remotes.Notify:FireAllClients(("%s hatched %s, a %s Buddy!"):format(player.DisplayName, row.Name, string.upper(row.Rarity)), "hatch:" .. row.Rarity)
+			end
+		end
 	end
 	return ok, result
 end
@@ -290,7 +303,7 @@ actions.settings = function(player, data, s)
 	if type(s) ~= "table" then
 		return false
 	end
-	for _, k in { "Music", "Sfx", "LowGfx", "OtherBalls" } do
+	for _, k in { "Music", "Sfx", "LowGfx", "OtherBalls", "SkipHatch" } do
 		if type(s[k]) == "boolean" then
 			data.Settings[k] = s[k]
 		end

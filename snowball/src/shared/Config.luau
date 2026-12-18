@@ -19,13 +19,14 @@ Config.TickRate = 0.2 -- seconds between server gameplay ticks
 -- Roll Power are also capped per zone: you can buy up to UpgradeCap.Base + UpgradeCap.PerZone x
 -- (highest zone unlocked). Levels a save already has above its cap are kept (never clamped); only
 -- buying more waits for the next zone. Tuned by tools/test/pacing.luau against the targets in
--- docs/research-grind-pacing.md (made grindier at the owner's request).
+-- docs/research-grind-pacing.md (made grindier at the owner's request). The From-35 step went from
+-- 1.54 to 1.57 when Buddies got stronger with eggs (docs/research-eggs.md section 3).
 -- Icon fields name a drawn icon in src/client/Icons.luau ("kind", "kindN" or "kind:TAG"), not an emoji.
 Config.Upgrades = {
 	Capacity = { Name = "Bigger Ball", Icon = "ball", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 84,
-		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.57 } } },
 	Power = { Name = "Roll Power", Icon = "snow", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 84,
-		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.57 } } },
 	Speed = { Name = "Fast Boots", Icon = "speed", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
 }
 Config.UpgradeCap = { Base = 4, PerZone = 4, Upgrades = { Capacity = true, Power = true } }
@@ -241,10 +242,10 @@ Config.Friends = {
 }
 
 -- Rebirth ----------------------------------------------------------------
--- Rebirth N costs Costs[N] (about the price of the zone it opens), then each one after the list
--- costs Growth x the last. Multiplier 1 + MultPerRebirth x rebirths on snow AND coins. A rebirth
+-- Rebirth N costs Costs[N] (about the price of the zone it opens; rebirths 2+ doubled when eggs made
+-- Buddies stronger, docs/research-eggs.md section 3), then each one after the list costs Growth x the last. Multiplier 1 + MultPerRebirth x rebirths on snow AND coins. A rebirth
 -- keeps every zone and Fast Boots; coins, snow, Bigger Ball and Roll Power reset.
-Config.Rebirth = { Costs = { 72_000_000, 39_000_000_000, 3_900_000_000_000, 260_000_000_000_000, 1.8e16, 2.2e17, 1.5e19, 9.6e20 }, Growth = 40, MultPerRebirth = 0.5 }
+Config.Rebirth = { Costs = { 72_000_000, 78_000_000_000, 7_800_000_000_000, 520_000_000_000_000, 3.6e16, 4.4e17, 3e19, 1.92e21 }, Growth = 40, MultPerRebirth = 0.5 }
 
 -- Snowball visuals --------------------------------------------------------------
 Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160 }
@@ -346,19 +347,72 @@ Config.PlaytimeGifts = {
 -- Redeem codes live in src/server/Codes.luau (server-only, so players can't read
 -- unannounced codes out of ReplicatedStorage).
 
--- Free snow globes are earned from confirmed prop smashes. Percentages are whole numbers.
+-- Buddies come from eggs (docs/research-eggs.md). Coins buy an egg and the server rolls it at once;
+-- free eggs (one per player on join, plus snow globes from old saves) wait in Buddies.Eggs until
+-- opened. Each egg opens with its zone (zones need rebirths, so eggs follow rebirths too).
+-- Old saves earned a free snow globe at smash FirstGlobe, then one every GlobeInterval smashes.
+-- That stopped: these two only convert the globes an old save earned but never opened.
 Config.FirstGlobe = 3
 Config.GlobeInterval = 10
 Config.BuddySlots = 3
-Config.BuddyBonusCap = 6
+Config.BuddyBonusCap = 50
+-- Rarity order, lowest first. Luck (world events) multiplies Rare-and-up weights inside every egg.
+Config.Rarities = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+Config.RarityColors = {
+	Common = Color3.fromRGB(189, 207, 237), Uncommon = Color3.fromRGB(126, 244, 183),
+	Rare = Color3.fromRGB(122, 213, 255), Epic = Color3.fromRGB(212, 169, 255),
+	Legendary = Color3.fromRGB(255, 210, 91), Mythic = Color3.fromRGB(255, 138, 175),
+	Secret = Color3.fromRGB(255, 92, 92),
+}
+Config.AnnounceRarity = { Mythic = true, Secret = true } -- hatches the whole server hears about
+-- Total = the sum of the egg's Buddy weights (Chance). Price in coins. Zone = the zone that opens it.
+Config.Eggs = {
+	{ Id = "Basic", Name = "Basic Egg", Price = 2500, Zone = 1, Total = 100, Color = Color3.fromRGB(150, 205, 255) },
+	{ Id = "Rare", Name = "Rare Egg", Price = 2_500_000, Zone = 4, Total = 1000, Color = Color3.fromRGB(80, 170, 255) },
+	{ Id = "Legendary", Name = "Legendary Egg", Price = 1_500_000_000, Zone = 8, Total = 10_000, Color = Color3.fromRGB(255, 196, 60) },
+	{ Id = "Mythic", Name = "Mythic Egg", Price = 5_000_000_000_000, Zone = 12, Total = 100_000, Color = Color3.fromRGB(255, 110, 170) },
+	{ Id = "Secret", Name = "Secret Egg", Price = 5e16, Zone = 16, Total = 1_000_000, Color = Color3.fromRGB(60, 40, 90) },
+}
+Config.EggMulti = { Count = 3, Rebirths = 1 } -- Hatch x3 unlocks at rebirth 1
 Config.Buddies = {
 	-- Snow and Coins are % (team capped at BuddyBonusCap). Battle is % Battle Power, Speed is flat walk speed.
-	{ Id = "Pip", Name = "Pip", Rarity = "Common", Chance = 45, Snow = 2, Coins = 1, Battle = 5, Speed = 1, Color = Color3.fromRGB(255, 219, 99) },
-	{ Id = "Tuck", Name = "Tuck", Rarity = "Uncommon", Chance = 28, Snow = 1, Coins = 2, Battle = 6, Speed = 1, Color = Color3.fromRGB(131, 211, 242) },
-	{ Id = "Bramble", Name = "Bramble", Rarity = "Rare", Chance = 15, Snow = 2, Coins = 2, Battle = 8, Speed = 3, Color = Color3.fromRGB(255, 186, 212) },
-	{ Id = "Sleet", Name = "Sleet", Rarity = "Epic", Chance = 8, Snow = 3, Coins = 2, Battle = 10, Speed = 3, Color = Color3.fromRGB(255, 149, 86) },
-	{ Id = "Lumi", Name = "Lumi", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Battle = 14, Speed = 2, Color = Color3.fromRGB(196, 164, 255) },
-	{ Id = "Flake", Name = "Flake", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Battle = 18, Speed = 4, Color = Color3.fromRGB(239, 250, 255) },
+	-- Chance is the weight inside its Egg (out of that egg's Total). Ids are saved: never rename one.
+	-- Basic Egg: the six original Buddies, unchanged.
+	{ Id = "Pip", Name = "Pip", Egg = "Basic", Rarity = "Common", Chance = 45, Snow = 2, Coins = 1, Battle = 5, Speed = 1, Color = Color3.fromRGB(255, 219, 99) },
+	{ Id = "Tuck", Name = "Tuck", Egg = "Basic", Rarity = "Uncommon", Chance = 28, Snow = 1, Coins = 2, Battle = 6, Speed = 1, Color = Color3.fromRGB(131, 211, 242) },
+	{ Id = "Bramble", Name = "Bramble", Egg = "Basic", Rarity = "Rare", Chance = 15, Snow = 2, Coins = 2, Battle = 8, Speed = 3, Color = Color3.fromRGB(255, 186, 212) },
+	{ Id = "Sleet", Name = "Sleet", Egg = "Basic", Rarity = "Epic", Chance = 8, Snow = 3, Coins = 2, Battle = 10, Speed = 3, Color = Color3.fromRGB(255, 149, 86) },
+	{ Id = "Lumi", Name = "Lumi", Egg = "Basic", Rarity = "Legendary", Chance = 3, Snow = 2, Coins = 3, Battle = 14, Speed = 2, Color = Color3.fromRGB(196, 164, 255) },
+	{ Id = "Flake", Name = "Flake", Egg = "Basic", Rarity = "Mythic", Chance = 1, Snow = 3, Coins = 3, Battle = 18, Speed = 4, Color = Color3.fromRGB(239, 250, 255) },
+	-- Rare Egg
+	{ Id = "Mitten", Name = "Mitten", Egg = "Rare", Rarity = "Uncommon", Chance = 400, Snow = 3, Coins = 3, Battle = 8, Speed = 1, Color = Color3.fromRGB(235, 90, 90) },
+	{ Id = "Snowdrop", Name = "Snowdrop", Egg = "Rare", Rarity = "Rare", Chance = 300, Snow = 4, Coins = 3, Battle = 9, Speed = 2, Color = Color3.fromRGB(240, 250, 255) },
+	{ Id = "Icicle", Name = "Icicle", Egg = "Rare", Rarity = "Rare", Chance = 180, Snow = 3, Coins = 4, Battle = 10, Speed = 2, Color = Color3.fromRGB(150, 225, 255) },
+	{ Id = "Cocoa", Name = "Cocoa", Egg = "Rare", Rarity = "Epic", Chance = 90, Snow = 5, Coins = 4, Battle = 12, Speed = 2, Color = Color3.fromRGB(160, 100, 70) },
+	{ Id = "Glimmer", Name = "Glimmer", Egg = "Rare", Rarity = "Legendary", Chance = 25, Snow = 5, Coins = 6, Battle = 15, Speed = 3, Color = Color3.fromRGB(255, 225, 120) },
+	{ Id = "Squall", Name = "Squall", Egg = "Rare", Rarity = "Mythic", Chance = 5, Snow = 7, Coins = 7, Battle = 19, Speed = 4, Color = Color3.fromRGB(110, 140, 220) },
+	-- Legendary Egg
+	{ Id = "Pinecone", Name = "Pinecone", Egg = "Legendary", Rarity = "Rare", Chance = 4000, Snow = 6, Coins = 5, Battle = 11, Speed = 2, Color = Color3.fromRGB(120, 175, 90) },
+	{ Id = "Mallow", Name = "Mallow", Egg = "Legendary", Rarity = "Epic", Chance = 2800, Snow = 7, Coins = 6, Battle = 13, Speed = 3, Color = Color3.fromRGB(255, 205, 225) },
+	{ Id = "Chillpaw", Name = "Chillpaw", Egg = "Legendary", Rarity = "Epic", Chance = 1800, Snow = 6, Coins = 7, Battle = 13, Speed = 3, Color = Color3.fromRGB(170, 200, 230) },
+	{ Id = "Hailstone", Name = "Hailstone", Egg = "Legendary", Rarity = "Legendary", Chance = 1000, Snow = 8, Coins = 8, Battle = 16, Speed = 3, Color = Color3.fromRGB(200, 210, 225) },
+	{ Id = "Wintergleam", Name = "Wintergleam", Egg = "Legendary", Rarity = "Legendary", Chance = 350, Snow = 9, Coins = 9, Battle = 18, Speed = 4, Color = Color3.fromRGB(140, 255, 220) },
+	{ Id = "Polaris", Name = "Polaris", Egg = "Legendary", Rarity = "Mythic", Chance = 50, Snow = 11, Coins = 11, Battle = 22, Speed = 5, Color = Color3.fromRGB(70, 90, 200) },
+	-- Mythic Egg
+	{ Id = "Snowquill", Name = "Snowquill", Egg = "Mythic", Rarity = "Epic", Chance = 45_000, Snow = 9, Coins = 9, Battle = 14, Speed = 3, Color = Color3.fromRGB(225, 235, 255) },
+	{ Id = "Frostmane", Name = "Frostmane", Egg = "Mythic", Rarity = "Legendary", Chance = 30_000, Snow = 10, Coins = 11, Battle = 17, Speed = 3, Color = Color3.fromRGB(120, 200, 255) },
+	{ Id = "Crystalwing", Name = "Crystalwing", Egg = "Mythic", Rarity = "Legendary", Chance = 16_000, Snow = 11, Coins = 10, Battle = 18, Speed = 4, Color = Color3.fromRGB(190, 150, 255) },
+	{ Id = "Solstice", Name = "Solstice", Egg = "Mythic", Rarity = "Mythic", Chance = 6500, Snow = 13, Coins = 13, Battle = 21, Speed = 4, Color = Color3.fromRGB(255, 170, 70) },
+	{ Id = "Everfrost", Name = "Everfrost", Egg = "Mythic", Rarity = "Mythic", Chance = 2200, Snow = 14, Coins = 14, Battle = 23, Speed = 5, Color = Color3.fromRGB(90, 230, 255) },
+	{ Id = "Starflurry", Name = "Starflurry", Egg = "Mythic", Rarity = "Mythic", Chance = 300, Snow = 16, Coins = 16, Battle = 26, Speed = 5, Color = Color3.fromRGB(255, 240, 150) },
+	-- Secret Egg: two Secret Buddies, 1 in 100,000 and 1 in 1,000,000.
+	{ Id = "Iceheart", Name = "Iceheart", Egg = "Secret", Rarity = "Legendary", Chance = 500_000, Snow = 13, Coins = 13, Battle = 17, Speed = 4, Color = Color3.fromRGB(110, 190, 255) },
+	{ Id = "Rimeclaw", Name = "Rimeclaw", Egg = "Secret", Rarity = "Legendary", Chance = 300_000, Snow = 14, Coins = 14, Battle = 19, Speed = 4, Color = Color3.fromRGB(215, 235, 245) },
+	{ Id = "Northwind", Name = "Northwind", Egg = "Secret", Rarity = "Mythic", Chance = 140_000, Snow = 16, Coins = 16, Battle = 22, Speed = 5, Color = Color3.fromRGB(150, 175, 210) },
+	{ Id = "Glacia", Name = "Glacia", Egg = "Secret", Rarity = "Mythic", Chance = 49_000, Snow = 17, Coins = 17, Battle = 24, Speed = 5, Color = Color3.fromRGB(60, 200, 230) },
+	{ Id = "Frostcrown", Name = "Frostcrown", Egg = "Secret", Rarity = "Mythic", Chance = 10_989, Snow = 19, Coins = 19, Battle = 26, Speed = 5, Color = Color3.fromRGB(255, 215, 90) },
+	{ Id = "Yulelight", Name = "Yulelight", Egg = "Secret", Rarity = "Secret", Chance = 10, Snow = 25, Coins = 25, Battle = 30, Speed = 6, Color = Color3.fromRGB(255, 90, 120) },
+	{ Id = "Wintermoon", Name = "Wintermoon", Egg = "Secret", Rarity = "Secret", Chance = 1, Snow = 30, Coins = 30, Battle = 34, Speed = 7, Color = Color3.fromRGB(40, 50, 120) },
 }
 -- Feed duplicates to upgrade a species for good: Normal -> Golden -> Rainbow. The tier multiplies
 -- Battle and Speed (Snow and Coins stay as they are, so the economy pacing doesn't change).
@@ -526,17 +580,17 @@ Config.World = {
 	Rotation = { "DoubleSnow", "LavaSnow", "LuckyGlobes", "RainbowSnow", "Uprising", "GoldenSnow" },
 }
 -- Snow = roll rate, Coins = sell value, Smash = snow from smashes (and the per-smash cap),
--- Luck = Rare-and-up Buddy odds, LivingRate = how much more often snowmen attack,
+-- Luck = rarer Buddy odds in every egg (Formulas.lucky), LivingRate = how much more often snowmen attack,
 -- LivingReward = extra snow for smashing them, Melt = share of carried snow lost per second
 -- while you stand still. Ball/BallMaterial/Rainbow recolour Classic balls; Tint colours the screen. Every multiplier is 1 when left out.
 Config.WorldEvents = {
 	DoubleSnow = { Name = "Double Snow", Desc = "2x snow for everyone!", Color = Color3.fromRGB(90, 170, 255), Snow = 2 },
 	LavaSnow = { Name = "Lava Snow", Desc = "2.5x snow, but stand still and your ball melts!", Color = Color3.fromRGB(255, 105, 30), Snow = 2.5, Melt = 0.04, Ball = Color3.fromRGB(255, 120, 40), BallMaterial = Enum.Material.Neon, Tint = Color3.fromRGB(255, 205, 175) },
-	LuckyGlobes = { Name = "2x Luck", Desc = "Rare, Epic, Legendary and Mythic Buddies are 2x as likely!", Color = Color3.fromRGB(70, 200, 110), Luck = 2, Tint = Color3.fromRGB(215, 255, 220) },
+	LuckyGlobes = { Name = "2x Luck", Desc = "Rarer Buddies are 2x as likely in every egg!", Color = Color3.fromRGB(70, 200, 110), Luck = 2, Tint = Color3.fromRGB(215, 255, 220) },
 	RainbowSnow = { Name = "Rainbow Snow", Desc = "2x coins on every sell!", Color = Color3.fromRGB(200, 80, 230), Coins = 2, Rainbow = true },
 	Uprising = { Name = "Snowman Uprising", Desc = "Snowmen and yetis attack 2x as often, but pay 3x!", Color = Color3.fromRGB(215, 50, 60), LivingRate = 2, LivingReward = 3, Tint = Color3.fromRGB(255, 215, 215) },
 	GoldenSnow = { Name = "Golden Snow", Desc = "Smashing gives 2x snow!", Color = Color3.fromRGB(240, 185, 30), Smash = 2, Ball = Color3.fromRGB(255, 215, 90), BallMaterial = Enum.Material.Foil, Tint = Color3.fromRGB(255, 240, 200) },
-	MegaLuck = { Name = "3x Luck", Desc = "Rare Buddies are 3x as likely! (admin only)", Color = Color3.fromRGB(40, 210, 160), Luck = 3, Tint = Color3.fromRGB(205, 255, 235) },
+	MegaLuck = { Name = "3x Luck", Desc = "Rarer Buddies are 3x as likely in every egg! (admin only)", Color = Color3.fromRGB(40, 210, 160), Luck = 3, Tint = Color3.fromRGB(205, 255, 235) },
 }
 
 -- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.

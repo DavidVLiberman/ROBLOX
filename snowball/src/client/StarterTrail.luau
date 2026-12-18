@@ -3,7 +3,6 @@
 -- plaza and the Meadow route exercised in tools/test/studio/meadow.luau.
 local Models = require(script.Parent.BuddyModels)
 local Players = game:GetService("Players")
-local Config = require(game.ReplicatedStorage.Shared.Config)
 local Trail = {}
 local folder, counter
 local previous = -1
@@ -93,10 +92,11 @@ function Trail.update(state, zone, openBuddies)
 	local parent = if active then workspace else nil
 	if folder.Parent ~= parent then folder.Parent = parent end
 	counter.Parent.Enabled = b.Hatched == 0
-	local count = math.min(state.Smashed,Config.FirstGlobe)
+	-- Every player gets one free egg on join (src/server/Buddies.luau).
+	local count = b.Ready or 0
 	if count ~= previous then
 		previous = count
-		counter.Text = if count >= Config.FirstGlobe then "Globe ready!" else "First Buddy\nSmash "..count.." / "..Config.FirstGlobe
+		counter.Text = if count > 0 then "Free egg!\nOpen Snow Buddies" else "First Buddy\nBuy a Basic Egg"
 	end
 end
 return Trail

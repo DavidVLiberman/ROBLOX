@@ -59,17 +59,35 @@ for _, id in W.Rotation do
 	check(seen[id], id .. " runs at least once in two days")
 end
 
--- Luck: Rare-and-up get Luck x their weight, Common/Uncommon stay put.
-local w1, s1 = Formulas.hatchWeights(1)
-check(s1 == 100, "normal odds total 100")
-local w2, s2 = Formulas.hatchWeights(2)
-for i, row in Config.Buddies do
-	local p1, p2 = w1[i] / s1, w2[i] / s2
-	if row.Rarity == "Common" or row.Rarity == "Uncommon" then
-		check(p2 < p1, row.Name .. " is a little less likely during 2x Luck")
-	else
-		check(p2 > p1 * 1.5 and p2 <= p1 * 2, row.Name .. " is 1.5-2x as likely during 2x Luck")
+-- Luck: in every egg, Buddies that are Rare or up and rarer than the egg's lowest rarity get
+-- Luck x their weight; the rest stay put. Every egg has some of each, so luck always matters.
+for _, egg in Config.Eggs do
+	local w1, s1, pool = Formulas.hatchWeights(1, egg.Id)
+	check(s1 == egg.Total, egg.Name .. ": normal odds total " .. egg.Total)
+	local w2, s2 = Formulas.hatchWeights(2, egg.Id)
+	local stay, boosted = 0, 0
+	for i, row in pool do
+		if Formulas.lucky(row, egg.Id) then
+			boosted += 1
+			check(row.Rarity ~= "Common" and row.Rarity ~= "Uncommon", row.Name .. ": Common and Uncommon never get luck")
+		else
+			stay += w1[i] / s1
+		end
 	end
+	check(boosted > 0 and stay > 0, egg.Name .. ": luck boosts some Buddies and leaves others")
+	local factor = 2 / (stay + 2 * (1 - stay))
+	for i, row in pool do
+		local p1, p2 = w1[i] / s1, w2[i] / s2
+		if Formulas.lucky(row, egg.Id) then
+			check(math.abs(p2 - p1 * factor) < 1e-12 and p2 > p1, row.Name .. " is more likely during 2x Luck")
+		else
+			check(p2 < p1, row.Name .. " is a little less likely during 2x Luck")
+		end
+	end
+end
+-- The original Basic egg keeps its old luck rule: Rare and up get it.
+for _, row in Formulas.eggPool("Basic") do
+	check(Formulas.lucky(row, "Basic") == (row.Rarity ~= "Common" and row.Rarity ~= "Uncommon"), row.Name .. " keeps the Basic luck rule")
 end
 
 -- Snowmen: harder in later regions and during an Uprising, never faster than MinEvery, same wind-up.

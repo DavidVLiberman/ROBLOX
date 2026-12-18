@@ -1333,7 +1333,7 @@ renderers.Store = function()
 end
 
 -- Settings ----------------------------------------------------------------------
-local settings = { Music = true, Sfx = true, LowGfx = false, OtherBalls = true }
+local settings = { Music = true, Sfx = true, LowGfx = false, OtherBalls = true, SkipHatch = false }
 function UI.applySettings(s: any)
 	for k, v in s do
 		if settings[k] ~= nil and type(v) == "boolean" then
@@ -1358,6 +1358,7 @@ renderers.Settings = function()
 		{ "Sfx", "Sound effects" },
 		{ "LowGfx", "Low graphics (less snow & particles)" },
 		{ "OtherBalls", "Show other players' snowballs" },
+		{ "SkipHatch", "Skip the egg hatch animation" },
 	}
 	for i, r in rows do
 		local key, text = r[1], r[2]
@@ -1884,6 +1885,7 @@ local menuHolders: { [string]: Frame } = {}
 Buddies.init({
 	gui=gui, content=content, state=function() return state end, colors=C, new=new, label=label, button=button,
 	action=Action, toast=UI.toast, clear=clear, corner=corner, stroke=stroke, gradient=gradient, color=setButtonColor,
+	skip=function() return settings.SkipHatch == true end,
 })
 renderers.Buddies = Buddies.render
 do
@@ -2171,12 +2173,12 @@ do
 		if not show then return nil end
 		local value, goal, name, gate
 		if ready or first then
+			-- Free eggs (every player gets one on join) wait in Snow Buddies.
 			destination = "Buddies"
-			value, goal = math.min(state.Smashed, Config.FirstGlobe), Config.FirstGlobe
-			name = if ready then "Hatch a Snow Buddy  x" .. b.Ready
-				elseif zone == 0 then "Follow blue tracks · Smash " .. value .. "/" .. goal
-				else "First Buddy · Smash " .. value .. "/" .. goal
-			if ready then value = goal end
+			value, goal = if ready then 1 else 0, 1
+			name = if ready and first then "Open your free egg!"
+				elseif ready then "Open free eggs  x" .. b.Ready
+				else "Buy an egg in Snow Buddies"
 		else
 			destination, name, goal = "Rebirth", "Rebirth", Formulas.rebirthCost(state.Rebirths)
 			value = state.Coins
@@ -2246,7 +2248,7 @@ local function onState(s: any)
 		end
 	end
 	if not first and s.Buddies and prev.Buddies and s.Buddies.Ready > prev.Buddies.Ready then
-		UI.banner("Free snow globe! Open Buddies to hatch", C.purple)
+		UI.banner("Free egg! Open Snow Buddies to hatch it", C.purple)
 		Effects.sound("Gift")
 	end
 	if openName == "Buddies" then
@@ -2732,6 +2734,11 @@ function UI.init()
 		-- "You got X! Thank you!"). Keep both sides in sync.
 		if type(text) == "string" and kind == "good" and (string.find(text, "^Thanks for buying ") or string.find(text, "! Thank you!$")) then
 			UI.reward({ title = "THANK YOU!", icon = "gem", lines = { { icon = "", text = text } } })
+			return
+		end
+		-- A Mythic or Secret hatch anywhere in the server (src/server/Shop.luau): a banner in the rarity colour.
+		if type(text) == "string" and type(kind) == "string" and string.sub(kind, 1, 6) == "hatch:" then
+			UI.banner(text, Config.RarityColors[string.sub(kind, 7)] or C.purple, 3)
 			return
 		end
 		UI.toast(text, kind)

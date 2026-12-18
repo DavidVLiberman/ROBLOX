@@ -17,6 +17,7 @@ $LUNE run tools/postbuild.luau
 $LUNE run tools/test/inspect.luau
 $LUNE run tools/test/quests.luau
 $LUNE run tools/test/buddies.luau
+$LUNE run tools/test/eggs.luau # eggs: odds, prices, unlocks, free egg, globe migration, luck
 $LUNE run tools/test/spirit.luau
 $LUNE run tools/test/session.luau
 $LUNE run tools/test/events.luau

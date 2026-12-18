@@ -270,18 +270,70 @@ function Formulas.nextWorldEvent(t: number): (string, number)
 	return W.Rotation[(hour * W.Step) % #W.Rotation + 1], hour * W.Cycle
 end
 
--- Hatch weights under a luck multiplier: Rare and up are multiplied, Common/Uncommon stay.
-function Formulas.hatchWeights(luck: number?): ({ number }, number)
+-- Eggs (docs/research-eggs.md). Each egg's pool is its Buddies in catalog order.
+local eggs, pools = {}, {}
+for _, egg in Config.Eggs do
+	eggs[egg.Id] = egg
+	pools[egg.Id] = {}
+end
+for _, row in Config.Buddies do
+	table.insert(assert(pools[row.Egg], "Buddy in an unknown egg"), row)
+end
+function Formulas.egg(id: any): any
+	return if type(id) == "string" then eggs[id] else nil
+end
+function Formulas.eggPool(id: string): { any }
+	return pools[id] or {}
+end
+
+-- Hatch weights for one egg under a luck multiplier. Luck multiplies every Buddy that is Rare or
+-- up AND rarer than the egg's lowest rarity; the rest stay (so luck still matters in eggs that
+-- hold no Common or Uncommon). Returns the weights in pool order, their sum and the pool.
+local rank = {}
+for i, name in Config.Rarities do
+	rank[name] = i
+end
+Formulas.rarityRank = rank
+function Formulas.lucky(row: any, eggId: string?): boolean
+	local lowest = math.huge
+	for _, other in pools[eggId or row.Egg] or {} do
+		lowest = math.min(lowest, rank[other.Rarity] or 1)
+	end
+	local r = rank[row.Rarity] or 1
+	return r >= rank.Rare and r > lowest
+end
+function Formulas.hatchWeights(luck: number?, eggId: string?): ({ number }, number, { any })
+	local pool = pools[eggId or "Basic"] or {}
 	local weights, sum = {}, 0
-	for i, row in Config.Buddies do
+	for i, row in pool do
 		local w = row.Chance
-		if row.Rarity ~= "Common" and row.Rarity ~= "Uncommon" then
+		if (luck or 1) ~= 1 and Formulas.lucky(row, eggId or "Basic") then
 			w *= luck or 1
 		end
 		weights[i] = w
 		sum += w
 	end
-	return weights, sum
+	return weights, sum, pool
+end
+
+-- Odds as text, e.g. "45%", "2.5%", "0.001%". Shown for every Buddy in the egg shop.
+function Formulas.oddsText(weight: number, sum: number): string
+	local pct = weight / sum * 100
+	if pct >= 10 then
+		return string.format("%.4g%%", pct)
+	end
+	-- Five significant digits, never scientific notation: "2.5%", "1.0989%", "0.0001%".
+	local decimals = math.clamp(4 - math.floor(math.log10(math.max(pct, 1e-12))), 0, 14)
+	local text = string.format("%." .. decimals .. "f", pct)
+	if string.find(text, ".", 1, true) then
+		text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
+	end
+	return text .. "%"
+end
+
+-- True once the egg's zone is unlocked (zones are kept through rebirths).
+function Formulas.eggUnlocked(egg: any, zones: any): boolean
+	return egg ~= nil and (egg.Zone <= 1 or (type(zones) == "table" and zones[tostring(egg.Zone)] == true))
 end
 
 return Formulas

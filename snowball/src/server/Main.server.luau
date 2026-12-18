@@ -45,6 +45,28 @@ WorldEvent.init()
 Buddies.luck = function()
 	return WorldEvent.mult("Luck")
 end
+-- Coins can be bought with Robux, so coin eggs are paid random items under Roblox policy:
+-- players whose policy restricts them can't buy eggs (free eggs still open). Asked once per
+-- player; if Roblox can't answer, assume restricted for that try and ask again next time.
+local PolicyService = game:GetService("PolicyService")
+local paidRandomRestricted: { [Player]: boolean } = {}
+Buddies.restricted = function(player: Player): boolean
+	local known = paidRandomRestricted[player]
+	if known == nil then
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not ok or type(info) ~= "table" then
+			return true
+		end
+		known = info.ArePaidRandomItemsRestricted ~= false
+		if player.Parent then
+			paidRandomRestricted[player] = known
+		end
+	end
+	return known
+end
+Players.PlayerAdded:Connect(function(player) -- ask early so the first egg purchase doesn't wait
+	task.spawn(Buddies.restricted, player)
+end)
 Gameplay.init()
 Living.init()
 Raid.init()
@@ -90,6 +112,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Shop.onLeave(player)
 	Social.onLeave(player)
 	Badges.onLeave(player)
+	paidRandomRestricted[player] = nil
 	Data.release(player)
 end)
 

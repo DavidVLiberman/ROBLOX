@@ -321,7 +321,7 @@ local function smash(player: Player, data: any, prop: Prop)
 	if Quests.add(data, "Smash", 1) then
 		Gameplay.notify(player, "Quest done! Claim it in Rewards", "good")
 	end
-	Gameplay.markDirty(player) -- Full-ball smashes still earn globe progress.
+	Gameplay.markDirty(player) -- Full-ball smashes still count (Smashed, quests, Buddy XP).
 	Event.add(Config.Snowman.SmashPoints, player)
 	-- popup shows what actually went into the ball (0 when it's full)
 	Remotes.Effect:FireAllClients("smash", player, prop.pos, prop.radius, math.floor(added))
