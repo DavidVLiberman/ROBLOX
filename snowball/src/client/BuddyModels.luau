@@ -113,11 +113,52 @@ local function addExtras(oval, look, shape, silhouette, simple)
 	end
 end
 
-local function create(id: string, silhouette: boolean, tier: number?, simple: boolean?)
+-- Mutation looks (Config.Mutations), a few cheap parts each so phones stay smooth: Frosted = icy
+-- blue tint and ice crystals, Molten = orange tint and glowing embers, Prismatic = colour-shifting
+-- body (it cycles like Rainbow) and shards, Aurora = a green and purple ring of light.
+local MUTATION_TINT = { Frosted = rgb(150,215,255), Molten = rgb(255,110,30) }
+local function faceted(p: BasePart): BasePart -- a stretched oval becomes a turned box (crystal, shard)
+	local mesh = p:FindFirstChildOfClass("SpecialMesh")
+	if mesh then mesh.MeshType = Enum.MeshType.Brick else p.Shape = Enum.PartType.Block end
+	return p
+end
+local function addMutation(oval, look, mutation, simple)
+	local top = look[3]
+	if mutation == "Frosted" then
+		for i, v in {{-.55,top-.35,.25,.6},{.6,top-.5,.2,-.5},{0,1.2,.95,0}} do
+			if simple and i == 3 then break end
+			local c = faceted(oval("Crystal",v[1],v[2],v[3], .12,.3,.12,rgb(200,240,255),v[4],0,math.pi/4))
+			c.Material = Enum.Material.Glass
+			c.Transparency = .15
+		end
+	elseif mutation == "Molten" then
+		for i, v in {{-1.05,.7,-.2},{1.05,.9,.1},{.35,top-.2,.3},{-.4,.3,.85}} do
+			if simple and i > 2 then break end
+			oval("Ember",v[1],v[2],v[3], .1,.1,.1,rgb(255,140,40)).Material = Enum.Material.Neon
+		end
+	elseif mutation == "Prismatic" then
+		for i, v in {{-.75,top-.3,0},{.75,top-.3,0}} do
+			local shard = faceted(oval("Shard",v[1],v[2],v[3], .07,.2,.07,rainbowAt(0,i*.3),0,0,math.pi/4))
+			shard.Material = Enum.Material.Neon
+			shard:SetAttribute("Tint", true)
+		end
+	elseif mutation == "Aurora" then
+		local m = Config.Mutations[#Config.Mutations]
+		local count = if simple then 4 else 8
+		for i = 1, count do
+			local a = i/count*math.pi*2
+			oval("AuroraRing",math.cos(a)*1.4,.45+.12*math.sin(a*2),math.sin(a)*1.4, .08,.08,.08,
+				if i % 2 == 0 then m.Color else m.Color2).Material = Enum.Material.Neon
+		end
+	end
+end
+
+local function create(id: string, silhouette: boolean, tier: number?, simple: boolean?, mutation: string?)
 	tier = tier or 1
 	local model = Instance.new("Model")
 	model.Name = "Buddy_" .. id
 	model:SetAttribute("Tier", tier)
+	local prism = mutation == "Prismatic" and not silhouette
 	local look = looks[id] or looks.Pip
 	local shape = look[5] or (if looks[id] then id else "Pip")
 	local base, iris = look[1], look[2]
@@ -133,11 +174,14 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 		p.CFrame = CFrame.new(x*SCALE,(y-1)*SCALE,z*SCALE) * CFrame.Angles(pitch or 0,yaw or 0,roll or 0)
 		if silhouette then
 			p.Color = rgb(37,59,95)
-		elseif color == base and tier > 1 then
+		elseif color == base and (tier > 1 or prism) then
+			-- Prismatic colours shift like Rainbow (a Golden Prismatic shifts too).
 			p:SetAttribute("Tint", true)
-			p.Color = if tier == 2 then base:Lerp(GOLD,.85) else rainbowAt(0, tintIndex*.17)
+			p.Color = if tier == 2 and not prism then base:Lerp(GOLD,.85) else rainbowAt(0, tintIndex*.17)
 			p.Reflectance = if tier == 2 then .2 else .07
 			tintIndex += 1
+		elseif color == base and MUTATION_TINT[mutation or ""] then
+			p.Color = base:Lerp(MUTATION_TINT[mutation :: string], .45)
 		else
 			p.Color = color
 			if name == "Glint" or name == "Halo" or name == "Star" or name == "Aurora" then
@@ -303,6 +347,7 @@ local function create(id: string, silhouette: boolean, tier: number?, simple: bo
 				.062,.047,1.6/count,Color3.fromHSV(i/count,.41,1),0,0,-a)
 		end
 	end
+	if mutation and not silhouette then addMutation(oval, look, mutation, simple) end
 	model.WorldPivot = CFrame.identity
 	return model
 end
@@ -318,12 +363,15 @@ local RARITY = Config.RarityColors
 local RANK = {}
 for i, name in Config.Rarities do RANK[name] = i end
 Models.rarityColor = RARITY
-local function decorate(model: Model, id: string, tier: number, own: boolean, low: boolean)
+local MUTATION = {}
+for _, m in Config.Mutations do MUTATION[m.Id] = m end
+local function decorate(model: Model, id: string, tier: number, own: boolean, low: boolean, mutation: string?)
 	local buddy = catalog[id]
 	local body = model:FindFirstChild("Body") :: BasePart
 	local rank = RANK[buddy.Rarity] or 1
-	local glow = if tier == 2 then GOLD elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
-	if own and not low and (rank >= 4 or tier > 1) then
+	local mut = MUTATION[mutation or ""]
+	local glow = if mut then mut.Color elseif tier == 2 then GOLD elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
+	if own and not low and (rank >= 4 or tier > 1 or mut) then
 		local light = Instance.new("PointLight")
 		light.Color = glow
 		light.Range = 7 + rank
@@ -331,10 +379,10 @@ local function decorate(model: Model, id: string, tier: number, own: boolean, lo
 		light.Shadows = false
 		light.Parent = body
 	end
-	if own and not low and (rank >= 5 or tier > 1) then
+	if own and not low and (rank >= 5 or tier > 1 or (mut and mut.Id == "Aurora")) then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparkle.Color = if tier == 3 then ColorSequence.new({
+		sparkle.Color = if mut and mut.Color2 then ColorSequence.new(mut.Color, mut.Color2) elseif tier == 3 then ColorSequence.new({
 			ColorSequenceKeypoint.new(0, rgb(255,120,140)), ColorSequenceKeypoint.new(.5, rgb(140,255,190)), ColorSequenceKeypoint.new(1, rgb(150,150,255)),
 		}) else ColorSequence.new(glow)
 		sparkle.LightEmission = 1
@@ -347,7 +395,7 @@ local function decorate(model: Model, id: string, tier: number, own: boolean, lo
 		sparkle.LockedToPart = false
 		sparkle.Parent = body
 	end
-	if own or tier > 1 or rank >= 5 then
+	if own or tier > 1 or rank >= 5 or mut then
 		local tag = Instance.new("BillboardGui")
 		tag.Name = "BuddyTag"
 		tag.Size = UDim2.fromOffset(110, 22)
@@ -360,8 +408,8 @@ local function decorate(model: Model, id: string, tier: number, own: boolean, lo
 		text.Size = UDim2.fromScale(1, 1)
 		text.Font = Enum.Font.FredokaOne
 		text.TextScaled = true
-		local title = (if tier == 3 then "Rainbow " elseif tier == 2 then "Golden " else "") .. buddy.Name
-		text.TextColor3 = if tier == 2 then rgb(255,225,90) elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
+		local title = (if mut then mut.Name .. " " else "") .. (if tier == 3 then "Rainbow " elseif tier == 2 then "Golden " else "") .. buddy.Name
+		text.TextColor3 = if mut then mut.Color elseif tier == 2 then rgb(255,225,90) elseif tier == 3 then rgb(255,255,255) else RARITY[buddy.Rarity]
 		local st = Instance.new("UIStroke")
 		st.Thickness = 1.5
 		st.Color = ink
@@ -385,6 +433,17 @@ local function parseTiers(s: string?): { [string]: number }
 	return out
 end
 Models.parseTiers = parseTiers
+-- "Pip=Molten,Lumi=Aurora" -> { Pip = "Molten", Lumi = "Aurora" }
+local function parseMutations(s: string?): { [string]: string }
+	local out = {}
+	for _, pair in string.split(s or "", ",") do
+		local id, m = string.match(pair, "^(%w+)=(%w+)$")
+		if id and MUTATION[m] then
+			out[id] = m
+		end
+	end
+	return out
+end
 Models.myTier = function(id: string): number
 	return parseTiers(Players.LocalPlayer:GetAttribute("BuddyTiers"))[id] or 1
 end
@@ -392,7 +451,7 @@ end
 -- Bring the top of the hat, star or halo inside the portrait, including at card scale.
 local rainbowViews: {any} = {}
 local rainbowConn: RBXScriptConnection? = nil
-function Models.portrait(parent, id, pos, size, hidden, tier)
+function Models.portrait(parent, id, pos, size, hidden, tier, mutation)
 	local view = Instance.new("ViewportFrame")
 	view.Name = id
 	view.BackgroundTransparency = 1
@@ -409,10 +468,10 @@ function Models.portrait(parent, id, pos, size, hidden, tier)
 	camera.CFrame = CFrame.lookAt(target+Vector3.new(.90,.62,-4.92), target)
 	camera.Parent = view
 	view.CurrentCamera = camera
-	local model = create(id,hidden,tier)
+	local model = create(id,hidden,tier,false,mutation)
 	model.Parent = view
 	view.Parent = parent
-	if tier == 3 and not hidden then
+	if (tier == 3 or mutation == "Prismatic") and not hidden then
 		-- Rainbow portraits cycle colour like followers do, so the card never reads as one flat hue.
 		local tinted = {}
 		for _,p in model:GetChildren() do
@@ -466,18 +525,19 @@ function Models.init()
 				clear(owner)
 				continue
 			end
-			local tierText = owner:GetAttribute("BuddyTiers") or ""
+			local tierText = (owner:GetAttribute("BuddyTiers") or "") .. "/" .. (owner:GetAttribute("BuddyMutations") or "")
 			local levelText = owner:GetAttribute("BuddyLevels") or ""
 			if not team or team.root ~= root or team.ids ~= ids or team.tiers ~= tierText or team.low ~= low then
 				clear(owner)
 				local models, rainbow, labels = {}, {}, {}
-				local tiers = parseTiers(tierText)
+				local tiers = parseTiers(owner:GetAttribute("BuddyTiers"))
+				local mutations = parseMutations(owner:GetAttribute("BuddyMutations"))
 				for _,id in string.split(ids,",") do
 					if catalog[id] and #models < Config.BuddySlots then
 						local tier = tiers[id] or 1
-						local m = create(id,false,tier,low or not own)
-						labels[id] = decorate(m,id,tier,own,low)
-						if tier == 3 then
+						local m = create(id,false,tier,low or not own,mutations[id])
+						labels[id] = decorate(m,id,tier,own,low,mutations[id])
+						if tier == 3 or mutations[id] == "Prismatic" then
 							for _,p in m:GetChildren() do
 								if p:GetAttribute("Tint") then table.insert(rainbow,p) end
 							end

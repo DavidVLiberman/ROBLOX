@@ -34,6 +34,11 @@ function WorldEvent.mods(): any
 	return Config.WorldEvents[current] or NONE
 end
 
+-- The running event's id ("" between events). Read by Buddies for mutations.
+function WorldEvent.current(): string
+	return current
+end
+
 function WorldEvent.mult(key: string): number
 	return WorldEvent.mods()[key] or 1
 end

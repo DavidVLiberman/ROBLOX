@@ -15,7 +15,7 @@ local Formulas = Shared.Formulas
 local function fixture(rolls, saved, extra)
 	local p = { attrs = {}, writes = 0, DisplayName = "Tester", announced = {} }
 	function p:SetAttribute(k, v)
-		if k == "BuddyTiers" or k == "BuddyLevels" then self.attrs[k] = v return end -- visual tiers, not a team write
+		if k == "BuddyTiers" or k == "BuddyLevels" or k == "BuddyMutations" then self.attrs[k] = v return end -- visuals, not a team write
 		assert(k == "EquippedBuddies")
 		self.attrs[k] = v
 		self.writes += 1
@@ -53,6 +53,7 @@ local function fixture(rolls, saved, extra)
 		warn = function(_, action, err) error(tostring(action) .. " " .. tostring(err)) end,
 	}
 	server.Buddies = load("server/Buddies", env)
+	server.Buddies.mutationRoll = function() return 0.999 end -- no mutations here (tools/test/mutations.luau)
 	server.Gameplay = load("server/Gameplay", env)
 	local shop = load("server/Shop", env)
 	shop.init()

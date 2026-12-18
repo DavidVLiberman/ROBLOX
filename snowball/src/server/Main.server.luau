@@ -36,7 +36,7 @@ Event.onStart = function(duration: number)
 			data.Coins += gift
 			Gameplay.markDirty(player)
 			Badges.award(player, "WokeSnowman")
-			Gameplay.notify(player, "⛄ THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " coins gift!", "event")
+			Gameplay.notify(player, "THE GIANT SNOWMAN AWAKENS! x3 snow for " .. duration .. "s + " .. Format.short(gift) .. " coins gift! Hatch now for a chance at Frosted Buddies!", "event")
 		end
 	end
 end
@@ -44,6 +44,24 @@ Event.init()
 WorldEvent.init()
 Buddies.luck = function()
 	return WorldEvent.mult("Luck")
+end
+-- Mutations: Frosted during the Giant Snowman's blizzard, Molten in Lava Snow, Prismatic in
+-- Rainbow Snow (Config.Mutations). Aurora can roll any time.
+Buddies.events = function()
+	local active = { Blizzard = Event.active() }
+	local world = WorldEvent.current()
+	if world ~= "" then
+		active[world] = true
+	end
+	return active
+end
+-- An admin restock (/cart restock) reaches this server's clients through these attributes;
+-- without one they work the stock out from the UTC clock.
+Buddies.publishCart = function(forced)
+	local storage = game:GetService("ReplicatedStorage")
+	storage:SetAttribute("CartSeed", forced and forced.Seed or 0)
+	storage:SetAttribute("CartStart", forced and forced.Start or 0)
+	storage:SetAttribute("CartEnd", forced and forced.End or 0)
 end
 -- Coins can be bought with Robux, so coin eggs are paid random items under Roblox policy:
 -- players whose policy restricts them can't buy eggs (free eggs still open). Asked once per

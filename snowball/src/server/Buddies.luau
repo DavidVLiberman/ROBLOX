@@ -6,6 +6,7 @@ local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Buddies = {}
 local maxXP = Config.BuddyXP[#Config.BuddyXP]
 local rng = Random.new()
+local mutationRng = Random.new()
 local catalog = {}
 for _, egg in Config.Eggs do
 	local sum = 0
@@ -25,6 +26,21 @@ end
 Buddies.luck = function(): number
 	return 1
 end
+-- Set by Main: what can make a mutation right now, e.g. { Blizzard = true, LavaSnow = true }
+-- (the Giant Snowman's blizzard and the running world event's id).
+Buddies.events = function(): { [string]: boolean }
+	return {}
+end
+-- One mutation roll per hatch, a number in [0, 1). Tests replace it.
+Buddies.mutationRoll = function(): number
+	return mutationRng:NextNumber()
+end
+-- Unix time for the Egg Cart (UTC, the same clock in every server). Tests replace it.
+Buddies.clock = function(): number
+	return os.time()
+end
+-- Set by Main: shares an admin restock (/cart restock) with this server's clients.
+Buddies.publishCart = function(_forced: any) end
 -- Set by Main: true when Roblox policy restricts paid random items for this player
 -- (PolicyService ArePaidRandomItemsRestricted). Coins can be bought with Robux, so buying an egg
 -- with coins is then refused. Free eggs still open.
@@ -57,6 +73,12 @@ end
 local function levelOf(b, id)
 	return Formulas.buddyLevel(b.XP[id] or 0)
 end
+
+local function mutationOf(b: any, id: string): string?
+	local m = b.Mutation and b.Mutation[id]
+	return if Formulas.mutation(m) then m else nil
+end
+Buddies.mutationOf = mutationOf
 
 local function publishLevels(player, b)
 	local levels = {}
@@ -94,6 +116,15 @@ local function publish(player: Player, b: any)
 		end
 	end
 	player:SetAttribute("BuddyTiers", table.concat(tiers, ","))
+	-- Mutations of the equipped Buddies for the follower looks: "Pip=Molten,Lumi=Aurora".
+	local mutated = {}
+	for _, id in b.Equipped do
+		local m = mutationOf(b, id)
+		if m then
+			table.insert(mutated, id .. "=" .. m)
+		end
+	end
+	player:SetAttribute("BuddyMutations", table.concat(mutated, ","))
 end
 
 -- Preserve existing saves and prevent duplicate, unknown or unowned slots granting bonuses.
@@ -103,6 +134,19 @@ function Buddies.onPlayer(player: Player, data: any)
 	if type(b.XP) ~= "table" then b.XP = {} end
 	if type(b.Owned) ~= "table" then b.Owned = {} end
 	if type(b.Equipped) ~= "table" then b.Equipped = {} end
+	-- Best mutation per species ({ [id] = "Molten" }), a key added with mutations: old saves start
+	-- empty, and unknown species or mutation names are dropped.
+	if type(b.Mutation) ~= "table" then b.Mutation = {} end
+	for id, m in b.Mutation do
+		if not catalog[id] or not Formulas.mutation(m) then
+			b.Mutation[id] = nil
+		end
+	end
+	-- Egg Cart buys in the current restock: { Slot = key, Bought = { ["1"] = n } }.
+	local cart = data.EggCart
+	if type(cart) ~= "table" or type(cart.Slot) ~= "string" or type(cart.Bought) ~= "table" then
+		data.EggCart = { Slot = "", Bought = {} }
+	end
 	b.Hatched = math.max(0, math.floor(tonumber(b.Hatched) or 0))
 	-- Eggs waiting to be opened: { [eggId] = count }. Unknown or broken entries are dropped.
 	if type(b.Eggs) ~= "table" then b.Eggs = {} end
@@ -150,8 +194,7 @@ end
 
 local CAPS = { Snow = Config.BuddyBonusCap, Coins = Config.BuddyBonusCap, Battle = Config.BuddyBattleCap, Speed = Config.BuddySpeedCap }
 local function stat(b, row, key)
-	if key == "Snow" or key == "Coins" then return row[key] end
-	return Formulas.buddyStat(row, key, tierOf(b, row.Id), levelOf(b, row.Id))
+	return Formulas.buddyStat(row, key, tierOf(b, row.Id), levelOf(b, row.Id), mutationOf(b, row.Id))
 end
 
 function Buddies.bonus(data: any, key: string): number
@@ -198,13 +241,14 @@ function Buddies.snapshot(data: any)
 		Speed = Buddies.bonus(data, "Speed"),
 		Tier = b.Tier,
 		XP = b.XP,
+		Mutation = b.Mutation,
+		Cart = data.EggCart,
 	}
 end
 
-local function roll(eggId: string): any
+local function roll(eggId: string, luck: number): any
 	-- World-event luck multiplies the Rare-and-up weights (Formulas.hatchWeights). At normal luck
 	-- the roll is a whole number from 1 to the egg's Total, so the odds are exact.
-	local luck = Buddies.luck()
 	local weights, sum, pool = Formulas.hatchWeights(luck, eggId)
 	local r = if luck == 1 then rng:NextInteger(1, sum) else rng:NextNumber() * sum
 	for i, row in pool do
@@ -242,7 +286,52 @@ function Buddies.bestEgg(data: any): any
 	return best
 end
 
-function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (boolean, any)
+-- Keep the best mutation a species has hatched: a better one upgrades it, a worse one changes
+-- nothing. Owned, Tier, XP and the team are never touched. Returns true if it changed.
+function Buddies.mutate(player: Player?, data: any, id: string, mutation: string?): boolean
+	local b = data.Buddies
+	if not catalog[id] or not Formulas.mutation(mutation) then
+		return false
+	end
+	local have = mutationOf(b, id)
+	if have and Formulas.mutationRank[have] >= Formulas.mutationRank[mutation :: string] then
+		return false
+	end
+	b.Mutation[id] = mutation
+	if player then publish(player, b) end
+	return true
+end
+
+-- Roll `count` Buddies from an egg that has already been paid for. opts (Egg Cart offers):
+-- Luck multiplies the world luck, MutationWeights/AuroraChance change the mutation odds.
+-- Returns the Buddy ids and, in the same order, the mutation each one rolled ("" for none).
+local function open(player: Player, data: any, egg: any, count: number, opts: any?): ({ string }, { string })
+	local b = data.Buddies
+	local worldLuck = Buddies.luck()
+	local luck = worldLuck * ((opts and opts.Luck) or 1)
+	local odds = Formulas.mutationOdds(Buddies.events(), worldLuck, opts)
+	local certain = opts ~= nil and opts.MutationWeights ~= nil
+	local ids, mutated, changed = {}, {}, false
+	for _ = 1, count do
+		local id = roll(egg.Id, luck).Id
+		b.Hatched += 1
+		b.Owned[id] = (b.Owned[id] or 0) + 1
+		if b.Owned[id] == 1 and #b.Equipped < Config.BuddySlots then
+			table.insert(b.Equipped, id)
+			changed = true
+		end
+		local mutation = Formulas.pickMutation(odds, Buddies.mutationRoll(), certain)
+		if mutation and Buddies.mutate(nil, data, id, mutation) then
+			changed = true
+		end
+		table.insert(ids, id)
+		table.insert(mutated, mutation or "")
+	end
+	if changed then publish(player, b) end
+	return ids, mutated
+end
+
+function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (boolean, any, any)
 	local b = data.Buddies
 	local egg = Formulas.egg(eggId or "Basic")
 	if not egg then
@@ -277,19 +366,65 @@ function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (bool
 		b.Eggs[egg.Id] -= free
 		if b.Eggs[egg.Id] <= 0 then b.Eggs[egg.Id] = nil end
 	end
-	local ids, changed = {}, false
-	for _ = 1, count do
-		local id = roll(egg.Id).Id
-		b.Hatched += 1
-		b.Owned[id] = (b.Owned[id] or 0) + 1
-		if b.Owned[id] == 1 and #b.Equipped < Config.BuddySlots then
-			table.insert(b.Equipped, id)
-			changed = true
-		end
-		table.insert(ids, id)
+	local ids, mutated = open(player, data, egg, count)
+	return true, ids, mutated
+end
+
+-- Egg Cart ---------------------------------------------------------------------------------
+-- An admin restock in this server (/cart restock): { Seed, Start, End } or nil.
+local forcedCart: any = nil
+function Buddies.cart(): (any, { any })
+	local slot = Formulas.cartSlot(Buddies.clock(), forcedCart)
+	return slot, Formulas.cartAt(slot.Seed)
+end
+
+-- New stock in this server only, for a full restock period. Seeds above any UTC slot number.
+function Buddies.restockCart(): any
+	local now = Buddies.clock()
+	local seed = math.max(now, (forcedCart and forcedCart.Seed or 0) + 1)
+	forcedCart = { Seed = seed, Start = now, End = now + Config.EggCart.Every }
+	Buddies.publishCart(forcedCart)
+	return Buddies.cart()
+end
+
+-- Buy one egg from the cart and hatch it at once. request = { Slot = key, Offer = index }: the
+-- slot must still be the running restock. Everything is checked before the coins are taken.
+function Buddies.cartBuy(player: Player, data: any, request: any): (boolean, any, any)
+	if type(request) ~= "table" or type(request.Slot) ~= "string" or type(request.Offer) ~= "number" then
+		return false, "Choose an offer"
 	end
-	if changed then publish(player, b) end
-	return true, ids
+	-- The policy check can yield the first time, so it comes before anything is read.
+	if Buddies.restricted(player) then
+		return false, "Eggs can't be bought with coins here. Free eggs still open!"
+	end
+	local slot, offers = Buddies.cart()
+	if request.Slot ~= slot.Key then
+		return false, "The Egg Cart just restocked! Take a look at the new eggs."
+	end
+	local offer = offers[request.Offer]
+	if not offer then
+		return false, "Choose an offer"
+	end
+	local egg = Formulas.egg(offer.Egg)
+	if not Formulas.eggUnlocked(egg, data.Zones) then
+		return false, "Unlock " .. Config.Zones[egg.Zone].Name .. " to buy the " .. egg.Name
+	end
+	local cart = data.EggCart
+	if cart.Slot ~= slot.Key then
+		cart.Slot, cart.Bought = slot.Key, {}
+	end
+	local key = tostring(offer.Index)
+	local bought = tonumber(cart.Bought[key]) or 0
+	if bought >= offer.Stock then
+		return false, "Sold out! The cart restocks soon."
+	end
+	if (tonumber(data.Coins) or 0) < offer.Price then
+		return false, "Not enough coins"
+	end
+	data.Coins -= offer.Price
+	cart.Bought[key] = bought + 1
+	local ids, mutated = open(player, data, egg, 1, offer)
+	return true, ids, mutated
 end
 
 function Buddies.setEquipped(player: Player, data: any, id: any, equip: boolean): (boolean, string?)

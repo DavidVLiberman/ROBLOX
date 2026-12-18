@@ -51,29 +51,47 @@ local function skinUsable(player: Player, data: any, skin: any): boolean
 	return data.Skins[skin.Id] == true
 end
 
-local actions: { [string]: (Player, any, any) -> (boolean, string?) } = {}
+local actions: { [string]: (Player, any, any) -> (boolean, any, any) } = {}
+
+-- After a hatch: save, refresh speed, and announce very rare Buddies and Aurora mutations to
+-- everyone in the server. ids and mutated come from Buddies.hatch / Buddies.cartBuy.
+local function hatched(player: Player, ids: { string }, mutated: { string })
+	Gameplay.markDirty(player)
+	Gameplay.applyWalkSpeed(player)
+	Badges.award(player, "FirstBuddy")
+	for i, id in ids do
+		local row = Buddies.row(id)
+		local mutation = Formulas.mutation(mutated[i])
+		if mutation and Config.AnnounceMutation[mutation.Id] then
+			Remotes.Notify:FireAllClients(("%s hatched %s %s, a %s Buddy!"):format(player.DisplayName, string.upper(mutation.Name), row.Name, string.upper(row.Rarity)), "hatch:" .. mutation.Id)
+		elseif Config.AnnounceRarity[row.Rarity] then
+			Remotes.Notify:FireAllClients(("%s hatched %s%s, a %s Buddy!"):format(player.DisplayName, if mutation then mutation.Name .. " " else "", row.Name, string.upper(row.Rarity)), "hatch:" .. row.Rarity)
+		end
+	end
+end
 
 -- request = { Egg = "Rare", Count = 1 or 3 } (a bare egg id or nothing opens one Basic egg).
 -- The server checks the unlock, the coins and the count, charges and rolls (Buddies.hatch).
+-- Replies true, the Buddy ids, and the mutation each one rolled ("" for none).
 actions.hatch = function(player, data, request)
 	local eggId, count = request, 1
 	if type(request) == "table" then
 		eggId, count = request.Egg, request.Count
 	end
-	local ok, result = Buddies.hatch(player, data, eggId, count)
+	local ok, result, mutated = Buddies.hatch(player, data, eggId, count)
 	if ok then
-		Gameplay.markDirty(player)
-		Gameplay.applyWalkSpeed(player)
-		Badges.award(player, "FirstBuddy")
-		-- Very rare hatches are announced to everyone in the server.
-		for _, id in result do
-			local row = Buddies.row(id)
-			if Config.AnnounceRarity[row.Rarity] then
-				Remotes.Notify:FireAllClients(("%s hatched %s, a %s Buddy!"):format(player.DisplayName, row.Name, string.upper(row.Rarity)), "hatch:" .. row.Rarity)
-			end
-		end
+		hatched(player, result, mutated)
 	end
-	return ok, result
+	return ok, result, mutated
+end
+
+-- request = { Slot = restock key, Offer = index }: buy one egg from the Egg Cart, hatched at once.
+actions.cartBuy = function(player, data, request)
+	local ok, result, mutated = Buddies.cartBuy(player, data, request)
+	if ok then
+		hatched(player, result, mutated)
+	end
+	return ok, result, mutated
 end
 
 actions.bestTeam = function(player, data, focus)
@@ -343,7 +361,7 @@ end
 
 -- Actions that would pull you out of a snowball fight (set by Main once Combat exists).
 local FIGHT_BLOCKED = {
-	teleport = true, unlockZone = true, rebirth = true, sell = true, hatch = true, upgrade = true,
+	teleport = true, unlockZone = true, rebirth = true, sell = true, hatch = true, cartBuy = true, upgrade = true,
 	craftBuddy = true, equipBuddy = true, unequipBuddy = true, bestTeam = true, pvp = true,
 }
 Shop.isFighting = nil :: ((Player) -> boolean)?

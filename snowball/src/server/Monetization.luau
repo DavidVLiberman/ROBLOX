@@ -126,7 +126,7 @@ local function grantProduct(player: Player, data: any, name: string, product: an
 	if product.Blizzard then
 		Event.start()
 		for _, p in Players:GetPlayers() do
-			Gameplay.notify(p, "🌨️ " .. player.DisplayName .. " summoned a SERVER BLIZZARD! x3 snow for everyone!", "good")
+			Gameplay.notify(p, player.DisplayName .. " summoned a SERVER BLIZZARD! x3 snow for everyone!", "good")
 		end
 	end
 	Gameplay.markDirty(player)

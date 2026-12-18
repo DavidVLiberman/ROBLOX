@@ -69,6 +69,12 @@ local function fixture(opts)
 		warn = function(_, action, err) error(tostring(action) .. " " .. tostring(err)) end,
 	}
 	server.Buddies = load("server/Buddies", env)
+	-- Mutation rolls (one per hatch): opts.mutations in order, then "no mutation".
+	rng.mcalls = 0
+	server.Buddies.mutationRoll = function()
+		rng.mcalls += 1
+		return (opts.mutations or {})[rng.mcalls] or 0.999
+	end
 	server.Gameplay = load("server/Gameplay", env)
 	local shop = load("server/Shop", env)
 	shop.init()

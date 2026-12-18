@@ -267,6 +267,60 @@ command("buddy", "/buddy all rainbow max", "give a Buddy (or all): normal|golden
 	return ("Gave %d Buddy species (%s%s)"):format(#rows, Config.BuddyTiers[tier].Name, if maxLevel then ", max level" else "")
 end)
 
+-- Set a Buddy's mutation for testing (gives the Buddy if needed). "none" clears it.
+command("mutate", "/mutate pip molten", "set a Buddy's mutation (frosted, molten, prismatic, aurora or none; all = every owned Buddy)", function(c)
+	local which, want = string.lower(c.args[1] or ""), string.lower(c.args[2] or "")
+	local mutation = nil
+	for _, m in Config.Mutations do
+		if string.lower(m.Id) == want then
+			mutation = m.Id
+		end
+	end
+	if not mutation and want ~= "none" then
+		local names = {}
+		for _, m in Config.Mutations do
+			table.insert(names, string.lower(m.Id))
+		end
+		return "Usage: /mutate <buddy|all> <" .. table.concat(names, "|") .. "|none>"
+	end
+	local b = c.data.Buddies
+	local rows = {}
+	if which == "all" then
+		for _, row in Config.Buddies do
+			if (b.Owned[row.Id] or 0) > 0 then table.insert(rows, row) end
+		end
+	else
+		local row = findBuddy(which)
+		if not row then
+			return "Unknown Buddy. Try /mutate pip molten"
+		end
+		rows = { row }
+	end
+	for _, row in rows do
+		b.Owned[row.Id] = math.max(b.Owned[row.Id] or 0, 1)
+		b.Mutation[row.Id] = mutation
+		if #b.Equipped < Config.BuddySlots and not table.find(b.Equipped, row.Id) then
+			table.insert(b.Equipped, row.Id)
+		end
+	end
+	Buddies.onPlayer(c.player, c.data) -- re-checks and republishes the team
+	return ("%d Buddy species now %s"):format(#rows, mutation or "without a mutation")
+end)
+
+-- A new Egg Cart stock in this server now (every other server keeps the UTC stock).
+command("cart", "/cart restock", "restock the Egg Cart in this server now", function(c)
+	if string.lower(c.args[1] or "") ~= "restock" then
+		return "Usage: /cart restock"
+	end
+	local _, offers = Buddies.restockCart()
+	local names = {}
+	for _, offer in offers do
+		table.insert(names, offer.Name .. " " .. Formulas.egg(offer.Egg).Name)
+	end
+	return "Egg Cart restocked: " .. table.concat(names, ", ")
+end)
+commands.cart.moveOnly = true -- server-wide: doesn't give the admin anything personally
+
 -- Free eggs to open in Buddies (opening a given egg never needs its zone or coins).
 local function giveEggs(c: any, eggName: string?, amount: string?): string
 	local egg = nil

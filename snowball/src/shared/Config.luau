@@ -426,6 +426,43 @@ Config.BuddyXP = { 0, 5, 14, 27, 44, 65, 90, 119, 152, 189 }
 Config.BuddyBattleCap = 40 -- % Battle Power from a full team
 Config.BuddySpeedCap = 10 -- walk speed from a full team (16 -> 26 at most)
 
+-- Buddy mutations (docs/research-engagement-2026.md, idea 3). Every hatch can roll one, on the
+-- server: When = the event that makes it possible ("Blizzard" = the Giant Snowman's blizzard, a
+-- world event id, or "Always"). Mult multiplies that Buddy's Snow and Coins %, Battle its Battle
+-- % (a little, so fights stay fair). Stacks with Golden/Rainbow; team caps still apply.
+-- Listed worst to best: a species keeps the best one it has ever hatched (Buddies.Mutation[id],
+-- saved by Id, never renamed). LuckDoubles = the chance doubles while a world-event luck boost runs.
+-- Tuned against tools/test/pacing.luau (docs/research-eggs.md section 4).
+Config.Mutations = {
+	{ Id = "Frosted", Name = "Frosted", When = "Blizzard", Chance = 0.2, Mult = 1.5, Battle = 1.05, Color = Color3.fromRGB(130, 215, 255) },
+	{ Id = "Molten", Name = "Molten", When = "LavaSnow", Chance = 0.2, Mult = 1.75, Battle = 1.1, Color = Color3.fromRGB(255, 130, 40) },
+	{ Id = "Prismatic", Name = "Prismatic", When = "RainbowSnow", Chance = 0.15, Mult = 2, Battle = 1.1, Color = Color3.fromRGB(255, 120, 230) },
+	{ Id = "Aurora", Name = "Aurora", When = "Always", Chance = 0.01, Mult = 3, Battle = 1.15, LuckDoubles = true, Color = Color3.fromRGB(110, 255, 180), Color2 = Color3.fromRGB(175, 110, 255) },
+}
+Config.AnnounceMutation = { Aurora = true } -- mutated hatches the whole server hears about
+
+-- Egg Cart (idea 2): restocks every Every seconds on the UTC clock, so every server shows the same
+-- offers and countdown (Formulas.cartAt). Each restock has Offers offers on different eggs; with
+-- RareChance one of them is the Aurora egg. Kinds: Discount = Off% off the egg's price, Lucky =
+-- hatches with Luck x luck, Frost = a guaranteed mutation (MutationWeights), Aurora = Aurora at
+-- AuroraChance (other mutations as normal). Price = the egg's price x PriceMult. Stock = buys
+-- per player per restock. Eggs are weighted (EggWeights) so early eggs show up more often.
+-- Coins only (no Robux). Every offer is a random egg, so restricted players can't buy them.
+Config.EggCart = {
+	Every = 300,
+	Offers = 3,
+	RareChance = 0.02,
+	EggWeights = { Basic = 30, Rare = 25, Legendary = 20, Mythic = 15, Secret = 10 },
+	Kinds = {
+		{ Kind = "Discount", Name = "Sale", Weight = 60, Off = { 25, 30, 35, 40 }, Stock = 3 },
+		{ Kind = "Lucky", Name = "Lucky", Weight = 25, Luck = 2, PriceMult = 1.5, Stock = 2 },
+		{ Kind = "Frost", Name = "Frost-touched", Weight = 15, PriceMult = 3, Stock = 1,
+			MutationWeights = { Frosted = 60, Molten = 25, Prismatic = 13, Aurora = 2 } },
+	},
+	Rare = { Kind = "Aurora", Name = "Aurora-blessed", AuroraChance = 0.25, PriceMult = 5, Stock = 1 },
+	Color = Color3.fromRGB(255, 170, 80),
+}
+
 -- Snowball fights -----------------------------------------------------------
 -- Battle Power = rolling snow (diminishing returns) x rebirth multiplier x (1 + Buddy Battle %). A hit does
 -- BaseDamage x (attacker / defender power) ^ RatioExponent, clamped, so stronger players win

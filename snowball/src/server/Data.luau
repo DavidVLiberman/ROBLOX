@@ -31,8 +31,11 @@ local function defaults()
 		BestSell = 0,
 		Smashed = 0,
 		-- Eggs = free eggs waiting to be opened; GlobesConverted and FreeEgg are one-time
-		-- migration flags (src/server/Buddies.luau onPlayer).
-		Buddies = { Owned = {}, Equipped = {}, Hatched = 0, Tier = {}, XP = {}, Eggs = {}, GlobesConverted = false, FreeEgg = false },
+		-- migration flags (src/server/Buddies.luau onPlayer). Mutation = best mutation per species.
+		Buddies = { Owned = {}, Equipped = {}, Hatched = 0, Tier = {}, XP = {}, Eggs = {}, GlobesConverted = false, FreeEgg = false, Mutation = {} },
+		-- Egg Cart buys in the current restock (Slot = its key, Bought = { ["1"] = n }); a new
+		-- restock resets it (src/server/Buddies.luau cartBuy).
+		EggCart = { Slot = "", Bought = {} },
 		Combat = { Wins = 0, Losses = 0, Streak = 0, BestStreak = 0, KOs = 0, EventWins = 0 },
 		Quests = { Day = -1, Progress = {}, Claimed = {} },
 		Skin = "Classic",

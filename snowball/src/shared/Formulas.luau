@@ -141,11 +141,41 @@ function Formulas.buddyLevel(xp: number): number
 	return 1
 end
 
--- Apply the tier to the base stat, then the earned level bonus. Keep income unchanged.
-function Formulas.buddyStat(row: any, key: string, tier: number, level: number): number
+-- Mutations (Config.Mutations), worst first: rank 1 = Frosted ... 4 = Aurora.
+local mutations, mutationRank = {}, {}
+for i, m in Config.Mutations do
+	mutations[m.Id] = m
+	mutationRank[m.Id] = i
+end
+Formulas.mutationRank = mutationRank
+function Formulas.mutation(id: any): any
+	return if type(id) == "string" then mutations[id] else nil
+end
+-- The mutation an event makes possible ("Blizzard" or a world event id), or nil.
+function Formulas.mutationFor(source: string?): any
+	for _, m in Config.Mutations do
+		if m.When == source then
+			return m
+		end
+	end
+	return nil
+end
+
+local function round1(x: number): number
+	return math.floor(x * 10 + 0.5) / 10
+end
+
+-- Apply the tier to the base stat, then the earned level bonus, then the mutation (if any):
+-- tiers change Battle and Speed only; a mutation multiplies Snow and Coins, and Battle a little.
+function Formulas.buddyStat(row: any, key: string, tier: number, level: number, mutation: string?): number
+	local m = mutations[mutation or ""]
+	if key == "Snow" or key == "Coins" then
+		return if m then round1(row[key] * m.Mult) else row[key]
+	end
 	if key ~= "Battle" and key ~= "Speed" then return row[key] end
 	local bonus = (level - 1) * (if key == "Battle" then 1 else 0.1)
-	return row[key] * Config.BuddyTiers[tier].Mult + bonus
+	local value = row[key] * Config.BuddyTiers[tier].Mult + bonus
+	return if m and key == "Battle" then round1(value * m.Battle) else value
 end
 
 -- Actual snow at entry, with diminishing returns. An empty ball can still compete.
@@ -329,6 +359,124 @@ function Formulas.oddsText(weight: number, sum: number): string
 		text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
 	end
 	return text .. "%"
+end
+
+-- Mutation chances for one hatch, best first: { { Id = "Aurora", Chance = 0.01 }, ... }. They add
+-- up to at most 1; the rest is "no mutation". active = { Blizzard = true, LavaSnow = true, ... }
+-- (what is running now), luck = the world event's luck (Aurora doubles under it), offer = an Egg
+-- Cart offer: MutationWeights makes a mutation certain, AuroraChance raises Aurora's chance.
+function Formulas.mutationOdds(active: any, luck: number?, offer: any?): { any }
+	local out = {}
+	if offer and offer.MutationWeights then
+		local sum = 0
+		for _, m in Config.Mutations do
+			sum += offer.MutationWeights[m.Id] or 0
+		end
+		for i = #Config.Mutations, 1, -1 do
+			local w = offer.MutationWeights[Config.Mutations[i].Id] or 0
+			if w > 0 then
+				table.insert(out, { Id = Config.Mutations[i].Id, Chance = w / sum })
+			end
+		end
+		return out
+	end
+	for i = #Config.Mutations, 1, -1 do
+		local m = Config.Mutations[i]
+		local chance = if m.When == "Always" or (type(active) == "table" and active[m.When]) then m.Chance else 0
+		if chance > 0 and m.LuckDoubles and (luck or 1) > 1 then
+			chance *= 2
+		end
+		if offer and offer.AuroraChance and m.Id == "Aurora" then
+			chance = math.max(chance, offer.AuroraChance)
+		end
+		if chance > 0 then
+			table.insert(out, { Id = m.Id, Chance = chance })
+		end
+	end
+	return out
+end
+
+-- Walk the odds with r in [0, 1): the mutation hatched, or nil. certain = the odds add up to 1
+-- (a Frost-touched egg): rounding can never leave it without one.
+function Formulas.pickMutation(odds: { any }, r: number, certain: boolean?): string?
+	for _, o in odds do
+		r -= o.Chance
+		if r < 0 then
+			return o.Id
+		end
+	end
+	return if certain and #odds > 0 then odds[#odds].Id else nil
+end
+
+-- Egg Cart (Config.EggCart) ---------------------------------------------------------------
+-- (a * b) mod 2^32 without losing precision in doubles.
+local function mul32(a: number, b: number): number
+	local lo, hi = bit32.band(a, 0xFFFF), bit32.rshift(a, 16)
+	return ((hi * b) % 65536 * 65536 + lo * b) % 4294967296
+end
+-- A number in [0, 1) from (seed, k): plain integer maths, so every server and client agrees.
+function Formulas.cartRandom(seed: number, k: number): number
+	local h = bit32.bxor(mul32(seed % 4294967296, 0x9E3779B1), mul32(k % 4294967296, 0x85EBCA77))
+	h = mul32(bit32.bxor(h, bit32.rshift(h, 16)), 0x85EBCA6B)
+	h = mul32(bit32.bxor(h, bit32.rshift(h, 13)), 0xC2B2AE35)
+	return bit32.bxor(h, bit32.rshift(h, 16)) / 4294967296
+end
+
+-- The restock running at unix time t: { Key, Seed, Start, End }. forced = an admin restock in
+-- this server ({ Seed, Start, End }, /cart restock), which wins until it ends.
+function Formulas.cartSlot(t: number, forced: any?): any
+	if type(forced) == "table" and forced.Seed and t >= forced.Start and t < forced.End then
+		return { Key = "F" .. forced.Seed, Seed = forced.Seed, Start = forced.Start, End = forced.End }
+	end
+	local every = Config.EggCart.Every
+	local n = math.floor(t / every)
+	return { Key = tostring(n), Seed = n, Start = n * every, End = (n + 1) * every }
+end
+
+-- The offers of one restock, worked out from its seed alone. Each offer is on a different egg.
+-- { Index, Kind, Name, Egg, Price, Stock, Off?, Luck?, MutationWeights?, AuroraChance?, Rare? }
+function Formulas.cartAt(seed: number): { any }
+	local E = Config.EggCart
+	local k = 0
+	local function draw(): number
+		k += 1
+		return Formulas.cartRandom(seed, k)
+	end
+	local function pick(list: { any }, weight: (any) -> number): any
+		local sum = 0
+		for _, item in list do
+			sum += weight(item)
+		end
+		local r = draw() * sum
+		for _, item in list do
+			r -= weight(item)
+			if r < 0 then
+				return item
+			end
+		end
+		return list[#list]
+	end
+	local offers, used = {}, {}
+	local rare = draw() < E.RareChance
+	for i = 1, math.min(E.Offers, #Config.Eggs) do
+		local kind = if rare and i == 1 then E.Rare else pick(E.Kinds, function(row) return row.Weight end)
+		local egg = pick(Config.Eggs, function(row)
+			return if used[row.Id] then 0 else E.EggWeights[row.Id] or 0
+		end)
+		used[egg.Id] = true
+		local offer = {
+			Index = i, Kind = kind.Kind, Name = kind.Name, Egg = egg.Id, Stock = kind.Stock, Luck = kind.Luck,
+			MutationWeights = kind.MutationWeights, AuroraChance = kind.AuroraChance, Rare = kind == E.Rare or nil,
+		}
+		if kind.Off then
+			offer.Off = kind.Off[math.floor(draw() * #kind.Off) + 1]
+			offer.Price = math.floor(egg.Price * (100 - offer.Off) / 100)
+		else
+			offer.Price = math.floor(egg.Price * kind.PriceMult)
+		end
+		table.insert(offers, offer)
+	end
+	return offers
 end
 
 -- True once the egg's zone is unlocked (zones are kept through rebirths).
