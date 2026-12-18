@@ -322,9 +322,11 @@ function Formulas.oddsText(weight: number, sum: number): string
 	if pct >= 10 then
 		return string.format("%.4g%%", pct)
 	end
-	local text = string.format("%.6f", pct):gsub("0+$", ""):gsub("%.$", "")
-	if text == "0" then
-		return string.format("%.2g%%", pct)
+	-- Five significant digits, never scientific notation: "2.5%", "1.0989%", "0.0001%".
+	local decimals = math.clamp(4 - math.floor(math.log10(math.max(pct, 1e-12))), 0, 14)
+	local text = string.format("%." .. decimals .. "f", pct)
+	if string.find(text, ".", 1, true) then
+		text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
 	end
 	return text .. "%"
 end
