@@ -234,7 +234,6 @@ function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (bool
 	end
 	local free = math.min(count, b.Eggs[egg.Id] or 0)
 	local paid = count - free
-	local cost = paid * egg.Price
 	if paid > 0 then
 		if not Formulas.eggUnlocked(egg, data.Zones) then
 			return false, "Unlock " .. Config.Zones[egg.Zone].Name .. " to buy the " .. egg.Name
@@ -242,9 +241,13 @@ function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (bool
 		if Buddies.restricted(player) then
 			return false, if free > 0 then "Open your free eggs one at a time" else "Eggs can't be bought with coins here. Free eggs still open!"
 		end
-		if (tonumber(data.Coins) or 0) < cost then
-			return false, "Not enough coins"
-		end
+		-- The policy check can yield the first time: count the free eggs again afterwards.
+		free = math.min(count, b.Eggs[egg.Id] or 0)
+		paid = count - free
+	end
+	local cost = paid * egg.Price
+	if (tonumber(data.Coins) or 0) < cost then
+		return false, "Not enough coins"
 	end
 	data.Coins -= cost
 	if free > 0 then

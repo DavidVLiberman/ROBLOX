@@ -57,10 +57,15 @@ Buddies.restricted = function(player: Player): boolean
 			return true
 		end
 		known = info.ArePaidRandomItemsRestricted ~= false
-		paidRandomRestricted[player] = known
+		if player.Parent then
+			paidRandomRestricted[player] = known
+		end
 	end
 	return known
 end
+Players.PlayerAdded:Connect(function(player) -- ask early so the first egg purchase doesn't wait
+	task.spawn(Buddies.restricted, player)
+end)
 Gameplay.init()
 Living.init()
 Raid.init()
