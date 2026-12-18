@@ -74,14 +74,17 @@ or screens. The numbers in "What we build" are ours, tuned against `tools/test/p
   checks the unlock, the price and the count, and rolls.
 - Odds are shown in the egg shop for every egg, as percentages that add up to 100%. During a luck
   event the shown odds switch to the boosted odds.
-- World-event luck (2x Luck, admin 3x Luck) multiplies Rare-and-up weights inside every egg.
-  Common and Uncommon stay.
+- World-event luck (2x Luck, admin 3x Luck) multiplies the weight of every Buddy that is Rare or
+  up and rarer than its egg's lowest rarity. Common and Uncommon never get luck. The "rarer than
+  the egg's lowest" part matters because the Legendary, Mythic and Secret eggs hold no Common or
+  Uncommon: multiplying every weight in them would change nothing. In the Basic egg this is the
+  old rule exactly (Rare and up).
 - No free globe every 10 smashes any more. Existing players keep every Buddy. Globes they had
   earned but not opened become Basic eggs. Every player gets one free Basic egg once.
 - Owned eggs (free or converted) can always be opened. Buying eggs with coins needs the egg's
   zone. Players with `ArePaidRandomItemsRestricted` can still open free eggs, but cannot buy
   eggs with coins.
-- Hatch x3 unlocks at rebirth 1. It costs 3 eggs and rolls 3 times.
+- Hatch x3 unlocks at rebirth 1. It costs 3 eggs (free eggs first) and rolls 3 times.
 - Mythic and Secret hatches are announced to the whole server.
 - Settings has "Skip hatch animation".
 - The Buddies window shows an index counter (found / total).
@@ -165,9 +168,51 @@ Secret Egg (weights out of 1,000,000)
 31 Buddies in all. Each egg's commons beat the previous egg's best regular pets on Snow and
 Coins, so a new egg is always an upgrade.
 
-### 2.4 Pacing
+### 2.4 Team bonus cap
+`BuddyBonusCap` went from 6% to 50% (Snow and Coins, each). A typical team by egg, with median
+luck after about 12 hatches of that egg: Basic +7/+5%, Rare +12/+11%, Legendary +21%, Mythic
++34%, Secret +43%. Lucky teams and Secret Buddies reach the 50% cap. Battle (40%) and Speed (+10)
+caps are unchanged, so 1v1 fights stay as fair as before.
 
-See section 3 (filled in after tuning with `tools/test/pacing.luau`).
+## 3. Pacing before and after
+
+`tools/test/pacing.luau` now simulates eggs. The pet player starts with the free Basic egg, buys
+the newest unlocked egg whenever one costs no more than 2 sells, hatches 12 of each, and equips
+the best three Buddies they would own with median luck (owned once the chance of having hatched
+at least one is 50% or more). The old simulation had no pets at all, even though the old game
+gave +6% from free globes.
+
+With stronger Buddies and no other change, the free player reached zone 20 in 139 hours instead
+of 181 (23% faster): the late grind is mostly waiting at capped upgrades, so income bonuses cut
+it a lot. The owner wants a longer grind, not a shorter one, so we re-tuned:
+- Rebirths 2 to 8 cost twice as much (`Config.Rebirth.Costs`: 78B, 7.8T, 520T, 36Qa, 440Qa,
+  30Qi, 1.92Sx). Rebirth 1 is unchanged (72M), so the first session is not touched.
+- Bigger Ball and Roll Power from level 35 grow 1.57x per level instead of 1.54x.
+- Zone prices are unchanged (they are printed on the map's gate signs).
+
+Free player, hours of active play:
+
+| Milestone | Before eggs (no pets) | Eggs, before re-tune | Eggs, after re-tune | Never buys an egg (after) |
+|---|---|---|---|---|
+| 1M | 0.47 | 0.54 | 0.54 | 0.47 |
+| 30M | 2.40 | 2.31 | 2.31 | 2.40 |
+| Rebirth 1 | 3.49 | 3.30 | 3.30 | 3.49 |
+| 1T | 24.0 | 21.5 | 22.9 | 25.5 |
+| 1Qi | 104.8 | 84.3 | 104.2 | 130.3 |
+| Zone 20 | 180.6 | 138.8 | 182.7 | 239.5 |
+
+All passes and 3 friends: rebirth 1 at 0.37 h before and 0.40 h after; zone 20 at 16.3 h
+before and 16.4 h after.
+
+The first three hours are a little faster than the old simulation (rebirth 1 at 3.3 h instead of
+3.5 h). That comes from the Basic egg team, worth about what the old free globes gave, which the
+old simulation left out. Targets changed in `tools/test/pacing.luau`, with the reason written
+next to them:
+- 1T floor 12 h -> 20 h, 1Qi floor 60 h -> 95 h, zone 20 floor 120 h -> 170 h. A player who buys
+  eggs must be no faster than the player before eggs.
+- New checks: the pet player buys every egg from Rare to Secret on the way, a late team gives
+  at least +30% snow and coins, and a player who never buys an egg is slower but still reaches
+  zone 20.
 
 ## Sources
 1. Sportskeeda, secret pets and published odds in a bubble-blowing pet simulator (1 in 40M,

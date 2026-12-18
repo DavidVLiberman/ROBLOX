@@ -561,17 +561,17 @@ Config.World = {
 	Rotation = { "DoubleSnow", "LavaSnow", "LuckyGlobes", "RainbowSnow", "Uprising", "GoldenSnow" },
 }
 -- Snow = roll rate, Coins = sell value, Smash = snow from smashes (and the per-smash cap),
--- Luck = Rare-and-up Buddy odds, LivingRate = how much more often snowmen attack,
+-- Luck = rarer Buddy odds in every egg (Formulas.lucky), LivingRate = how much more often snowmen attack,
 -- LivingReward = extra snow for smashing them, Melt = share of carried snow lost per second
 -- while you stand still. Ball/BallMaterial/Rainbow recolour Classic balls; Tint colours the screen. Every multiplier is 1 when left out.
 Config.WorldEvents = {
 	DoubleSnow = { Name = "Double Snow", Desc = "2x snow for everyone!", Color = Color3.fromRGB(90, 170, 255), Snow = 2 },
 	LavaSnow = { Name = "Lava Snow", Desc = "2.5x snow, but stand still and your ball melts!", Color = Color3.fromRGB(255, 105, 30), Snow = 2.5, Melt = 0.04, Ball = Color3.fromRGB(255, 120, 40), BallMaterial = Enum.Material.Neon, Tint = Color3.fromRGB(255, 205, 175) },
-	LuckyGlobes = { Name = "2x Luck", Desc = "Rare to Secret Buddies are 2x as likely in every egg!", Color = Color3.fromRGB(70, 200, 110), Luck = 2, Tint = Color3.fromRGB(215, 255, 220) },
+	LuckyGlobes = { Name = "2x Luck", Desc = "Rarer Buddies are 2x as likely in every egg!", Color = Color3.fromRGB(70, 200, 110), Luck = 2, Tint = Color3.fromRGB(215, 255, 220) },
 	RainbowSnow = { Name = "Rainbow Snow", Desc = "2x coins on every sell!", Color = Color3.fromRGB(200, 80, 230), Coins = 2, Rainbow = true },
 	Uprising = { Name = "Snowman Uprising", Desc = "Snowmen and yetis attack 2x as often, but pay 3x!", Color = Color3.fromRGB(215, 50, 60), LivingRate = 2, LivingReward = 3, Tint = Color3.fromRGB(255, 215, 215) },
 	GoldenSnow = { Name = "Golden Snow", Desc = "Smashing gives 2x snow!", Color = Color3.fromRGB(240, 185, 30), Smash = 2, Ball = Color3.fromRGB(255, 215, 90), BallMaterial = Enum.Material.Foil, Tint = Color3.fromRGB(255, 240, 200) },
-	MegaLuck = { Name = "3x Luck", Desc = "Rare to Secret Buddies are 3x as likely! (admin only)", Color = Color3.fromRGB(40, 210, 160), Luck = 3, Tint = Color3.fromRGB(205, 255, 235) },
+	MegaLuck = { Name = "3x Luck", Desc = "Rarer Buddies are 3x as likely in every egg! (admin only)", Color = Color3.fromRGB(40, 210, 160), Luck = 3, Tint = Color3.fromRGB(205, 255, 235) },
 }
 
 -- Daily quests (same three for everyone, reset at UTC midnight). Goals alternate by day.
