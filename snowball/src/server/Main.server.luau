@@ -70,6 +70,11 @@ end)
 Gameplay.init()
 Living.init()
 Raid.init()
+-- The Golden Snow Egg pays one free egg: the best one the deliverer has unlocked.
+EggChase.grantPrize = function(player, data)
+	local egg = Buddies.giveEgg(player, data, Buddies.bestEgg(data).Id, 1)
+	return egg and ("+1 free " .. egg.Name .. "! Open it in Snow Buddies.") or nil
+end
 EggChase.init()
 Shop.init()
 Monetization.init()

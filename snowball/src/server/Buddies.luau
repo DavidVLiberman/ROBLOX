@@ -219,6 +219,29 @@ end
 -- Open `count` eggs (1, or EggMulti.Count from EggMulti.Rebirths rebirths). Free eggs of that kind
 -- are used first; the rest are bought with coins, which needs the egg's zone. Nothing changes
 -- unless the whole request can be paid for. Returns the hatched Buddy ids in order.
+-- Give free eggs to open later (prizes). Returns the egg row, or nil for an unknown id.
+function Buddies.giveEgg(player: Player, data: any, eggId: string, n: number?): any
+	local egg = Formulas.egg(eggId)
+	if not egg then
+		return nil
+	end
+	local b = data.Buddies
+	b.Eggs[egg.Id] = (b.Eggs[egg.Id] or 0) + math.max(1, math.floor(n or 1))
+	publish(player, b)
+	return egg
+end
+
+-- The best egg this player has unlocked (the Golden Snow Egg prize).
+function Buddies.bestEgg(data: any): any
+	local best = Config.Eggs[1]
+	for _, egg in Config.Eggs do
+		if Formulas.eggUnlocked(egg, data.Zones) then
+			best = egg
+		end
+	end
+	return best
+end
+
 function Buddies.hatch(player: Player, data: any, eggId: any, count: any): (boolean, any)
 	local b = data.Buddies
 	local egg = Formulas.egg(eggId or "Basic")

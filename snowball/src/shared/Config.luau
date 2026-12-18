@@ -535,7 +535,8 @@ Config.EggChase = {
 	RegrabDelay = 3, -- seconds before whoever dropped it can grab it again
 	DropDelay = 0.8, -- seconds after a drop before anyone can grab it
 	GrabShield = 2, -- seconds after a grab before it can be knocked loose
-	RewardBalls = 2, -- reward: this many full balls of coins at the carrier's own sell value
+	RewardBalls = 2, -- fallback reward (coins at the carrier's sell value) if no egg prize is set
+	-- The real prize (Main.server.luau): one free egg, the best one the deliverer has unlocked.
 	Color = Color3.fromRGB(255, 196, 40),
 }
 
