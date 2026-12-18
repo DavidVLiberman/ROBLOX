@@ -24,6 +24,7 @@ local Event = require(script.Parent.Event)
 local FightEvent = require(script.Parent.FightEvent)
 local WorldEvent = require(script.Parent.WorldEvent)
 local Raid = require(script.Parent.Raid)
+local EggChase = require(script.Parent.EggChase)
 
 local Admin = {}
 
@@ -344,6 +345,19 @@ command("raid", "/raid 3", "land a Raid Boss now (zone number, or none = busiest
 	return "A Raid Boss is already up (/raid stop first)"
 end)
 commands.raid.moveOnly = true
+
+command("goldegg", "/goldegg 2", "drop a Golden Snow Egg now (zone number, or none = busiest zone). /goldegg stop", function(c)
+	local arg = string.lower(c.args[1] or "")
+	if arg == "stop" or arg == "off" then
+		EggChase.stop()
+		return "Golden Snow Egg removed"
+	end
+	if EggChase.spawn(tonumber(arg)) then
+		return "Golden Snow Egg dropped!"
+	end
+	return "One is already out (/goldegg stop first)"
+end)
+commands.goldegg.moveOnly = true
 
 command("speed", "/speed 60", "walk speed until you respawn (no number = normal)", function(c)
 	local _, _, hum = Gameplay.character(c.player)

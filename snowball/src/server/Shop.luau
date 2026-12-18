@@ -177,6 +177,9 @@ end
 
 actions.teleport = function(player, data, index)
 	index = tonumber(index) or 0
+	if player:GetAttribute("CarryingEgg") then
+		return false, "You're carrying the Golden Snow Egg: walk it to a sell pad!"
+	end
 	if index ~= 0 and not data.Zones[tostring(index)] then
 		return false, "Zone is locked"
 	end

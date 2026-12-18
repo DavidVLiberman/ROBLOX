@@ -466,6 +466,25 @@ Config.Events = {
 }
 Config.EventTeaserHours = 48 -- show "starts in" this long before an event
 
+-- Golden Snow Egg chase (src/server/EggChase.luau): our friendly take on "steal" games. At :05,
+-- :15, :25... past every UTC hour a Golden Snow Egg lands somewhere in the busiest zone. Touch it to
+-- grab it: you glow and walk SlowMult slower. Carry it to any sell pad to keep it. Anyone who rolls
+-- into the carrier with their snowball knocks it loose for everyone to grab again. Only this event
+-- egg can ever be knocked loose: nobody loses anything they own. It melts after Duration.
+Config.EggChase = {
+	Every = 600,
+	Offset = 300, -- :05, :15, :25...
+	Duration = 150,
+	GrabRadius = 6,
+	BumpRadius = 7, -- studs between a rolling player and the carrier that knock it loose
+	SlowMult = 0.75,
+	RegrabDelay = 3, -- seconds before whoever dropped it can grab it again
+	DropDelay = 0.8, -- seconds after a drop before anyone can grab it
+	GrabShield = 2, -- seconds after a grab before it can be knocked loose
+	RewardBalls = 2, -- reward: this many full balls of coins at the carrier's own sell value
+	Color = Color3.fromRGB(255, 196, 40),
+}
+
 -- Boss raids (src/server/Raid.luau): at :20 and :50 past every UTC hour (the same moment in every
 -- server, between world events) a Raid Boss lands in the zone where most players are. Bump it with
 -- a ball at least MinFill full: each bump throws SnowCost of your carried snow at it and counts as

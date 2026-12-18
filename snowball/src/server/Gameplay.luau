@@ -128,6 +128,9 @@ function Gameplay.applyWalkSpeed(player: Player)
 			return
 		end
 		hum.WalkSpeed = Formulas.walkSpeed(data.Levels.Speed, hasPass(player, "Speed")) + Buddies.bonus(data, "Speed")
+		if player:GetAttribute("CarryingEgg") then -- the Golden Snow Egg is heavy
+			hum.WalkSpeed *= Config.EggChase.SlowMult
+		end
 	end
 end
 

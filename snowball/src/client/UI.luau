@@ -2318,11 +2318,17 @@ local function animate(dt: number)
 	end
 end
 
-do -- Tap the event pill during a raid to teleport to the Raid Boss's zone.
+do -- Tap the event pill during a raid or egg chase to teleport to its zone.
 	local join = new("TextButton", { Parent = eventPill, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 })
 	join.Activated:Connect(function()
+		local now = Workspace:GetServerTimeNow()
 		local zone = ReplicatedStorage:GetAttribute("RaidZone") or 0
-		if zone >= 1 and (ReplicatedStorage:GetAttribute("RaidEnd") or 0) > Workspace:GetServerTimeNow() then
+		if zone >= 1 and (ReplicatedStorage:GetAttribute("RaidEnd") or 0) > now then
+			act("teleport", zone)
+			return
+		end
+		zone = ReplicatedStorage:GetAttribute("EggChaseZone") or 0
+		if zone >= 1 and (ReplicatedStorage:GetAttribute("EggChaseEnd") or 0) > now then
 			act("teleport", zone)
 		end
 	end)
@@ -2350,7 +2356,10 @@ local function frame()
 	local raidEnd = ReplicatedStorage:GetAttribute("RaidEnd") or 0
 	local raidZone = Config.Zones[ReplicatedStorage:GetAttribute("RaidZone") or 0]
 	local raid = if raidZone and raidEnd > Workspace:GetServerTimeNow() then Config.Raid else nil
-	local ev = raid or live or world or nextRow or soon
+	local chaseEnd = ReplicatedStorage:GetAttribute("EggChaseEnd") or 0
+	local chaseZone = Config.Zones[ReplicatedStorage:GetAttribute("EggChaseZone") or 0]
+	local chase = if chaseZone and chaseEnd > Workspace:GetServerTimeNow() then Config.EggChase else nil
+	local ev = raid or chase or live or world or nextRow or soon
 	if eventPill.Visible ~= (ev ~= nil) then
 		eventPill.Visible = ev ~= nil
 		toastHolder.Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute(if ev then "YEvent" else "Y") or 92) -- keep toasts clear of the pill
@@ -2358,7 +2367,10 @@ local function frame()
 	if ev then
 		eventPill.BackgroundColor3 = ev.Color
 		local text
-		if raid then
+		if not raid and chase then
+			local carrier = ReplicatedStorage:GetAttribute("EggChaseCarrier") or ""
+			text = "GOLDEN SNOW EGG in " .. chaseZone.Name .. " · " .. (if carrier ~= "" then carrier .. " has it!" else "grab it!") .. " · " .. countdown(chaseEnd - now) .. " · tap to go"
+		elseif raid then
 			text = "RAID BOSS in " .. raidZone.Name .. " · " .. (ReplicatedStorage:GetAttribute("RaidHP") or 0) .. " hits left · " .. countdown(raidEnd - now) .. " · tap to go"
 		elseif live then
 			text = ev.Name .. " · " .. ev.SnowMult .. "x SNOW · " .. countdown(ev.End - now)
@@ -2379,6 +2391,12 @@ local function frame()
 			eventSeen[live.Id] = true
 			UI.banner(live.Name .. ": " .. live.SnowMult .. "x SNOW FOR EVERYONE!", live.Color, 3)
 		end
+	end
+	local chaseKey = if chase then "egg" .. chaseEnd else ""
+	if chase and not eventSeen[chaseKey] then
+		eventSeen[chaseKey] = true
+		UI.banner("GOLDEN SNOW EGG in " .. chaseZone.Name .. "! Grab it and carry it to a sell pad!", Config.EggChase.Color, 4)
+		Effects.sound("Gift")
 	end
 	local raidKey = if raid then "raid" .. raidEnd else ""
 	if raid and not eventSeen[raidKey] then
