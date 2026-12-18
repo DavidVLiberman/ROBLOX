@@ -214,6 +214,121 @@ next to them:
   at least +30% snow and coins, and a player who never buys an egg is slower but still reaches
   zone 20.
 
+## 4. Buddy mutations
+
+Idea 3 in [research-engagement-2026.md](research-engagement-2026.md). Popular 2026 pet games let
+a pet hatch with a mutation that multiplies its income, and tie some mutations to weather or
+events. Ours are tied to our own events, so every event gives a reason to hatch right now.
+
+### 4.1 Rules
+- Every hatch rolls one mutation on the server (`Buddies.hatch`, `Buddies.cartBuy`). The client
+  only shows the result.
+- Buddies are counted per species, so the save keeps the best mutation each species has hatched:
+  `Buddies.Mutation[id] = "Molten"` (a new key). A better mutation upgrades it; a worse one, or
+  none, changes nothing. Owned, Tier, XP and the team are never touched.
+- A mutation multiplies that species' Snow and Coins % by its Mult, and its Battle % by a little.
+  It stacks with Golden and Rainbow (those multiply Battle and Speed). The team caps still apply:
+  Snow and Coins 50%, Battle 40%, Speed +10.
+- If two events overlap (a blizzard during Lava Snow), both mutations can roll; the best one is
+  checked first. Odds never add up to more than 100%.
+- Aurora hatches are announced to the whole server. Mythic and Secret hatches still are, with
+  their mutation in the text.
+- The egg cards show the mutation odds that apply right now, and "Hatch now for a chance at Molten
+  Buddies!" while the matching event runs. Event banners say the same.
+- Looks (cheap on phones, a few parts each): Frosted = icy blue tint and ice crystals; Molten =
+  orange tint and glowing embers; Prismatic = colour-shifting body and shards; Aurora = a green and
+  purple ring of light. Followers also get a coloured light and a name tag ("Molten Golden Pip").
+- Admin: `/mutate <buddy|all> <frosted|molten|prismatic|aurora|none>`.
+
+### 4.2 Numbers
+
+| Mutation | When | Chance per hatch | Snow and Coins | Battle |
+|---|---|---|---|---|
+| Frosted | Giant Snowman blizzard (`Event.active()`) | 20% | x1.5 | x1.05 |
+| Molten | Lava Snow world event | 20% | x1.75 | x1.1 |
+| Prismatic | Rainbow Snow world event | 15% | x2 | x1.1 |
+| Aurora | any time | 1% (2% during 2x or 3x Luck) | x3 | x1.15 |
+
+These are the owner's numbers, unchanged. Battle gets at most +15% so 1v1 fights stay fair (and the
+team's Battle cap still holds).
+
+### 4.3 Pacing
+
+`tools/test/pacing.luau` now gives mutations to the pet routes with the same median-luck rule it
+uses for Buddies: a species counts as mutated once the chance that one of its hatches rolled the
+mutation is 50% or more.
+
+- A player who hatches whenever they like meets event mutations only while the event runs: each
+  world event is 15 minutes out of every 6 hours, and blizzards are taken as 10% of play time.
+  That leaves about 1% per hatch for each mutation, too little to count under the median rule, so
+  the normal routes are unchanged.
+- The "event hatcher" saves every egg for Lava Snow (Molten 20%, Aurora 1%). This is the player
+  the feature is meant to reward.
+
+Free player, hours of active play:
+
+| Milestone | Before mutations | Hatches whenever (after) | Event hatcher (after) | Floor |
+|---|---|---|---|---|
+| 1T | 22.9 | 22.9 | 22.2 | 20 |
+| 1Qi | 104.2 | 104.2 | 98.9 | 95 |
+| Zone 20 | 182.7 | 182.7 | 172.2 | 170 |
+
+The event hatcher's late team reaches the 50% cap (+43% without mutations), so the cap limits how
+much mutations can help late on. The test now checks that the event hatcher stays inside the same
+floors as everyone else, is faster than the player who ignores events, and stays capped.
+
+Other routes, worked out once (not in the test): a Rainbow Snow hatcher (Prismatic) reaches zone 20
+in 175.0 h, a blizzard hatcher in 175.3 h. Upper bounds: if every Buddy on the team were Molten,
+165.7 h; if every one were Aurora, 160.0 h. Those bounds sit below the 170 h floor, but they need
+far more luck than the median player gets. The closest real case is a player who also buys many
+Frost-touched eggs from the Egg Cart. Even an all-x1.5 team gives 167.9 h: late on, the 50% team
+cap decides more than the multiplier does. Levers if live players get through the late game much
+faster than this: Molten 1.75 to 1.5 moves the event hatcher from 172.2 h to 175.3 h; past that,
+raise rebirth costs or keep `BuddyBonusCap` where it is rather than cutting chances, so mutations
+stay common enough to feel good.
+
+## 5. Egg Cart
+
+Idea 2 in [research-engagement-2026.md](research-engagement-2026.md): a shop that restocks every 5
+minutes, with rare restocks announced. It gives players a reason to check back often.
+
+### 5.1 Rules
+- The stock comes from the UTC clock (`Formulas.cartSlot`, `Formulas.cartAt`), like the world
+  events: every server and every client works out the same offers and countdown, with no messages
+  between servers. The random numbers are plain integer maths (`Formulas.cartRandom`), so they
+  match on every machine.
+- Each restock has 3 offers, each on a different egg. Early eggs are weighted to appear more often
+  (Basic 30, Rare 25, Legendary 20, Mythic 15, Secret 10), so new players usually see something
+  they can buy. Offers for eggs the player hasn't unlocked show as locked.
+- Each offer has its own stock per player (1 to 3 buys). The save keeps `EggCart = { Slot, Bought }`
+  (a new key); a new restock resets it. It is saved so hopping servers can't refill it.
+- Buying hatches the egg at once. The server checks the restock is still running, the offer, the
+  unlock, the stock and the coins, then charges and rolls, with no yield in between. The client
+  only sends the restock key and the offer number; the price always comes from the server.
+- Every offer is a random egg, and coins can be bought with Robux. Players with
+  `ArePaidRandomItemsRestricted` can't buy from the cart. Each card shows every Buddy's odds (with
+  the offer's luck) and the mutation odds before buying. No Robux in the cart.
+- A rare restock shows a banner on every client: "The Egg Cart has an AURORA EGG for 4:59!", and
+  the tab says "Egg Cart (Aurora!)". The tab shows the countdown to the next restock.
+- Admin: `/cart restock` gives this server a new stock for 5 minutes (clients follow through
+  ReplicatedStorage attributes); other servers keep the UTC stock.
+
+### 5.2 Offers
+
+| Offer | Chance | Price | Effect | Stock per player |
+|---|---|---|---|---|
+| Sale | weight 60 | 25, 30, 35 or 40% off | the normal egg | 3 |
+| Lucky | weight 25 | 1.5x | hatches with 2x luck (times any world luck) | 2 |
+| Frost-touched | weight 15 | 3x | always mutates: Frosted 60%, Molten 25%, Prismatic 13%, Aurora 2% | 1 |
+| Aurora-blessed | 2% of restocks (then always the first offer) | 5x | Aurora 25%, plus the event mutations as normal | 1 |
+
+Over 20,000 restocks in `tools/test/cart.luau` the Aurora egg shows up in 1.9% of them, about once
+every 4 hours of restocks.
+
+Pacing: the cart is optional and never needed, so the pacing routes don't buy from it. Sale eggs
+save at most 40% on 3 eggs per restock. Frost-touched eggs are the strongest offer; see the upper
+bounds in 4.3.
+
 ## Sources
 1. Sportskeeda, secret pets and published odds in a bubble-blowing pet simulator (1 in 40M,
    1 in 66.66M): https://www.sportskeeda.com/roblox-news/what-secret-pets-bubble-gum-simulator-infinity

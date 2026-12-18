@@ -15,7 +15,7 @@ local function load(path, env)
 	return luau.load(fs.readFile(path), { debugName = path, environment = env })()
 end
 local env = { Color3 = roblox.Color3, Enum = roblox.Enum, math = math, string = string, table = table, tostring = tostring,
-	tonumber = tonumber, setmetatable = setmetatable, ipairs = ipairs, pairs = pairs, type = type, next = next }
+	tonumber = tonumber, setmetatable = setmetatable, ipairs = ipairs, pairs = pairs, type = type, next = next, bit32 = bit32 }
 local function formulasFor(config)
 	local fenv = setmetatable({ require = function() return config end, script = { Parent = { Config = true } } }, { __index = env })
 	return load("src/shared/Formulas.luau", fenv)
@@ -68,13 +68,24 @@ local function simulate(config, profile)
 	-- Pets (docs/research-eggs.md): a pet player buys eggs with coins (newest unlocked egg, EGG_GOAL
 	-- of each) and equips the best 3 Buddies they'd own with median luck: a Buddy counts as owned
 	-- once the chance of having hatched at least one is 50% or more. Starts with the free egg.
+	-- Mutations (profile.mutations, best first: { Chance, Mult }) use the same median-luck rule per
+	-- species: a Buddy counts as mutated once the chance that one of its hatches rolled the
+	-- mutation is 50% or more.
 	local function retire()
 		local owned = {}
 		for _, egg in config.Eggs or {} do
 			local n = d.Hatches[egg.Id] or 0
 			for _, row in F.eggPool(egg.Id) do
-				if n > 0 and 1 - (1 - row.Chance / egg.Total) ^ n >= 0.5 then
-					table.insert(owned, row)
+				local p = row.Chance / egg.Total
+				if n > 0 and 1 - (1 - p) ^ n >= 0.5 then
+					local mult = 1
+					for _, m in profile.mutations or {} do
+						if 1 - (1 - p * m.Chance) ^ n >= 0.5 then
+							mult = m.Mult
+							break
+						end
+					end
+					table.insert(owned, { Snow = row.Snow * mult, Coins = row.Coins * mult })
 				end
 			end
 		end
@@ -277,9 +288,37 @@ local oldWhale = simulate(launch, { hours = 3, passes = true, friends = 3, smash
 local last = "zone " .. #Config.Zones
 -- Every route buys eggs and uses Buddies (the game since eggs, docs/research-eggs.md); the
 -- "no pets" route is the free player who never buys an egg, for comparison.
-local free, freeOrder, freeEnd = simulate(Config, { hours = 2000, pets = true, stop = last, trace = table.find(process.args, "--trace") ~= nil })
-local smash, smashOrder, smashEnd = simulate(Config, { hours = 2000, pets = true, smash = true, stop = last })
-local whale, whaleOrder, whaleEnd = simulate(Config, { hours = 2000, pets = true, passes = true, friends = 3, smash = true, stop = last })
+-- Mutations (docs/research-eggs.md section 4). A player who hatches whenever they like meets each
+-- mutation at its time-averaged chance: event mutations only roll while their event runs (each world
+-- event is 15 minutes of a 6-hour rotation; blizzards are taken as 10% of play time). The event
+-- hatcher saves every egg for Lava Snow: Molten 20% and Aurora 1% on every hatch.
+local BLIZZARD_SHARE = 0.1
+local function casualMutations(config)
+	local W = config.World
+	local out = {}
+	for i = #config.Mutations, 1, -1 do
+		local m = config.Mutations[i]
+		local share = if m.When == "Always" then 1 elseif m.When == "Blizzard" then BLIZZARD_SHARE else 0
+		for _, id in W.Rotation do
+			if id == m.When then share += W.Duration / W.Cycle / #W.Rotation end
+		end
+		table.insert(out, { Chance = m.Chance * share, Mult = m.Mult })
+	end
+	return out
+end
+local function eventMutations(config, eventId)
+	local out = {}
+	for _, o in formulasFor(config).mutationOdds({ [eventId] = true }, 1) do
+		table.insert(out, { Chance = o.Chance, Mult = formulasFor(config).mutation(o.Id).Mult })
+	end
+	return out
+end
+local casual = casualMutations(Config)
+local free, freeOrder, freeEnd = simulate(Config, { hours = 2000, pets = true, mutations = casual, stop = last, trace = table.find(process.args, "--trace") ~= nil })
+local smash, smashOrder, smashEnd = simulate(Config, { hours = 2000, pets = true, mutations = casual, smash = true, stop = last })
+local whale, whaleOrder, whaleEnd = simulate(Config, { hours = 2000, pets = true, mutations = casual, passes = true, friends = 3, smash = true, stop = last })
+local planner, plannerOrder, plannerEnd = simulate(Config, { hours = 2000, pets = true, mutations = eventMutations(Config, "LavaSnow"), stop = last })
+local noMutations = simulate(Config, { hours = 2000, pets = true, stop = last })
 local bare, bareOrder, bareEnd = simulate(Config, { hours = 2000, stop = last })
 -- Before the map agent builds zones 6+, only zones 1-5 exist: rebirth 1 must still be reachable.
 local five, fiveOrder, fiveEnd = simulate(Config, { hours = 24, built = 5, stop = "rebirth 1" })
@@ -302,6 +341,8 @@ report("free player who smashes props", Config, smash, smashOrder, smashEnd)
 report("every pass + 3 friends, smashing", Config, whale, whaleOrder, whaleEnd)
 report("only zones 1-5 built", Config, five, fiveOrder, fiveEnd)
 report("free player who never buys an egg", Config, bare, bareOrder, bareEnd)
+report("free player who hatches every egg in Lava Snow (Molten)", Config, planner, plannerOrder, plannerEnd)
+print(("  event hatcher's team at zone 20: Snow +%s%%, Coins +%s%%"):format(plannerEnd.Snow, plannerEnd.CoinBonus))
 print(("  pets at zone 20: Snow +%d%%, Coins +%d%%, %s coins spent on eggs"):format(freeEnd.Snow, freeEnd.CoinBonus, Format.short(freeEnd.EggSpent)))
 
 print("\n                            launch     new economy")
@@ -318,6 +359,10 @@ for _, row in {
 	{ last .. " (free)", nil, free[last] },
 	{ last .. " (smashing)", nil, smash[last] },
 	{ last .. " (all passes)", nil, whale[last] },
+	{ last .. " (no mutations)", nil, noMutations[last] },
+	{ "1T (event hatcher)", nil, planner["1T"] },
+	{ "1Qi (event hatcher)", nil, planner["1Qi"] },
+	{ last .. " (event hatcher)", nil, planner[last] },
 	{ "longest wait to buy (R0)", nil, freeEnd.MaxGap },
 } do
 	print(("  %-24s %s   %s"):format(row[1], hours(row[2]), hours(row[3])))
@@ -355,6 +400,12 @@ for i = 2, #Config.Eggs do -- the Basic egg comes free on join; they move on to 
 	check(free["first " .. Config.Eggs[i].Id .. " egg"] ~= nil, "a free pet player never buys a " .. Config.Eggs[i].Name)
 end
 check(freeEnd.Snow >= 30 and freeEnd.CoinBonus >= 30, "a late Buddy team gives at least +30% snow and coins")
+-- Mutations: hatching in Lava Snow helps, but stays inside the same floors as everyone else.
+within(planner, "event hatcher", "1T", 20, 40)
+within(planner, "event hatcher", "1Qi", 95, 200)
+within(planner, "event hatcher", last, 170, 400)
+check(planner[last] ~= nil and free[last] ~= nil and planner[last] <= free[last], "hatching in an event should help")
+check(plannerEnd.Snow <= Config.BuddyBonusCap and plannerEnd.CoinBonus <= Config.BuddyBonusCap, "mutated teams stay capped")
 -- A player who never buys an egg is slower, but still gets there.
 within(bare, "no pets", last, 170, 400)
 check(bare[last] ~= nil and free[last] ~= nil and bare[last] > free[last], "Buddies from eggs should help")

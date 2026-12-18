@@ -38,8 +38,8 @@ Researched December 2026 for the owner's question: what can Snowball Smash borro
 
 ## What we could build (ranked)
 1. Snow fort with idle Buddy income and capped offline earnings, about 8 hours (M).
-2. An egg shop that restocks every 5 minutes, with rare restocks announced (S–M).
-3. Buddy mutations tied to our hourly events: Molten from Lava Snow, Frosted from blizzards, Aurora as a rare one (M).
+2. An egg shop that restocks every 5 minutes, with rare restocks announced (S–M). Built: the Egg Cart ([research-eggs.md](research-eggs.md) section 5).
+3. Buddy mutations tied to our hourly events: Molten from Lava Snow, Frosted from blizzards, Aurora as a rare one (M). Built ([research-eggs.md](research-eggs.md) section 4).
 4. Golden Snow Egg chase: a neutral event egg spawns, and hitting its carrier with a snowball makes them drop it. Only this event egg can be taken (M).
 5. Opt-in Snowball Siege on forts. Raiders knock out bonus snow piles that are newly made, never taken from the owner. Off by default (L).
 6. Aurora Night: hatching 10–30x faster during a time window (S).
