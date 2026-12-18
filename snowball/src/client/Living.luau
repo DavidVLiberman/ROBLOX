@@ -445,6 +445,18 @@ local function onEffect(kind: string, who: any, a: any, b: any, c: any)
 				lob(from, ground + Vector3.new(0, 0.6, 0), info.flight, info.splash, mine)
 			end)
 		end
+	elseif kind == "raidDown" then
+		-- The Raid Boss is beaten: squash it with a big burst (the server removes it after).
+		local model: Model = a
+		if typeof(model) == "Instance" then
+			local pos = model:GetPivot().Position
+			Living.defeat(model)
+			if near(pos, 300) then
+				Effects.burst(pos + Vector3.new(0, 10, 0), 14)
+				Effects.sound("BigSmash", 1, 0.5)
+				Effects.shake(2)
+			end
+		end
 	elseif kind == "livingBump" then
 		local model: Model, pos: Vector3 = a, b
 		local e = typeof(model) == "Instance" and index(model)

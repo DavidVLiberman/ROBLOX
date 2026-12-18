@@ -23,6 +23,7 @@ local Monetization = require(script.Parent.Monetization)
 local Event = require(script.Parent.Event)
 local FightEvent = require(script.Parent.FightEvent)
 local WorldEvent = require(script.Parent.WorldEvent)
+local Raid = require(script.Parent.Raid)
 
 local Admin = {}
 
@@ -330,6 +331,19 @@ command("event", "/event lava 15 global", "start a world event for N minutes (gl
 	return Config.WorldEvents[id].Name .. " for " .. minutes .. " min" .. (if global then " in every server!" else "!")
 end)
 commands.event.moveOnly = true -- server-wide: doesn't give the admin anything personally
+
+command("raid", "/raid 3", "land a Raid Boss now (zone number, or none = busiest zone). /raid stop", function(c)
+	local arg = string.lower(c.args[1] or "")
+	if arg == "stop" or arg == "off" then
+		Raid.stop()
+		return "Raid stopped"
+	end
+	if Raid.spawn(tonumber(arg)) then
+		return "Raid Boss landed!"
+	end
+	return "A Raid Boss is already up (/raid stop first)"
+end)
+commands.raid.moveOnly = true
 
 command("speed", "/speed 60", "walk speed until you respawn (no number = normal)", function(c)
 	local _, _, hum = Gameplay.character(c.player)

@@ -290,6 +290,8 @@ Config.Living = {
 		["Frost Knight"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
 		["Comet Wisp"] = { Attack = "throw", Range = 46, Every = 5, WindUp = 1.1, Splash = 8, SnowLoss = 0.08, Push = 50 },
 		["Winter Titan"] = { Attack = "stomp", Range = 42, Every = 6, WindUp = 1.3, Splash = 30, SnowLoss = 0.1, Push = 70 },
+		-- The Raid Boss (src/server/Raid.luau): not a map prop; listed so clients animate it.
+		["Raid Boss"] = { Attack = "stomp", Range = 70, Every = 4, WindUp = 1.4, Splash = 24, SnowLoss = 0.08, Push = 75 },
 	},
 	ThrowSpeed = 45, -- studs/second: flight time = distance / speed
 	MinFlight = 0.45,
@@ -453,6 +455,7 @@ Config.Badges = {
 	WokeSnowman = 0, -- online when the Giant Snowman awoke
 	FirstDuelWin = 0, -- won a 1v1 snowball duel
 	EventWin = 0, -- won a Red vs Blue Snowball Fight
+	RaidWin = 0, -- helped beat a Raid Boss
 }
 
 -- Holiday events: server-wide snow multiplier between two UTC unix times (Start inclusive, End exclusive).
@@ -462,6 +465,33 @@ Config.Events = {
 	{ Id = "NewYear", Name = "New Year Snow Party", Start = 1798740000, End = 1798848000, SnowMult = 2, Color = Color3.fromRGB(150, 95, 235) }, -- Dec 31 18:00 UTC to Jan 2 00:00 UTC
 }
 Config.EventTeaserHours = 48 -- show "starts in" this long before an event
+
+-- Boss raids (src/server/Raid.luau): at :20 and :50 past every UTC hour (the same moment in every
+-- server, between world events) a Raid Boss lands in the zone where most players are. Bump it with
+-- a ball at least MinFill full: each bump throws SnowCost of your carried snow at it and counts as
+-- one hit. It stomps and throws back (snow only, never health). Beat it before it escapes and
+-- everyone who hit it is paid HitValue full balls of coins per hit (at their own sell value, up to
+-- MaxPaidHits hits) plus a BoostMinutes 2x snow boost; the top hitter gets TopBonus more.
+Config.Raid = {
+	Every = 1800,
+	Offset = 1200, -- :20 and :50
+	Duration = 180, -- seconds before it escapes
+	HitsPerPlayer = 8, -- its health: this many hits per player in the server...
+	MinHits = 10, -- ...but never fewer
+	MinFill = 0.15,
+	SnowCost = 0.5,
+	HitRadius = 13, -- studs from its centre that count as a bump
+	HitCooldown = 0.8,
+	HitValue = 0.35,
+	MaxPaidHits = 15,
+	BoostMinutes = 5,
+	TopBonus = 1.5,
+	AttackEvery = 3.5, -- seconds between its attacks (faster in a Snowman Uprising)
+	AttackRange = 70,
+	Distance = 75, -- studs into the zone from its spawn
+	Color = Color3.fromRGB(205, 45, 70),
+	Throw = { Attack = "throw", Range = 70, Every = 4, WindUp = 1.1, Splash = 9, SnowLoss = 0.06, Push = 55 },
+}
 
 -- World events: the same event in every server worldwide, on the UTC clock. One starts at the top
 -- of every hour (xx:00 UTC) and runs Duration seconds; the event picked for hour h is

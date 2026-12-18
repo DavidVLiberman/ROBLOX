@@ -2318,6 +2318,15 @@ local function animate(dt: number)
 	end
 end
 
+do -- Tap the event pill during a raid to teleport to the Raid Boss's zone.
+	local join = new("TextButton", { Parent = eventPill, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 })
+	join.Activated:Connect(function()
+		local zone = ReplicatedStorage:GetAttribute("RaidZone") or 0
+		if zone >= 1 and (ReplicatedStorage:GetAttribute("RaidEnd") or 0) > Workspace:GetServerTimeNow() then
+			act("teleport", zone)
+		end
+	end)
+end
 local lastBlizzard: boolean? = nil
 local spiritWarned = false
 local function frame()
@@ -2338,7 +2347,10 @@ local function frame()
 	if not world and nextRow and nextAt - now > Config.World.Teaser then
 		nextRow = nil
 	end
-	local ev = live or world or nextRow or soon
+	local raidEnd = ReplicatedStorage:GetAttribute("RaidEnd") or 0
+	local raidZone = Config.Zones[ReplicatedStorage:GetAttribute("RaidZone") or 0]
+	local raid = if raidZone and raidEnd > Workspace:GetServerTimeNow() then Config.Raid else nil
+	local ev = raid or live or world or nextRow or soon
 	if eventPill.Visible ~= (ev ~= nil) then
 		eventPill.Visible = ev ~= nil
 		toastHolder.Position = UDim2.new(0.5, 0, 0, toastHolder:GetAttribute(if ev then "YEvent" else "Y") or 92) -- keep toasts clear of the pill
@@ -2346,7 +2358,9 @@ local function frame()
 	if ev then
 		eventPill.BackgroundColor3 = ev.Color
 		local text
-		if live then
+		if raid then
+			text = "RAID BOSS in " .. raidZone.Name .. " · " .. (ReplicatedStorage:GetAttribute("RaidHP") or 0) .. " hits left · " .. countdown(raidEnd - now) .. " · tap to go"
+		elseif live then
 			text = ev.Name .. " · " .. ev.SnowMult .. "x SNOW · " .. countdown(ev.End - now)
 			if world then -- both at once: the holiday pill names the world event too
 				text = world.Name .. " + " .. text
@@ -2361,10 +2375,16 @@ local function frame()
 		if eventText.Text ~= text then
 			eventText.Text = text
 		end
-		if live and not eventSeen[ev.Id] then
-			eventSeen[ev.Id] = true
-			UI.banner(ev.Name .. ": " .. ev.SnowMult .. "x SNOW FOR EVERYONE!", ev.Color, 3)
+		if live and not eventSeen[live.Id] then
+			eventSeen[live.Id] = true
+			UI.banner(live.Name .. ": " .. live.SnowMult .. "x SNOW FOR EVERYONE!", live.Color, 3)
 		end
+	end
+	local raidKey = if raid then "raid" .. raidEnd else ""
+	if raid and not eventSeen[raidKey] then
+		eventSeen[raidKey] = true
+		UI.banner("RAID BOSS in " .. raidZone.Name .. "! Bump it with your snowball!", Config.Raid.Color, 4)
+		Effects.sound("BigSmash", 1, 0.6)
 	end
 	local worldKey = if world then worldId .. (ReplicatedStorage:GetAttribute("WorldEventStart") or 0) else ""
 	if world and not eventSeen[worldKey] then

@@ -177,6 +177,16 @@ local function bump(player: Player, prop: any)
 	Remotes.Effect:FireAllClients("livingBump", player, prop.model, hrp.Position)
 end
 
+-- Raid.luau's boss attacks through the same wind-up, telegraph, dodge and hit rules.
+-- prop is { model, pos, zone }; kind is a Config.Living.Kinds-style row.
+function Living.strike(prop: any, kind: any, target: Player)
+	attack(prop, kind, target, os.clock())
+end
+
+function Living.forget(prop: any)
+	nextAttack[prop] = nil
+end
+
 function Living.init()
 	Gameplay.onLivingBump = bump
 	local map = workspace:WaitForChild("Map")
