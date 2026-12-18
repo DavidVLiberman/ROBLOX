@@ -51,6 +51,8 @@ local SELL_TRIP = 12 -- seconds walking to a sell pad and back
 local SMASH_EVERY = 8 -- an active smasher rolls over a prop about this often
 local SAVE_SELLS = 4 -- save up for a zone or rebirth once it is this many sells away...
 local SAVE_UPGRADES = 10 -- ...or costs no more than this many of the cheapest upgrade
+local EGG_GOAL = 12 -- a pet player hatches this many of each egg (4 x3 hatches), newest egg first...
+local EGG_SELLS = 2 -- ...whenever one costs no more than this many sells
 local MILESTONES = {
 	{ 1e6, "1M" }, { 30e6, "30M" }, { 1e9, "1B" }, { 1e12, "1T" }, { 1e15, "1Qa" }, { 1e18, "1Qi" }, { 1e21, "1Sx" },
 }
@@ -61,7 +63,43 @@ local function simulate(config, profile)
 	local passes = profile.passes
 	local friend = 1 + (profile.friends or 0) * config.Friends.BoostPerFriend
 	local trip = if passes then 2 else SELL_TRIP -- Auto Sell (and VIP sells anywhere)
-	local d = { Coins = 0, Earned = 0, Levels = { Capacity = 0, Power = 0, Speed = 0 }, Zone = 1, Zones = { ["1"] = true }, Rebirths = 0, Sold = false }
+	local d = { Coins = 0, Earned = 0, Levels = { Capacity = 0, Power = 0, Speed = 0 }, Zone = 1, Zones = { ["1"] = true }, Rebirths = 0, Sold = false,
+		Hatches = {}, Snow = 0, CoinBonus = 0, EggSpent = 0 }
+	-- Pets (docs/research-eggs.md): a pet player buys eggs with coins (newest unlocked egg, EGG_GOAL
+	-- of each) and equips the best 3 Buddies they'd own with median luck: a Buddy counts as owned
+	-- once the chance of having hatched at least one is 50% or more. Starts with the free egg.
+	local function retire()
+		local owned = {}
+		for _, egg in config.Eggs or {} do
+			local n = d.Hatches[egg.Id] or 0
+			for _, row in F.eggPool(egg.Id) do
+				if n > 0 and 1 - (1 - row.Chance / egg.Total) ^ n >= 0.5 then
+					table.insert(owned, row)
+				end
+			end
+		end
+		table.sort(owned, function(a, b) return a.Snow + a.Coins > b.Snow + b.Coins end)
+		local snow, coins = 0, 0
+		for i = 1, math.min(config.BuddySlots, #owned) do
+			snow += owned[i].Snow
+			coins += owned[i].Coins
+		end
+		d.Snow, d.CoinBonus = math.min(snow, config.BuddyBonusCap), math.min(coins, config.BuddyBonusCap)
+	end
+	if profile.pets then
+		d.Hatches.Basic = 1
+		retire()
+	end
+	local function eggWanted()
+		if not profile.pets then return nil end
+		for i = #config.Eggs, 1, -1 do
+			local egg = config.Eggs[i]
+			if F.eggUnlocked(egg, d.Zones) then
+				return if (d.Hatches[egg.Id] or 0) < EGG_GOAL then egg else nil
+			end
+		end
+		return nil
+	end
 	local t, events, order, levelsAt = 0, {}, {}, {}
 	local function mark(name, at)
 		if not events[name] then
@@ -73,7 +111,7 @@ local function simulate(config, profile)
 	-- Coins per sell and seconds per sell at these levels (rolling, plus props for a smasher).
 	local function income(capLevel, powLevel)
 		local cap = F.capacity(capLevel)
-		local rate = F.rollRate(powLevel, d.Zone, d.Rebirths, passes, false, false) * friend
+		local rate = F.rollRate(powLevel, d.Zone, d.Rebirths, passes, false, false) * friend * (1 + d.Snow / 100)
 		if not d.Sold then
 			rate *= config.FirstFillBoost
 		end
@@ -89,7 +127,7 @@ local function simulate(config, profile)
 			rate += math.min(snow, cap * config.SmashCap) / SMASH_EVERY
 		end
 		local cycle = math.max(cap / rate, 1) + trip
-		return F.sellValue(cap, passes, passes, 0, if config.Launch then 0 else d.Rebirths), cycle
+		return F.sellValue(cap, passes, passes, d.CoinBonus, if config.Launch then 0 else d.Rebirths), cycle
 	end
 	-- A sensible player buys whichever of Bigger Ball / Roll Power raises income most per coin,
 	-- and Fast Boots whenever they're cheap next to that.
@@ -133,8 +171,11 @@ local function simulate(config, profile)
 			goal, goalCost = "zone", config.Zones[nz].Cost
 		end
 		local action, price
+		local egg = eggWanted()
 		if d.Coins >= goalCost or goalCost <= near or not k then
 			action, price = goal, goalCost
+		elseif egg and egg.Price <= EGG_SELLS * sell then
+			action, price = "egg", egg.Price
 		else
 			action, price = k, F.upgradeCost(k, d.Levels[k])
 		end
@@ -171,6 +212,11 @@ local function simulate(config, profile)
 			if config.Launch then -- the launch rebirth reset zones 3+ and Fast Boots
 				d.Zone, d.Zones, d.Levels.Speed = 2, { ["1"] = true, ["2"] = true }, 0
 			end
+		elseif action == "egg" then
+			d.Hatches[egg.Id] = (d.Hatches[egg.Id] or 0) + 1
+			d.EggSpent += price
+			retire()
+			if d.Hatches[egg.Id] == 1 then mark("first " .. egg.Id .. " egg") end
 		elseif action == "zone" then
 			d.Zone = nz
 			d.Zones[tostring(nz)] = true
@@ -229,9 +275,12 @@ local oldWhale = simulate(launch, { hours = 3, passes = true, friends = 3, smash
 
 -- 2. The new economy, to Heart of Winter.
 local last = "zone " .. #Config.Zones
-local free, freeOrder, freeEnd = simulate(Config, { hours = 2000, stop = last, trace = table.find(process.args, "--trace") ~= nil })
-local smash, smashOrder, smashEnd = simulate(Config, { hours = 2000, smash = true, stop = last })
-local whale, whaleOrder, whaleEnd = simulate(Config, { hours = 2000, passes = true, friends = 3, smash = true, stop = last })
+-- Every route buys eggs and uses Buddies (the game since eggs, docs/research-eggs.md); the
+-- "no pets" route is the free player who never buys an egg, for comparison.
+local free, freeOrder, freeEnd = simulate(Config, { hours = 2000, pets = true, stop = last, trace = table.find(process.args, "--trace") ~= nil })
+local smash, smashOrder, smashEnd = simulate(Config, { hours = 2000, pets = true, smash = true, stop = last })
+local whale, whaleOrder, whaleEnd = simulate(Config, { hours = 2000, pets = true, passes = true, friends = 3, smash = true, stop = last })
+local bare, bareOrder, bareEnd = simulate(Config, { hours = 2000, stop = last })
 -- Before the map agent builds zones 6+, only zones 1-5 exist: rebirth 1 must still be reachable.
 local five, fiveOrder, fiveEnd = simulate(Config, { hours = 24, built = 5, stop = "rebirth 1" })
 
@@ -252,6 +301,8 @@ report("free player, rolling only", Config, free, freeOrder, freeEnd)
 report("free player who smashes props", Config, smash, smashOrder, smashEnd)
 report("every pass + 3 friends, smashing", Config, whale, whaleOrder, whaleEnd)
 report("only zones 1-5 built", Config, five, fiveOrder, fiveEnd)
+report("free player who never buys an egg", Config, bare, bareOrder, bareEnd)
+print(("  pets at zone 20: Snow +%d%%, Coins +%d%%, %s coins spent on eggs"):format(freeEnd.Snow, freeEnd.CoinBonus, Format.short(freeEnd.EggSpent)))
 
 print("\n                            launch     new economy")
 for _, row in {
@@ -280,9 +331,12 @@ within(free, "free", "zone 3", 8 / 60, 16 / 60)
 within(free, "free", "1M", 0.3, 0.9)
 within(free, "free", "30M", 2.0, 3.5) -- the friend did this in under 30 minutes
 within(free, "free", "rebirth 1", 3.0, 4.0)
-within(free, "free", "1T", 12, 40)
-within(free, "free", "1Qi", 60, 200)
-within(free, "free", last, 120, 400) -- well past 100 hours
+-- Eggs made Buddies much stronger (docs/research-eggs.md section 3). The owner wants a longer
+-- grind, so the economy was re-tuned until a player who buys eggs is no faster than the player
+-- before eggs (no pets: 1T 24.0 h, 1Qi 104.8 h, zone 20 180.6 h); the floors were raised to match.
+within(free, "free", "1T", 20, 40)
+within(free, "free", "1Qi", 95, 200)
+within(free, "free", last, 170, 400) -- well past 100 hours
 -- Active smashing helps, but can't skip the grind.
 within(smash, "smasher", "30M", 2.0, 3.5)
 within(smash, "smasher", "rebirth 1", 2.5, 4.0)
@@ -296,6 +350,14 @@ check(whale["30M"] >= 2 * oldWhale["30M"], "all passes: 30M must take at least t
 check(whale["rebirth 1"] ~= nil and whale["rebirth 1"] >= 2 * oldWhale["rebirth 1"], "all passes: rebirth 1 must take at least twice as long as at launch")
 check(whale["rebirth 1"] ~= nil and free["rebirth 1"] ~= nil and whale["rebirth 1"] < free["rebirth 1"], "passes should still help")
 within(whale, "all passes", last, 12, 400)
+-- Eggs: the pet player buys every egg on the way, and Buddies end up worth having.
+for i = 2, #Config.Eggs do -- the Basic egg comes free on join; they move on to newer eggs
+	check(free["first " .. Config.Eggs[i].Id .. " egg"] ~= nil, "a free pet player never buys a " .. Config.Eggs[i].Name)
+end
+check(freeEnd.Snow >= 30 and freeEnd.CoinBonus >= 30, "a late Buddy team gives at least +30% snow and coins")
+-- A player who never buys an egg is slower, but still gets there.
+within(bare, "no pets", last, 170, 400)
+check(bare[last] ~= nil and free[last] ~= nil and bare[last] > free[last], "Buddies from eggs should help")
 -- The first run has no long wall: something to buy at least every 50 minutes.
 check(freeEnd.MaxGap <= 0.85 * H, ("longest wait between purchases before rebirth 1 is %.2f h"):format(freeEnd.MaxGap / H))
 -- With only zones 1-5 built, rebirth 1 is still reachable.

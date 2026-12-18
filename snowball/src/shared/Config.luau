@@ -19,13 +19,14 @@ Config.TickRate = 0.2 -- seconds between server gameplay ticks
 -- Roll Power are also capped per zone: you can buy up to UpgradeCap.Base + UpgradeCap.PerZone x
 -- (highest zone unlocked). Levels a save already has above its cap are kept (never clamped); only
 -- buying more waits for the next zone. Tuned by tools/test/pacing.luau against the targets in
--- docs/research-grind-pacing.md (made grindier at the owner's request).
+-- docs/research-grind-pacing.md (made grindier at the owner's request). The From-35 step went from
+-- 1.54 to 1.57 when Buddies got stronger with eggs (docs/research-eggs.md section 3).
 -- Icon fields name a drawn icon in src/client/Icons.luau ("kind", "kindN" or "kind:TAG"), not an emoji.
 Config.Upgrades = {
 	Capacity = { Name = "Bigger Ball", Icon = "ball", Desc = "Hold more snow", BaseCost = 30, Growth = 1.62, Max = 84,
-		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.57 } } },
 	Power = { Name = "Roll Power", Icon = "snow", Desc = "Gather snow faster", BaseCost = 25, Growth = 1.62, Max = 84,
-		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.54 } } },
+		Steeper = { { From = 9, Growth = 1.93 }, { From = 35, Growth = 1.57 } } },
 	Speed = { Name = "Fast Boots", Icon = "speed", Desc = "Walk faster", BaseCost = 60, Growth = 2.0, Max = 15 },
 }
 Config.UpgradeCap = { Base = 4, PerZone = 4, Upgrades = { Capacity = true, Power = true } }
@@ -241,10 +242,10 @@ Config.Friends = {
 }
 
 -- Rebirth ----------------------------------------------------------------
--- Rebirth N costs Costs[N] (about the price of the zone it opens), then each one after the list
--- costs Growth x the last. Multiplier 1 + MultPerRebirth x rebirths on snow AND coins. A rebirth
+-- Rebirth N costs Costs[N] (about the price of the zone it opens; rebirths 2+ doubled when eggs made
+-- Buddies stronger, docs/research-eggs.md section 3), then each one after the list costs Growth x the last. Multiplier 1 + MultPerRebirth x rebirths on snow AND coins. A rebirth
 -- keeps every zone and Fast Boots; coins, snow, Bigger Ball and Roll Power reset.
-Config.Rebirth = { Costs = { 72_000_000, 39_000_000_000, 3_900_000_000_000, 260_000_000_000_000, 1.8e16, 2.2e17, 1.5e19, 9.6e20 }, Growth = 40, MultPerRebirth = 0.5 }
+Config.Rebirth = { Costs = { 72_000_000, 78_000_000_000, 7_800_000_000_000, 520_000_000_000_000, 3.6e16, 4.4e17, 3e19, 1.92e21 }, Growth = 40, MultPerRebirth = 0.5 }
 
 -- Snowball visuals --------------------------------------------------------------
 Config.Ball = { MinDiameter = 3, Scale = 3.2, Exponent = 1.35, MaxDiameter = 160 }
