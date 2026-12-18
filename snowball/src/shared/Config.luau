@@ -75,7 +75,7 @@ Config.Zones = {
 		PropTiers = { { Name = "Rowboat", Req = 3000 }, { Name = "Ice Blocks", Req = 6000 }, { Name = "Fishing Hut", Req = 9000 }, { Name = "Frozen Pine", Req = 16_000 }, { Name = "Lighthouse", Req = 30_000 }, { Name = "Snow Fort", Req = 55_000 }, { Name = "Lake House", Req = 85_000 } },
 	},
 	{
-		Name = "Glacier Peaks", Mult = 40, Cost = 5_200_000, Color = Color3.fromRGB(150, 230, 255), PvP = true,
+		Name = "Glacier Peaks", Mult = 50, Cost = 300_000, Color = Color3.fromRGB(150, 230, 255), PvP = true,
 		Region = 1, Theme = "glacier", Tagline = "Crystals, igloos and avalanches",
 		Landmark = "Crashed plane on a ridge", Gimmick = "Cracks that open into bonus caves",
 		Boss = { Name = "Frozen Yeti", Attack = "stomp" },
@@ -83,7 +83,7 @@ Config.Zones = {
 		PropTiers = { { Name = "Ice Spike", Req = 100_000 }, { Name = "Crystal Cluster", Req = 250_000 }, { Name = "Research Tent", Req = 450_000 }, { Name = "Igloo", Req = 800_000 }, { Name = "Snowcat", Req = 1_500_000 }, { Name = "Crashed Plane", Req = 4_000_000 } },
 	},
 	{
-		Name = "Blizzard Summit", Mult = 73, Cost = 16_000_000, Color = Color3.fromRGB(200, 160, 255), PvP = true,
+		Name = "Blizzard Summit", Mult = 100, Cost = 1_500_000, Color = Color3.fromRGB(200, 160, 255), PvP = true,
 		Region = 1, Theme = "summit", Tagline = "The top of Frostvale",
 		Landmark = "Summit observatory", Gimmick = "Whiteout gusts push the ball",
 		Boss = { Name = "Yeti Chief", Attack = "stomp" },

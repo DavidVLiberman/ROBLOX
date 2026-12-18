@@ -374,8 +374,12 @@ check(free["first sell"] < 30, "first sale took 30 seconds or longer")
 within(free, "free", "zone 2", 4 / 60, 8 / 60)
 within(free, "free", "zone 3", 8 / 60, 16 / 60)
 within(free, "free", "1M", 0.3, 0.9)
-within(free, "free", "30M", 2.0, 3.5) -- the friend did this in under 30 minutes
-within(free, "free", "rebirth 1", 3.0, 4.0)
+-- Zones 4 and 5 used to cost 5.2M and 16M: a 69-minute wall right after a 7-minute zone 3, and a
+-- playtester quit there. They now cost 300K and 1.5M, so each step takes a bit longer than the last
+-- (z3 7 min, z4 ~17, z5 ~15, rebirth 1 ~67) and rebirth 1 comes at about 2 hours, not 3.3.
+-- Zones 6-20 and the late game (1T, 1Qi, zone 20) did not change.
+within(free, "free", "30M", 1.0, 2.0)
+within(free, "free", "rebirth 1", 1.5, 2.5)
 -- Eggs made Buddies much stronger (docs/research-eggs.md section 3). The owner wants a longer
 -- grind, so the economy was re-tuned until a player who buys eggs is no faster than the player
 -- before eggs (no pets: 1T 24.0 h, 1Qi 104.8 h, zone 20 180.6 h); the floors were raised to match.
@@ -383,8 +387,8 @@ within(free, "free", "1T", 20, 40)
 within(free, "free", "1Qi", 95, 200)
 within(free, "free", last, 170, 400) -- well past 100 hours
 -- Active smashing helps, but can't skip the grind.
-within(smash, "smasher", "30M", 2.0, 3.5)
-within(smash, "smasher", "rebirth 1", 2.5, 4.0)
+within(smash, "smasher", "30M", 1.0, 2.0)
+within(smash, "smasher", "rebirth 1", 1.5, 2.5)
 within(smash, "smasher", last, 100, 400)
 check(smash[last] ~= nil and free[last] ~= nil and smash[last] <= free[last], "smashing should help a little")
 for i = 2, #Config.Zones do
@@ -412,7 +416,7 @@ check(bare[last] ~= nil and free[last] ~= nil and bare[last] > free[last], "Budd
 -- The first run has no long wall: something to buy at least every 50 minutes.
 check(freeEnd.MaxGap <= 0.85 * H, ("longest wait between purchases before rebirth 1 is %.2f h"):format(freeEnd.MaxGap / H))
 -- With only zones 1-5 built, rebirth 1 is still reachable.
-within(five, "zones 1-5 only", "rebirth 1", 2.5, 6)
+within(five, "zones 1-5 only", "rebirth 1", 1.5, 6)
 -- Prices reach the quintillions and every one of them has a suffix (no "1e+21").
 local F = formulasFor(Config)
 for _, k in Config.UpgradeOrder do
