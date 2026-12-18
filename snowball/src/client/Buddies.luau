@@ -1,6 +1,7 @@
 --!nonstrict
--- The Snow Buddies window: an egg shop (odds shown for every egg) and your Buddies. Hatching
--- only asks the server; the server checks the unlock, charges coins and rolls.
+-- The Snow Buddies window: an egg shop (odds shown for every egg), the Egg Cart (restocks every 5
+-- minutes, the same in every server) and your Buddies. Hatching and buying only ask the server;
+-- the server checks the unlock, charges coins and rolls the Buddy and its mutation.
 local Config = require(game.ReplicatedStorage.Shared.Config)
 local Formulas = require(game.ReplicatedStorage.Shared.Formulas)
 local Format = require(game.ReplicatedStorage.Shared.Format)
@@ -19,6 +20,51 @@ local tab = "Eggs"
 local function luckRow()
 	local row = Config.WorldEvents[game:GetService("ReplicatedStorage"):GetAttribute("WorldEvent") or ""]
 	return if row and row.Luck and row.Luck ~= 1 then row else nil
+end
+local RS = game:GetService("ReplicatedStorage")
+local MUTATION = {}
+for _, m in Config.Mutations do MUTATION[m.Id] = m end
+-- What can make a mutation right now. The server rolls; this only shows the same odds.
+local function activeEvents()
+	local now = workspace:GetServerTimeNow()
+	local active = { Blizzard = (RS:GetAttribute("BlizzardEnd") or 0) > now }
+	local world = RS:GetAttribute("WorldEvent") or ""
+	if world ~= "" and (RS:GetAttribute("WorldEventEnd") or 0) > now then active[world] = true end
+	return active
+end
+local function worldLuck()
+	local row = luckRow()
+	return if row then row.Luck else 1
+end
+-- The event mutation running now (Molten during Lava Snow...), for "Hatch now" hints.
+local function eventMutation(active)
+	for i = #Config.Mutations, 1, -1 do
+		local m = Config.Mutations[i]
+		if m.When ~= "Always" and active[m.When] then return m end
+	end
+	return nil
+end
+local function mutationText(odds)
+	local parts = {}
+	for _, o in odds do
+		table.insert(parts, MUTATION[o.Id].Name .. " " .. Formulas.oddsText(o.Chance, 1))
+	end
+	return "Mutations: " .. table.concat(parts, "  ·  ")
+end
+-- The Egg Cart right now: the UTC restock, or this server's admin restock (/cart restock).
+local function currentCart()
+	local forced = nil
+	local seed = RS:GetAttribute("CartSeed") or 0
+	if seed > 0 then
+		forced = { Seed = seed, Start = RS:GetAttribute("CartStart") or 0, End = RS:GetAttribute("CartEnd") or 0 }
+	end
+	local now = workspace:GetServerTimeNow()
+	local slot = Formulas.cartSlot(now, forced)
+	return slot, Formulas.cartAt(slot.Seed), now
+end
+local function bought(b, slot, offer)
+	local cart = b.Cart
+	return if cart and cart.Slot == slot.Key and type(cart.Bought) == "table" then (cart.Bought[tostring(offer.Index)] or 0) else 0
 end
 
 function Buddies.init(ui)
@@ -48,13 +94,16 @@ function Buddies.init(ui)
 		return shell
 	end
 
-	-- results = { { buddy = row, prev = copies owned before } }
+	-- results = { { buddy = row, prev = copies owned before, mutation = row?, kept = row? } }
 	local function reveal(egg, results)
-		local best = results[1].buddy
+		local best, mutation = results[1].buddy, nil
 		for _, r in results do
 			if RANK[r.buddy.Rarity] > RANK[best.Rarity] then best = r.buddy end
+			if r.mutation and (not mutation or Formulas.mutationRank[r.mutation.Id] > Formulas.mutationRank[mutation.Id]) then
+				mutation = r.mutation
+			end
 		end
-		local tint = colors[best.Rarity]
+		local tint = if mutation then mutation.Color else colors[best.Rarity]
 		local layer = new("TextButton",{Parent=ui.gui,Name="HatchReveal",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1.6,1.6), -- oversized like WindowDim so it also covers the top-bar inset
 			Text="",BackgroundColor3=C.dark,BackgroundTransparency=.17,AutoButtonColor=false,ZIndex=45})
 		overlay = layer
@@ -67,7 +116,7 @@ function Buddies.init(ui)
 			if overlay ~= layer or shown then return end
 			shown = true
 			shell:Destroy()
-			Effects.sound(if RANK[best.Rarity] >= RANK.Mythic then "Fanfare" else "Gift")
+			Effects.sound(if RANK[best.Rarity] >= RANK.Mythic or mutation then "Fanfare" else "Gift")
 			-- Rarity flash: the screen bursts in the best Buddy's rarity colour.
 			local flash = new("Frame",{Parent=layer,Size=UDim2.fromScale(1,1),BackgroundColor3=tint,BackgroundTransparency=.15,ZIndex=46})
 			Tween:Create(flash,TweenInfo.new(.6),{BackgroundTransparency=1}):Play()
@@ -82,10 +131,15 @@ function Buddies.init(ui)
 				local c = colors[buddy.Rarity]
 				text(col,4,0,w-8,if n == 1 then 34 else 28,(if r.prev == 0 then "NEW!  " else "") .. string.upper(buddy.Rarity),c)
 				local size = if n == 1 then 230 else 160
-				Models.portrait(col,buddy.Id,px((w-size)/2,38),px(size,size),false)
-				text(col,4,size+42,w-8,if n == 1 then 50 else 36,buddy.Name,buddy.Color)
+				local mut = r.mutation
+				Models.portrait(col,buddy.Id,px((w-size)/2,38),px(size,size),false,nil,mut and mut.Id)
+				-- A mutation reads first, in its colour: "MOLTEN Sleet!"
+				text(col,4,size+42,w-8,if n == 1 then 50 else 36,
+					if mut then string.upper(mut.Name) .. " " .. buddy.Name .. "!" else buddy.Name,if mut then mut.Color else buddy.Color)
 				text(col,4,size+(if n == 1 then 94 else 80),w-8,24,
-					if r.prev == 0 then "Added to your index!" else "Now owned  x" .. (r.prev + 1),C.sub)
+					if mut and r.kept then "Keeps its " .. r.kept.Name .. " (the best one)"
+					elseif mut then "x" .. mut.Mult .. " Snow and Coins!"
+					elseif r.prev == 0 then "Added to your index!" else "Now owned  x" .. (r.prev + 1),if mut and not r.kept then mut.Color else C.sub)
 			end
 			prompt.Text = "Tap to continue"
 			prompt.Position = px(140,346)
@@ -117,6 +171,37 @@ function Buddies.init(ui)
 		return zone.Name .. (if zone.Rebirths then " (Rebirth " .. zone.Rebirths .. ")" else "")
 	end
 
+	-- Show what the server hatched. previous/previousMut = Owned and Mutation before the request
+	-- (a state update may arrive before the reply).
+	local function showResults(egg, response, mutated, previous, previousMut)
+		local results = {}
+		for i, id in response do
+			local row = catalog[id]
+			if row then
+				local mut = MUTATION[if type(mutated) == "table" and type(mutated[i]) == "string" then mutated[i] else ""]
+				local had = previousMut[id]
+				local better = mut ~= nil and (not MUTATION[had or ""] or Formulas.mutationRank[mut.Id] > Formulas.mutationRank[had])
+				table.insert(results, { buddy = row, prev = previous[id] or 0, mutation = mut,
+					kept = if mut and not better then MUTATION[had] else nil })
+				previous[id] = (previous[id] or 0) + 1
+				if better then previousMut[id] = mut.Id end
+			end
+		end
+		if #results == 0 then return end
+		if ui.skip() then
+			-- Skip hatch animation (Settings): a toast per Buddy instead of the reveal.
+			for _, r in results do
+				ui.toast((if r.prev == 0 then "NEW! " else "") .. (if r.mutation then string.upper(r.mutation.Name) .. " " else "")
+					.. r.buddy.Name .. " · " .. r.buddy.Rarity .. (if r.prev > 0 then "  x" .. (r.prev + 1) else ""),
+					if r.prev == 0 or r.mutation then "good" else nil)
+			end
+			Effects.sound("Gift")
+		else
+			reveal(egg, results)
+		end
+		if Buddies.refresh then Buddies.refresh() end
+	end
+
 	local function hatch(egg, count)
 		if pending or overlay then return end
 		local state = ui.state()
@@ -135,34 +220,49 @@ function Buddies.init(ui)
 			ui.toast("Need " .. Format.short(cost - state.Coins) .. " more coins!", "warn")
 			return
 		end
-		local previous = table.clone(b.Owned) -- a state update may arrive before the reply
+		local previous, previousMut = table.clone(b.Owned), table.clone(b.Mutation or {})
 		pending = true
-		local success, ok, response = pcall(ui.action.InvokeServer, ui.action, "hatch", { Egg = egg.Id, Count = count })
+		local success, ok, response, mutated = pcall(ui.action.InvokeServer, ui.action, "hatch", { Egg = egg.Id, Count = count })
 		pending = false
 		if not success or not ok or type(response) ~= "table" then
 			ui.toast(if success then (if type(response) == "string" then response else "Try again") else "Connection hiccup, try again", "warn")
 			return
 		end
-		local results = {}
-		for _, id in response do
-			local row = catalog[id]
-			if row then
-				table.insert(results, { buddy = row, prev = previous[id] or 0 })
-				previous[id] = (previous[id] or 0) + 1
-			end
+		showResults(egg, response, mutated, previous, previousMut)
+	end
+
+	-- Buy one egg from the Egg Cart. The server checks the restock, the stock, the unlock and the
+	-- coins again, charges and rolls; this only skips requests that can't work.
+	local function buyOffer(slot, offer)
+		if pending or overlay then return end
+		local state = ui.state()
+		if not state or not state.Buddies then return end
+		local b = state.Buddies
+		local egg = Formulas.egg(offer.Egg)
+		if workspace:GetServerTimeNow() >= slot.End then
+			ui.toast("The Egg Cart just restocked! Take a look at the new eggs.", "event")
+			Buddies.render()
+			return
+		elseif not Formulas.eggUnlocked(egg, state.Zones) then
+			ui.toast("Unlock " .. zoneText(egg) .. " to buy the " .. egg.Name, "event")
+			return
+		elseif offer.Stock - bought(b, slot, offer) <= 0 then
+			ui.toast("Sold out! The cart restocks soon.", "warn")
+			return
+		elseif offer.Price > state.Coins then
+			Effects.sound("Error")
+			ui.toast("Need " .. Format.short(offer.Price - state.Coins) .. " more coins!", "warn")
+			return
 		end
-		if #results == 0 then return end
-		if ui.skip() then
-			-- Skip hatch animation (Settings): a toast per Buddy instead of the reveal.
-			for _, r in results do
-				ui.toast((if r.prev == 0 then "NEW! " else "") .. r.buddy.Name .. " · " .. r.buddy.Rarity
-					.. (if r.prev > 0 then "  x" .. (r.prev + 1) else ""), if r.prev == 0 then "good" else nil)
-			end
-			Effects.sound("Gift")
-		else
-			reveal(egg, results)
+		local previous, previousMut = table.clone(b.Owned), table.clone(b.Mutation or {})
+		pending = true
+		local success, ok, response, mutated = pcall(ui.action.InvokeServer, ui.action, "cartBuy", { Slot = slot.Key, Offer = offer.Index })
+		pending = false
+		if not success or not ok or type(response) ~= "table" then
+			ui.toast(if success then (if type(response) == "string" then response else "Try again") else "Connection hiccup, try again", "warn")
+			return
 		end
-		if Buddies.refresh then Buddies.refresh() end
+		showResults(egg, response, mutated, previous, previousMut)
 	end
 
 	local function request(action,id)
@@ -190,7 +290,7 @@ function Buddies.init(ui)
 	end
 
 	-- Eggs tab ---------------------------------------------------------------------------------
-	local CARD_H = 252
+	local CARD_H = 302
 	local function renderEggs(body, top)
 		refs.eggs = {}
 		refs.eggHeader = text(body,4,top,570,26,"",C.gold)
@@ -226,12 +326,20 @@ function Buddies.init(ui)
 				pct.TextXAlignment = Enum.TextXAlignment.Right
 				spec.odds[j] = { buddy = buddy, name = name, pct = pct }
 			end
+			-- Mutation odds while they apply (Aurora always can), and the event hint.
+			spec.mutOdds = text(card,14,250,546,22,"",C.sub)
+			spec.mutHint = text(card,14,274,546,22,"",C.sub)
 			refs.eggs[i] = spec
 		end
 	end
 	local function refreshEggs(state)
 		local b = state.Buddies
 		local luck = luckRow()
+		local active = activeEvents()
+		local event = eventMutation(active)
+		local mutOdds = mutationText(Formulas.mutationOdds(active, worldLuck()))
+		local hint = if event then "Hatch now for a chance at " .. event.Name .. " Buddies!"
+			else "Lava Snow, Rainbow Snow and blizzards bring rarer mutations"
 		refs.eggHeader.Text = "Index " .. found(b) .. "/" .. #Config.Buddies .. " found"
 			.. (if luck then "   ·   " .. luck.Name .. ": odds below include it" else "   ·   Odds shown for every egg")
 		for _, spec in refs.eggs do
@@ -263,6 +371,83 @@ function Buddies.init(ui)
 				o.pct.Text = Formulas.oddsText(weights[j], sum)
 				o.name.TextTransparency = if (b.Owned[o.buddy.Id] or 0) > 0 then 0 else .3
 			end
+			spec.mutOdds.Text = mutOdds
+			spec.mutHint.Text = hint
+			spec.mutHint.TextColor3 = if event then event.Color else C.sub
+		end
+	end
+
+	-- Egg Cart tab -----------------------------------------------------------------------------
+	local CART_H = 284
+	local function offerTag(offer, egg)
+		if offer.Kind == "Discount" then
+			return offer.Off .. "% off (was " .. Format.short(egg.Price) .. ")"
+		elseif offer.Kind == "Lucky" then
+			return offer.Luck .. "x luck for rare Buddies"
+		elseif offer.Kind == "Frost" then
+			return "A mutation every hatch!"
+		end
+		return Formulas.oddsText(offer.AuroraChance or 0, 1) .. " chance of Aurora!"
+	end
+	local function renderCart(body, top)
+		local slot, offers = currentCart()
+		refs.cart = { slot = slot, offers = {} }
+		refs.cartTimer = text(body,4,top,570,28,"",C.gold)
+		text(body,4,top+30,570,22,"The same eggs in every server  ·  your stock resets every restock",C.sub)
+		for i, offer in offers do
+			local egg = Formulas.egg(offer.Egg)
+			local accent = if offer.Rare then MUTATION.Aurora.Color else Config.EggCart.Color
+			local card = new("Frame",{Parent=body,Name="Cart"..i,BackgroundColor3=C.panel2,Position=px(4,top+60+(i-1)*(CART_H+10)),Size=px(570,CART_H)},
+				{corner(14),stroke(accent,3),ui.gradient(egg.Color:Lerp(C.panel2,.55),C.panel)})
+			drawEgg(card, egg, px(14,12), px(86,110))
+			text(card,112,8,206,32,offer.Name .. " " .. egg.Name,if offer.Rare then accent else C.text)
+			Icons.draw(new("Frame",{Parent=card,Position=px(112,44),Size=px(26,26),BackgroundTransparency=1,ZIndex=3}),"coin",3)
+			text(card,142,44,176,26,Format.short(offer.Price) .. " coins",C.gold).TextXAlignment = Enum.TextXAlignment.Left
+			text(card,112,74,206,22,offerTag(offer, egg),accent).TextXAlignment = Enum.TextXAlignment.Left
+			local spec = { offer = offer, egg = egg, odds = {} }
+			spec.lock = text(card,112,98,206,22,"")
+			spec.lock.TextXAlignment = Enum.TextXAlignment.Left
+			spec.buy = button({Parent=card,Name="CartBuy"..i,Position=px(326,10),Size=px(234,56),Text="Buy"},C.buy,function()
+				buyOffer(refs.cart.slot, offer)
+			end)
+			spec.stock = text(card,326,72,234,24,"",C.sub)
+			-- Every offer is a random egg: its Buddy and mutation odds are shown before buying.
+			spec.oddsTitle = text(card,14,130,546,22,"",C.sub)
+			for j, buddy in Formulas.eggPool(egg.Id) do
+				local col, row = (j-1)%2, math.floor((j-1)/2)
+				local x, yy = 14 + col*276, 154 + row*23
+				text(card,x,yy,112,22,buddy.Name,colors[buddy.Rarity]).TextXAlignment = Enum.TextXAlignment.Left
+				text(card,x+114,yy,86,22,buddy.Rarity,C.sub).TextXAlignment = Enum.TextXAlignment.Left
+				local pct = text(card,x+200,yy,68,22,"")
+				pct.TextXAlignment = Enum.TextXAlignment.Right
+				spec.odds[j] = pct
+			end
+			spec.mutOdds = text(card,14,CART_H-32,546,22,"",if offer.MutationWeights or offer.AuroraChance then accent else C.sub)
+			refs.cart.offers[i] = spec
+		end
+	end
+	local function refreshCart(state)
+		local b = state.Buddies
+		local cart = refs.cart
+		local now = workspace:GetServerTimeNow()
+		refs.cartTimer.Text = "Egg Cart  ·  new eggs in " .. Format.time(cart.slot.End - now)
+		local active, wl = activeEvents(), worldLuck()
+		for _, spec in cart.offers do
+			local offer, egg = spec.offer, spec.egg
+			local unlocked = Formulas.eggUnlocked(egg, state.Zones)
+			local left = math.max(0, offer.Stock - bought(b, cart.slot, offer))
+			spec.lock.Text = if unlocked then "Unlocked" else "Locked: " .. zoneText(egg)
+			spec.lock.TextColor3 = if unlocked then Color3.fromRGB(150,255,170) else Color3.fromRGB(255,200,140)
+			spec.stock.Text = left .. " of " .. offer.Stock .. " left for you"
+			spec.buy.Text = if not unlocked then "Locked" elseif left <= 0 then "Sold out" else "Buy  " .. Format.short(offer.Price)
+			ui.color(spec.buy, if unlocked and left > 0 and state.Coins >= offer.Price then C.buy else C.cant)
+			local luck = wl * (offer.Luck or 1)
+			local weights, sum = Formulas.hatchWeights(luck, egg.Id)
+			spec.oddsTitle.Text = if luck ~= 1 then "Odds with " .. luck .. "x luck" else "Odds"
+			for j, pct in spec.odds do
+				pct.Text = Formulas.oddsText(weights[j], sum)
+			end
+			spec.mutOdds.Text = mutationText(Formulas.mutationOdds(active, wl, offer))
 		end
 	end
 
@@ -308,15 +493,18 @@ function Buddies.init(ui)
 		for _, egg in Config.Eggs do eggName[egg.Id] = egg.Name end
 		for i,buddy in order do
 			local tint = colors[buddy.Rarity]
+			local edge = stroke(C.dark,2)
 			local card = new("Frame",{Parent=body,Name=buddy.Id,BackgroundColor3=C.text,
 				Position=px(4+(i-1)%3*193,top+189+math.floor((i-1)/3)*293),Size=px(184,282)},
-				{corner(13),stroke(C.dark,2),ui.gradient(tint,C.panel2)})
-			local spec = {card=card,buddy=buddy}
+				{corner(13),edge,ui.gradient(tint,C.panel2)})
+			local spec = {card=card,buddy=buddy,edge=edge}
 			text(card,78,4,101,24,buddy.Name)
 			text(card,71,30,111,19,buddy.Rarity,tint)
-			text(card,78,52,101,17,eggName[buddy.Egg] or "",C.sub)
+			-- The egg it comes from, or its mutation ("MOLTEN x1.75") in the mutation colour.
+			spec.tag = text(card,78,52,101,17,eggName[buddy.Egg] or "",C.sub)
+			spec.eggName = eggName[buddy.Egg] or ""
 			-- Stat lines span the card's full width (they were too small to read on phones).
-			text(card,6,93,172,20,"Snow +" .. buddy.Snow .. "%  Coins +" .. buddy.Coins .. "%")
+			spec.stats = text(card,6,93,172,20,"Snow +" .. buddy.Snow .. "%  Coins +" .. buddy.Coins .. "%")
 			spec.battle = text(card,6,115,172,20,"",Color3.fromRGB(255,190,150))
 			spec.amount = text(card,2,70,72,21,"",C.gold)
 			spec.level = text(card,6,137,172,22,"",C.text)
@@ -351,7 +539,8 @@ function Buddies.init(ui)
 		-- Keep all three slot frames stable and only rebuild changed portraits.
 		for slot,ref in refs.slots do
 			local id = b.Equipped[slot]
-			local key = if id then id .. "/" .. ((b.Tier and b.Tier[id]) or 1) else nil
+			local mutation = id and b.Mutation and MUTATION[b.Mutation[id] or ""]
+			local key = if id then id .. "/" .. ((b.Tier and b.Tier[id]) or 1) .. "/" .. (if mutation then mutation.Id else "") else nil
 			if ref.key ~= key then
 				ref.key = key
 				if ref.portrait then
@@ -362,7 +551,7 @@ function Buddies.init(ui)
 				ref.empty.Visible = id == nil
 				ref.frame.BackgroundColor3 = if id then C.panel2 else C.panel
 				if id then
-					ref.portrait = Models.portrait(ref.frame,id,px(1,0),px(67,63),false,(b.Tier and b.Tier[id]) or 1)
+					ref.portrait = Models.portrait(ref.frame,id,px(1,0),px(67,63),false,(b.Tier and b.Tier[id]) or 1,mutation and mutation.Id)
 				end
 			end
 		end
@@ -371,12 +560,21 @@ function Buddies.init(ui)
 			local slot = table.find(b.Equipped,buddy.Id)
 			local owned = b.Owned[buddy.Id] or 0
 			local tier = (b.Tier and b.Tier[buddy.Id]) or 1
-			if card.owned ~= owned or card.tier ~= tier then
+			local mut = if owned > 0 and b.Mutation then MUTATION[b.Mutation[buddy.Id] or ""] else nil
+			local mutId = if mut then mut.Id else nil
+			if card.owned ~= owned or card.tier ~= tier or card.mutation ~= mutId then
 				if card.portrait then card.portrait:Destroy() end
-				card.portrait = Models.portrait(card.card,buddy.Id,px(0,-3),px(80,76),owned == 0,tier)
+				card.portrait = Models.portrait(card.card,buddy.Id,px(0,-3),px(80,76),owned == 0,tier,mutId)
 				card.amount.Text = if owned > 0 then "x"..owned else ""
 				card.owned = owned
 				card.tier = tier
+				card.mutation = mutId
+				card.tag.Text = if mut then string.upper(mut.Name) .. "  x" .. mut.Mult else card.eggName
+				card.tag.TextColor3 = if mut then mut.Color else C.sub
+				card.edge.Color = if mut then mut.Color else C.dark
+				card.edge.Thickness = if mut then 4 else 2
+				card.stats.Text = "Snow +" .. Formulas.buddyStat(buddy,"Snow",tier,1,mutId) .. "%  Coins +" .. Formulas.buddyStat(buddy,"Coins",tier,1,mutId) .. "%"
+				card.stats.TextColor3 = if mut then mut.Color else C.text
 			end
 			local xp = (b.XP and b.XP[buddy.Id]) or 0
 			local level = Formulas.buddyLevel(xp)
@@ -387,7 +585,7 @@ function Buddies.init(ui)
 				else "Lv "..level.."   MAX"
 			card.fill.Size = UDim2.fromScale(if owned == 0 then 0 elseif threshold then (xp-start)/(threshold-start) else 1,1)
 			card.fill.BackgroundColor3 = if threshold then C.ice else C.gold
-			card.battle.Text = "Power +" .. Formulas.buddyStat(buddy,"Battle",tier,level) .. "%  Speed +" .. Formulas.buddyStat(buddy,"Speed",tier,level)
+			card.battle.Text = "Power +" .. Formulas.buddyStat(buddy,"Battle",tier,level,mutId) .. "%  Speed +" .. Formulas.buddyStat(buddy,"Speed",tier,level)
 			local nextTier = Config.BuddyTiers[tier+1]
 			local spare = math.max(0, owned - 1)
 			if not nextTier then
@@ -414,11 +612,15 @@ function Buddies.init(ui)
 		refs = {}
 		local state = ui.state()
 		local b = state and state.Buddies
-		for i, t in {{"Eggs","Eggs"},{"Team","My Buddies"}} do
+		local _, offers = currentCart()
+		local rare = false
+		for _, offer in offers do rare = rare or offer.Rare == true end
+		for i, t in {{"Eggs","Eggs"},{"Cart","Egg Cart"},{"Team","My Buddies"}} do
 			local key = t[1]
 			local caption = t[2]
 			if key == "Eggs" and b and b.Ready > 0 then caption = "Eggs  (" .. b.Ready .. " free)" end
-			button({Parent=body,Name="Tab"..key,Position=px(4+(i-1)*290,0),Size=px(280,52),Text=caption},
+			if key == "Cart" and rare then caption = "Egg Cart  (Aurora!)" end
+			button({Parent=body,Name="Tab"..key,Position=px(4+(i-1)*193,0),Size=px(184,52),Text=caption},
 				if tab == key then C.gold else C.cant,function()
 					if tab ~= key then
 						tab = key
@@ -426,7 +628,7 @@ function Buddies.init(ui)
 					end
 				end)
 		end
-		if tab == "Eggs" then renderEggs(body, 60) else renderTeam(body, 60) end
+		if tab == "Eggs" then renderEggs(body, 60) elseif tab == "Cart" then renderCart(body, 60) else renderTeam(body, 60) end
 		Buddies.refresh()
 	end
 	function Buddies.refresh()
@@ -435,9 +637,36 @@ function Buddies.init(ui)
 		if not refs or not b then return end
 		if refs.eggs and refs.eggHeader.Parent then
 			refreshEggs(state)
+		elseif refs.cart and refs.cartTimer.Parent then
+			refreshCart(state)
 		elseif refs.team and refs.team.Parent then
 			refreshTeam(b)
 		end
 	end
+
+	-- Once a second: tick the cart countdown, show a new stock when it restocks, and tell the
+	-- player about rare restocks: "The Egg Cart has an AURORA EGG for 4:59!"
+	task.spawn(function()
+		task.wait(8) -- let the HUD settle after joining
+		local lastKey = nil
+		while true do
+			local slot, offers, now = currentCart()
+			local open = refs and refs.cart and refs.cartTimer.Parent ~= nil
+			if slot.Key ~= lastKey then
+				local first = lastKey == nil
+				lastKey = slot.Key
+				for _, offer in offers do
+					if offer.Rare then
+						ui.banner("The Egg Cart has an " .. string.upper(offer.Kind) .. " EGG for " .. Format.time(slot.End - now) .. "!", MUTATION.Aurora.Color, 4)
+						Effects.sound("Gift")
+					end
+				end
+				if open and not first then Buddies.render() end
+			elseif open then
+				Buddies.refresh()
+			end
+			task.wait(1)
+		end
+	end)
 end
 return Buddies

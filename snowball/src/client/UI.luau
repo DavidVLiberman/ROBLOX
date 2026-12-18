@@ -1884,7 +1884,7 @@ local badges: { [string]: Frame } = {}
 local menuHolders: { [string]: Frame } = {}
 Buddies.init({
 	gui=gui, content=content, state=function() return state end, colors=C, new=new, label=label, button=button,
-	action=Action, toast=UI.toast, clear=clear, corner=corner, stroke=stroke, gradient=gradient, color=setButtonColor,
+	action=Action, toast=UI.toast, banner=UI.banner, clear=clear, corner=corner, stroke=stroke, gradient=gradient, color=setButtonColor,
 	skip=function() return settings.SkipHatch == true end,
 })
 renderers.Buddies = Buddies.render
@@ -2411,6 +2411,9 @@ local function frame()
 		eventSeen[worldKey] = true
 		UI.banner(string.upper(world.Name) .. "!  " .. world.Desc, world.Color, 4)
 		UI.toast(world.Name .. ": " .. world.Desc .. " Ends in " .. countdown(worldEnd - now), "event", true)
+		if Formulas.mutationFor(worldId) then -- Lava Snow -> Molten, Rainbow Snow -> Prismatic
+			UI.banner("Hatch now for a chance at " .. Formulas.mutationFor(worldId).Name .. " Buddies!", Formulas.mutationFor(worldId).Color, 3)
+		end
 		Effects.sound("Blizzard")
 	end
 	local bEnd = ReplicatedStorage:GetAttribute("BlizzardEnd") or 0
@@ -2440,7 +2443,8 @@ local function frame()
 	end
 	if lastBlizzard ~= nil and blizzard ~= lastBlizzard then
 		if blizzard then
-			UI.banner("🌨️ BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW FOR EVERYONE", C.purple, 3)
+			UI.banner("BLIZZARD! x" .. Config.Snowman.BlizzardMult .. " SNOW FOR EVERYONE", C.purple, 3)
+			UI.banner("Hatch now for a chance at " .. Formulas.mutationFor("Blizzard").Name .. " Buddies!", Formulas.mutationFor("Blizzard").Color, 3)
 			Effects.sound("Blizzard")
 		else
 			UI.toast("The blizzard has passed. Fill the Snowman again!", "event", true)
@@ -2736,9 +2740,11 @@ function UI.init()
 			UI.reward({ title = "THANK YOU!", icon = "gem", lines = { { icon = "", text = text } } })
 			return
 		end
-		-- A Mythic or Secret hatch anywhere in the server (src/server/Shop.luau): a banner in the rarity colour.
+		-- A Mythic or Secret hatch, or an Aurora mutation, anywhere in the server (src/server/Shop.luau):
+		-- a banner in the rarity or mutation colour.
 		if type(text) == "string" and type(kind) == "string" and string.sub(kind, 1, 6) == "hatch:" then
-			UI.banner(text, Config.RarityColors[string.sub(kind, 7)] or C.purple, 3)
+			local mutation = Formulas.mutation(string.sub(kind, 7))
+			UI.banner(text, Config.RarityColors[string.sub(kind, 7)] or (mutation and mutation.Color) or C.purple, 3)
 			return
 		end
 		UI.toast(text, kind)
